@@ -1,0 +1,19 @@
+대한민국 시연 구간 개념도 · korea.svg
+
+Made with Natural Earth. Public domain.
+Natural Earth 1:10m Admin 1 – States, Provinces
+https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-1-states-provinces/
+https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_1_states_provinces.zip
+https://www.naturalearthdata.com/about/terms-of-use/
+
+대한민국 행정구역 17개를 추출해 경계선을 단순화했습니다. 제주도와 주요 섬을 포함하고 화면 밖의 도서와 작은 지형 일부를 생략했습니다. 표시에 쓴 지역 코드는 원본 파일 기준입니다.
+도시 대표 좌표 참고 · FindLatLng 한국 지명 사전
+https://www.findlatlng.org/place
+용인  37.2411° N, 127.1776° E
+화성  37.1997° N, 126.8313° E
+대전  36.3500° N, 127.3850° E
+부산  35.1800° N, 129.0750° E
+광주광역시  35.1667° N, 126.9167° E
+강릉  37.7519° N, 128.8759° E
+
+투영은 위도 36.8도 부근을 기준으로 한 등거리 원통도법의 근사입니다. 도시 사이 곡선은 요청의 출발·도착을 나타내며 도로 경로나 운행 궤적을 나타내지 않습니다.

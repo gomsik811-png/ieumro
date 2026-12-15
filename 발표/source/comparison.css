@@ -1,0 +1,61 @@
+.compare h2{font-size:56px}
+.compareGrid{position:absolute;top:200px;left:94px;right:94px;display:grid;grid-template-columns:1fr 1fr;gap:64px}
+.compareGrid>div{min-width:0}
+.compareHead{display:flex;align-items:baseline;justify-content:space-between;padding-bottom:12px;border-bottom:2px solid #aebbbf;margin-bottom:21px}
+.compareHead h3{line-height:1.1;font-size:35px}
+.compareHead button,.compareHead span{font-size:22px;color:var(--gray);font-weight:600}
+.compareHead button{border-bottom:1px solid currentColor}
+.compareHead button:hover{color:var(--teal)}
+.proposal .compareHead{border-color:var(--teal)}
+.proposal .compareHead h3,.proposal .compareHead span{color:var(--teal)}
+.evidence,.prototype{height:456px}
+.evidence{display:grid;grid-template-columns:341px 1fr;gap:29px;align-items:center}
+.shot{width:341px;height:456px;overflow:hidden;position:relative;background:white;border:1px solid #dce1e2;border-radius:10px}
+.shot img{position:absolute;transform-origin:top left;max-width:none}
+.customer .shot img{left:-526px;top:-268px;transform:scale(1.11)}
+.courier .shot img{left:-134px;top:-211px;transform:scale(1.22)}
+.observed h4{margin:0;font-size:32px;letter-spacing:-.04em}
+.observed p{margin-top:24px;font-size:27px;line-height:1.48;color:#435968}
+.observed b,.observed dd{color:var(--ink);font-weight:720}
+.observed dl{margin-top:26px}
+.observed dt{font-size:21px;color:#415b6a}
+.observed dd{text-align:left;font-size:29px}
+.observed dd+dt{margin-top:14px}
+.prototype{border-radius:14px;background:white;overflow:hidden;box-shadow:0 10px 23px #1026350f;border:1px solid #d7e1df}
+.protoTop,.protoRoute,.protoResult,.driverChoices,.shift{display:flex;align-items:center;justify-content:space-between}
+.protoTop{background:#173546;height:72px;color:white;padding:0 30px}
+.protoTop b{font-size:27px}
+.protoTop span{font-size:21px;color:#c1d6dd}
+.protoContent{padding:0 30px}
+.protoRoute{height:103px}
+.protoRoute b{font-size:32px}
+.protoRoute>span{font-weight:600;color:var(--gray);font-size:23px}
+.slotChoices,.shift{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;height:125px}
+.slotChoices button{border:2px solid #d5dfdf;border-radius:10px;font-size:34px;font-weight:735;transition:background .22s,color .22s}
+.slotChoices span{display:block;font-size:23px;font-weight:570;margin-top:3px}
+.slotChoices button[aria-pressed=true]{background:#dbf5eb;color:#00634e;border-color:#00765f}
+.slotChoices button:first-child[aria-pressed=true]{background:#fff1e8;color:#aa421e;border-color:#dc744a}
+.protoResult{margin-top:31px;border-top:1px solid #d4dede;padding-top:24px}
+.protoResult span{color:#425965;font-size:23px;font-weight:550}
+.protoResult strong{color:#006851;font-size:30px;font-weight:760}
+.protoResult.warn strong{color:#ad441b}
+.driverChoices{background:#eff3f4;border-radius:8px;padding:5px;gap:3px}
+.driverChoices button{padding:9px 19px;color:#455866;font-size:23px;border-radius:6px}
+.driverChoices button[aria-pressed=true]{background:#006b58;color:white}
+.shift{background:#eef4f4;border-radius:10px;gap:0}
+.shift div{color:#446070;font-size:22px;font-weight:550;text-align:center}
+.shift div+div{border-left:1px solid #cad7d9}
+.shift b{display:block;font-size:33px;color:var(--ink);margin-top:3px}
+.shift div:last-child b{color:var(--teal)}
+#spareTime{font-size:36px}
+.compare footer{font-size:20px}
+.compare a,.panel a{text-underline-offset:4px}
+.on .original,.on .proposal,.on .slotChoices button,.on .shift>div{animation:rise .52s var(--spring) both}
+.on .original{animation-delay:.1s}.on .proposal{animation-delay:.34s}
+.on .slotChoices button,.on .shift>div{animation-delay:.55s}
+.on .slotChoices button:nth-child(2),.on .shift>div:nth-child(2){animation-delay:.65s}
+.on .slotChoices button:nth-child(3),.on .shift>div:nth-child(3){animation-delay:.75s}
+#dialog.capture .panel{width:1380px;max-height:870px;padding:24px 36px}
+#dialog.capture .row{margin-bottom:15px;padding-bottom:12px}
+#dialog.capture img{display:block;width:auto;height:auto;max-height:716px;max-width:100%;margin:auto}
+@media(prefers-reduced-motion:reduce){.compare.on *{animation:none!important}}

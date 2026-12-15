@@ -1,0 +1,24 @@
+# 발표 브랜치에서 사용하는 원본, 대본, 최종 HTML만 추적합니다.
+/*
+!/.gitattributes
+!/.gitignore
+!/README.md
+!/index.html
+!/docs/
+!/발표/
+/발표/*
+!/발표/source/
+!/발표/build.cjs
+!/발표/publish.cjs
+!/발표/발표자 메모.md
+!/발표/public/
+/발표/public/*
+!/발표/public/index.html
+!/모델비교/
+/모델비교/*
+!/모델비교/1042-배차시연.html
+!/모델비교/runs.csv
+!/모델비교/summary.csv
+**/.env*
+**/Thumbs.db
+**/.DS_Store

@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.woff2 binary
+*.jpg binary
+*.png binary
+# Preserve the exact model block and single-file output on all operating systems.
+모델비교/* -text
+발표/public/index.html binary
