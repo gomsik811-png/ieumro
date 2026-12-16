@@ -1,0 +1,6 @@
+﻿method,repeats,requests,accepted,top1_pct,delta_distance_pp,min_pct,max_pct,top_ties,mean_km,mean_log_loss
+DISTANCE,10,4716,2292,48.6,0.0,44.42,52.62,0,6.402,
+score-v1.1,10,4716,2352,49.87,1.27,46.78,53.68,16,10.873,
+LogisticRegression,10,4716,2566,54.41,5.81,51.46,57.58,0,9.176,0.5915
+RandomForest,10,4716,2593,54.98,6.38,53.0,58.87,0,9.724,0.588
+LightGBM,10,4716,2624,55.64,7.04,53.56,58.66,132,9.505,0.5857
