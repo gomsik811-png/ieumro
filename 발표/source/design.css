@@ -1,0 +1,41 @@
+/* 두 번째 멘토링에서 더한 설계 도식. 색과 글자 크기는 style.css의 값을 따릅니다. */
+.scene svg{width:100%;height:100%;display:block;overflow:visible;letter-spacing:-.025em}
+.change{top:200px;bottom:100px}.change>div{display:grid;grid-template-columns:200px 1fr 1.25fr;align-items:center;border-bottom:1px solid var(--line);height:98px}
+.change .changeHead{height:62px;border-bottom:2px solid var(--ink)}.changeHead b{font-size:26px;color:var(--gray)}.changeHead b:last-child{color:var(--teal)}
+.change span{font-size:26px;font-weight:680;color:var(--gray)}.change p{font-size:30px;color:#5c707d}.change strong{font-size:33px;letter-spacing:-.035em}
+.states{top:268px;bottom:150px}
+.shipper{top:200px;bottom:100px;display:grid;grid-template-columns:1fr 320px;gap:40px;align-items:center}
+.shipper .ship>.row span{color:#c1d6dd}.board.wide{grid-template-columns:200px 1fr 205px}.board.wide>div{padding:20px 22px}
+.detailTop{display:flex;justify-content:space-between;align-items:center;margin:4px 0 20px}.detailTop b{font-size:32px}.detailTop span{font-size:21px;font-weight:650;color:var(--teal);background:#dbf2e9;padding:5px 14px;border-radius:7px}
+.shipper .detail .slotChoices{height:112px}.shipper .detail .slotChoices span{display:block;font-size:22px}
+.shipper .protoResult{margin-top:22px;padding-top:20px;min-height:100px}.shipper .protoResult span{font-size:22px}.shipper .protoResult strong{margin-top:2px;font-size:27px}
+#rematch{background:#036b5c;color:#fff;border-radius:8px;font-size:22px;padding:13px 18px}#rematch:hover{filter:brightness(1.14)}#rematch:disabled{background:#8a9da9}
+.progress ol{list-style:none;padding:0;margin:0}.progress li{font-size:23px;color:var(--gray);padding:9px 0 9px 28px;position:relative}.progress li:before{content:"";position:absolute;left:2px;top:20px;width:12px;height:12px;border-radius:50%;background:#c5d0d4}.progress li.done{color:var(--teal);font-weight:700}.progress li.done:before{background:var(--teal)}.progress li.now{color:var(--rust);font-weight:740}.progress li.now:before{background:#e86931}
+.reasons h3{font-size:30px;border-bottom:3px solid var(--ink);padding-bottom:16px}.reasons dl div{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:15px 0;font-size:25px;line-height:1.3}.reasons dd{white-space:nowrap}
+#checks td:last-child{font-size:24px;letter-spacing:0}
+.scoring{display:grid;grid-template-columns:2.1fr 1fr;align-items:center;gap:54px;top:262px;bottom:140px}.scoring .switch button{padding:9px 16px}
+.scoreRow{display:grid;grid-template-columns:118px 1fr 104px;align-items:center;gap:12px;height:88px;font-size:27px;font-weight:680}.scoreRow>strong{text-align:right;font-size:34px}
+.stack{height:100%;display:flex;align-items:center;position:relative;background:linear-gradient(#cbd4d5,#cbd4d5) 40% 0/2px 100% no-repeat,linear-gradient(#cbd4d5,#cbd4d5) 70% 0/2px 100% no-repeat;border-right:1px solid #d9dedf;border-left:1px solid #d9dedf}
+.stack i{height:46px;width:var(--w);background:var(--c);transition:width .58s var(--spring);display:block}
+.scoreAxis{padding:0 116px 0 130px;font-size:20px;color:#566d76}.scoreAxis div{position:relative;height:30px}.scoreAxis span{position:absolute;transform:translateX(-50%)}
+.legend{list-style:none;display:flex;justify-content:space-between;padding:16px 0 0;margin:12px 0 0;border-top:1px solid var(--line);font-size:22px;color:#41586a}.legend i{display:inline-block;width:18px;height:18px;margin-right:9px;vertical-align:-2px;background:var(--c)}
+.scoring .finding{padding-left:40px}
+.release .schedule{margin:34px 190px 0 215px}.release .lane>b{left:-215px}.release .lane>b em{font-size:22px;color:var(--amber);margin-left:8px;font-weight:650}
+.release .avail{transition:left .58s var(--spring),width .58s var(--spring),background .5s;left:var(--l);width:var(--w);overflow:hidden}.release .avail.wait{background:none;border:2px dashed #5d7787;color:#a9bdc8}.release .avail.win{background:var(--amber);color:#152835}
+.nowLine{position:absolute;top:-6px;bottom:0;left:var(--now);border-left:3px solid #ffac69;transition:left .58s var(--spring);z-index:2}
+#releaseText{font-size:31px;font-weight:640;text-align:center;margin-top:28px;color:#ffba83}
+.handoff.duo{grid-template-columns:1fr 290px 290px;gap:28px}.duo .board{grid-template-columns:1fr 1.15fr}.duo .board>div{padding:22px 26px;min-height:320px}.duo .phone{padding:38px 24px 24px;min-height:430px}.duo .phone h3{font-size:31px}.duo .phone p{font-size:23px;line-height:1.5}
+.actions{display:flex;gap:10px;margin-top:auto}.actions button{background:#78e5cd;color:#0d302b;font-size:24px;padding:15px 10px;border-radius:9px;flex:1}.actions .decline{background:#365369;color:#fff}.actions button:hover{filter:brightness(1.14)}
+.tier{display:grid;grid-template-columns:96px 1fr auto;align-items:center;border-top:1px solid var(--line);padding:19px 4px;font-size:24px}.tier b{color:var(--teal)}.tier em{font-size:22px;color:var(--gray);font-weight:600}.tier.open em{color:var(--rust)}.tier.win{background:#dbf2e9}.tier.win em{color:#006553;font-weight:740}
+footer #replay{font-size:22px;color:var(--teal);margin:0 0 0 14px;border-bottom:1px solid currentColor}
+.contract{top:196px;bottom:96px;grid-template-columns:1.05fr 1fr;gap:90px}.contract .ticket{padding:32px 45px 28px}.contract .ticket .od{margin:24px 0}.contract .ticket dt,.contract .ticket dd{padding:13px 0}.contract .ticketend{padding-top:20px;margin-top:10px}
+.settle dl{display:grid;grid-template-columns:1fr auto;font-size:29px}.settle dt,.settle dd{padding:23px 0;border-bottom:1px solid var(--line)}.sum{display:flex;justify-content:space-between;align-items:baseline;padding:24px 0 30px}.sum span{font-size:30px;font-weight:700}.sum b{font-size:66px;line-height:1.16;color:var(--teal)}.settle p{font-size:27px;line-height:1.5;color:#41586a}
+.erd{top:252px;bottom:148px}
+.saving{top:208px;bottom:150px;gap:84px;align-items:start}.saving h3{font-size:32px;border-bottom:3px solid var(--ink);padding-bottom:17px}
+.steps ol{list-style:none;margin:0;padding:0;counter-reset:s}.steps li{counter-increment:s;position:relative;padding:16px 0 16px 70px;border-bottom:1px solid var(--line)}.steps li:before{content:counter(s);position:absolute;left:0;top:21px;width:46px;height:46px;border-radius:50%;background:var(--teal);color:#fff;font-weight:740;font-size:25px;display:grid;place-items:center}.steps b{display:block;font-size:31px}.steps span{font-size:24px;color:#485f6b}
+.cases dl{display:grid;grid-template-columns:1fr auto}.cases dt,.cases dd{padding:21px 0;border-bottom:1px solid var(--line);font-size:27px}.cases dt{color:#41586a}.cases dd{color:var(--rust);letter-spacing:0}.cases dd.keep{color:var(--teal);letter-spacing:inherit}
+.loads .barrow{grid-template-columns:177px 1fr 120px}.loads .barrow:last-child{color:inherit;font-weight:590}.loads .barrow:last-child .bar i{background:#8a9da9}.loads .bar{background-size:50% 100%}.loads .bar i,.loads .barrow:last-child .bar i.add{transition:width .4s}.loads .bar i.add,.loads .barrow:last-child .bar i.add{background:var(--teal)}.loads .barrow.over .bar i.add{background:#e86931}.loads .barrow.over,.loads .barrow.over strong{color:var(--rust);font-weight:740}.loads .barrow strong{font-size:28px}.loads .finding.bad h3,.loads .finding.bad>b{color:var(--rust)}
+.loads .scoreAxis{padding:0 132px 0 189px}.system{top:262px;bottom:146px}
+.closing .response>div{justify-content:flex-start;gap:34px;padding:29px 0}.closing .response span{width:118px;flex:none}.closing .response strong{font-size:33px}.closing .questions strong{font-size:37px}
+.on .node{animation:fade .6s var(--delay,.25s) both}.on .stack i{animation:extend .95s var(--spring) var(--delay,.32s) both;transform-origin:left}
+.detail #shipState.hold{color:var(--rust)}

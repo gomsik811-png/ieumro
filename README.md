@@ -2,24 +2,26 @@
 
 운행 구간·차종·적재 한도·가용 시간을 기준으로 화주와 기사를 연결하고, 미배차 시 시간 변경과 재매칭을 지원하는 서비스입니다.
 
-## 첫 멘토링 발표
+## 두 번째 멘토링 발표
 
-**[발표 자료 열기](https://gomsik811-png.github.io/ieumro/presentation/)** · [발표 대본](https://gomsik811-png.github.io/ieumro/presentation/?view=script) · [배차 자동 시연](https://gomsik811-png.github.io/ieumro/presentation/#s11)
+2026년 12월 17일 발표는 15장, 약 5분입니다. [기획서 v0.7](https://github.com/gomsik811-png/ieumro/blob/docs/승민-db_design/docs/기획서.md)의 화면, 배차 규칙, 데이터, 시스템 설계를 요청 1042번으로 설명합니다. 아직 배포하지 않았으므로 [완성된 HTML](발표/public/index.html)을 내려받아 브라우저에서 엽니다.
 
-2026년 12월 15일 발표는 14장, 약 5분입니다. 발표 창에서 `P`를 누르면 슬라이드와 함께 넘어가는 대본이 별도 창으로 열립니다. `F`는 전체 화면, `M`은 목차, `R`은 현재 장 다시 보기입니다.
+발표 창에서 `P`를 누르면 슬라이드와 함께 넘어가는 대본이 별도 창으로 열립니다. `F`는 전체 화면, `M`은 목차, `R`은 현재 장 다시 보기입니다.
 
-| 장 | 주요 내용 |
+| 장 | 직접 눌러 볼 수 있는 내용 |
 | --- | --- |
-| [3장](https://gomsik811-png.github.io/ieumro/presentation/#s03) | 화주가 상차 시간별로 운송 가능한 기사 수를 비교합니다. |
-| [4장](https://gomsik811-png.github.io/ieumro/presentation/#s04) | 기사가 도착 이후에 남는 근무 시간을 확인합니다. |
-| [10장](https://gomsik811-png.github.io/ieumro/presentation/#s10) | 선호 목적지와 거리를 바꾸면 추천 순위가 달라집니다. |
-| [11장](https://gomsik811-png.github.io/ieumro/presentation/#s11) | **자동 시연**을 누르면 첫 기사 거절 후 다음 기사가 수락합니다. |
+| 4장 | 상차 시각을 바꾸면 후보 수와 제외 사유가 달라지고, 다시 매칭하면 차수가 올라갑니다. |
+| 6장 | 기사 B의 차량 상태를 바꾸면 점수와 등급이 달라집니다. |
+| 8장 | **자동 시연**을 누르면 등급 순서대로 공개하고 먼저 수락한 기사로 확정합니다. |
+| 12장 | 추가 화물 500kg과 501kg의 판정을 비교합니다. |
 
-모델은 가상 주문과 가상 응답으로 학습했습니다. 배차는 브라우저에서만 시연하며 실제 기사에게 연락하지 않습니다.
+주문, 기사, 운임은 모두 가상 값입니다. 배차는 브라우저에서만 시연하며 실제 기사에게 연락하지 않습니다.
+
+12월 15일 첫 멘토링 발표는 [배포된 페이지](https://gomsik811-png.github.io/ieumro/presentation/)와 `presentation` 브랜치에 그대로 있습니다.
 
 ## 발표 버전 관리
 
-발표 수정은 `presentation` 브랜치에서 진행합니다. [변경 이력](https://github.com/gomsik811-png/ieumro/commits/presentation/)에서 이전 발표를 확인할 수 있습니다. 오프라인 발표에는 [완성된 HTML](발표/public/index.html) 한 파일만 필요합니다.
+두 번째 멘토링 발표는 `presentation-design-v0.7` 브랜치에서 작성했습니다. 배포는 `presentation` 브랜치에서만 할 수 있으므로, 확인한 뒤 그 브랜치에 병합하고 아래 순서를 따릅니다. [변경 이력](https://github.com/gomsik811-png/ieumro/commits/presentation/)에서 이전 발표를 확인할 수 있습니다. 오프라인 발표에는 [완성된 HTML](발표/public/index.html) 한 파일만 필요합니다.
 
 | 수정할 내용 | 원본 파일 |
 | --- | --- |
@@ -36,7 +38,7 @@ git pull --ff-only origin presentation
 node 발표/build.cjs
 ```
 
-원본을 수정한 뒤 `node 발표/build.cjs`를 다시 실행하세요. 이 명령은 HTML과 발표자 메모를 다시 만듭니다. 두 파일은 직접 수정하면 다음 빌드에서 변경 내용이 사라집니다. 현재 빌드는 14장과 총 300초를 검사하므로 장수와 시간을 바꿀 때는 빌드 파일의 해당 값과 안내 문구도 함께 조정하세요.
+원본을 수정한 뒤 `node 발표/build.cjs`를 다시 실행하세요. 이 명령은 HTML과 발표자 메모를 다시 만듭니다. 두 파일은 직접 수정하면 다음 빌드에서 변경 내용이 사라집니다. 현재 빌드는 15장과 총 300초를 검사하므로 장수와 시간을 바꿀 때는 빌드 파일의 해당 값과 안내 문구도 함께 조정하세요.
 
 완성된 HTML을 브라우저에서 확인하고 변경한 원본과 결과물을 함께 커밋합니다.
 
