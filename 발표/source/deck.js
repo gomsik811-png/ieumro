@@ -121,7 +121,7 @@ function rank(model){
    const el=$('person'+v.name);el.classList.toggle('first',!i);el.style.transform='translateY('+(i*110)+'px)';
    el.innerHTML='<b>'+(i+1)+'순위</b><strong>'+v.name+'</strong><span>'+v.km+'km</span><span>'+v.spare+'분</span><span>'+(v.fav?'선호':'비선호')+'</span><span>'+v.score.toFixed(1)+'점</span>';
  });
- const first=ranking[0];$('rankText').textContent=(model?'모델 점수 '+first.score.toFixed(1)+'점인 ':'상차지에서 '+first.km+'km 떨어진 ')+'기사 '+first.name+'에게 먼저 제안합니다.';
+ const first=ranking[0];$('rankText').textContent=model?'모델 점수로는 '+first.score.toFixed(1)+'점인 기사 '+first.name+'가 먼저 나옵니다.':'거리로는 '+first.km+'km 떨어진 기사 '+first.name+'가 먼저 나옵니다.';
 }
 function baseRank(){clearFx();$('fav').checked=true;$('km').value=9;rank(true)}
 $('resetRank').onclick=baseRank;

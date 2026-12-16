@@ -22,7 +22,7 @@ let count=0,elapsed=0;
 const script=['# 이음로 발표 대본','', '2026년 12월 17일 두 번째 멘토링　·　약 9분　·　25장','',
   '**발표 전**　발표 창에서 `P`로 대본 창을 열고, 청중에게는 발표 창만 공유한다.','',
   '**조작**　`F` 전체 화면　`←` `→` 이동　`M` 목차　`R` 다시 보기　`N` 화면에 메모 표시','',
-  '**핵심 시연**　3장 상차 시간　/　7장 다시 매칭　/　11장 모델 순위　/　13장 차량 상태　/　15장 자동 배차　/　21장 혼적 검사','',
+  '**핵심 시연**　3장 상차 시간　/　7장 다시 매칭　/　10장 모델 순위　/　13장 차량 상태　/　15장 자동 배차　/　21장 혼적 검사','',
   '**행동**으로 표시한 줄에서는 화면을 조작하거나 잠시 쉰다. 나머지 문장만 읽는다.',''];
 const template=read('deck.html').replace(/<!--LINES-->/g,()=>{
   const c=cues[count++], start=stamp(elapsed);
@@ -35,7 +35,7 @@ const template=read('deck.html').replace(/<!--LINES-->/g,()=>{
   });
   return '<div class="cue" data-time="'+start+' ~ '+stamp(elapsed)+'" data-seconds="'+c.seconds+'"><h4>'+escapeHtml(c.title)+'</h4><ol>'+lines.join('')+'</ol></div>';
 });
-if(count!==25||count!==cues.length||elapsed!==520||count!==(template.match(/<section /g)||[]).length)throw Error('장수와 대본 시간을 확인하세요.');
+if(count!==25||count!==cues.length||elapsed!==518||count!==(template.match(/<section /g)||[]).length)throw Error('장수와 대본 시간을 확인하세요.');
 const html=template.replace('/*STYLES*/',()=>read('style.css')+'\n'+read('comparison.css')+'\n'+read('reader.css')+'\n'+read('design.css'))
   .replace('/*DECK_JS*/',()=>read('reader.js')+'\n'+read('deck.js'))
   .replace('/*MODEL*/',()=>model)

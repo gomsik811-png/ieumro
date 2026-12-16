@@ -126,7 +126,7 @@
   <aside><!--LINES--><cite>가상 요청 1042, 기사 A와 B의 가용 시간. 근무 시간과 후보 수는 팀 모의 실험 입력입니다.</cite></aside>
 </section>
 <section data-ch="화주 화면" data-menu="화주 화면의 시간대 비교와 재매칭">
-  <h2>10시에 차가 없으면 가능한 시각을 함께 보여 줍니다</h2>
+  <h2>시각을 바꿔도 같은 요청 번호로 다시 찾습니다</h2>
   <div class="scene shipper">
     <div class="ship">
       <div class="row"><h3>화주 배차 화면</h3><span>화면 설계 예시</span></div>
@@ -144,16 +144,6 @@
     <div class="reasons"><h3 id="reasonTitle"></h3><dl id="reasonList"></dl></div>
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 6장 화주 화면과 7장 시간 변경 규칙. 후보 수는 가상 기사 A부터 E까지의 근무 일정으로 계산했습니다.</cite></aside>
-</section>
-<section data-ch="조건 검사" data-menu="점수를 매기기 전에 확인하는 조건">
-  <h2>조건을 모두 통과한 기사만 점수를 매깁니다</h2>
-  <p class="sub">요청 1042번을 11시에 상차하면 하차 완료 예정 시각은 오후 3시입니다.</p>
-  <div class="scene check">
-    <table class="criteria"><thead><tr><th>기사</th><th>차종</th><th>적재 한도</th><th>상차지 도착</th><th>근무 종료</th><th>판정</th><th>저장할 사유</th></tr></thead><tbody id="checks"></tbody></table>
-    <div class="checknote"><b>기사 C</b> 상차는 가능하지만 하차 완료 1시간 10분 전에 근무가 끝납니다.</div>
-    <div class="checknote"><b>함께 확인</b> 운행 구간, 기존 운행과 겹침, 콜 받기, 상차지까지 30km, 빠진 자료</div>
-  </div>
-  <aside><!--LINES--><cite>기획서 v0.7의 7장 판정 조건과 11장 시나리오 2-1. 기사 H는 등급별 공개를 보여 주려고 추가한 가상 기사입니다.</cite></aside>
 </section>
 <section data-ch="학습 설계" data-menu="학습에 필요한 제안과 응답">
   <h2>기사의 수락과 거절을 어떻게 학습할까요?</h2>
@@ -186,17 +176,17 @@
   <footer>각 회차 가상 요청 2,500건 중 앞 2,000건으로 학습하고 뒤 500건으로 평가했습니다. 한 명씩 제안하던 방식의 결과이며 실제 운송 실적은 아닙니다.</footer>
   <aside><!--LINES--><cite>팀 실험 summary.csv와 runs.csv. 수락 건수는 거리순 2,292건, 로지스틱 회귀 2,566건, 랜덤 포레스트 2,593건, LightGBM 2,624건입니다. 차이는 같은 분모로 계산해 소수점 둘째 자리에서 표시했습니다.</cite></aside>
 </section>
-<section class="night" data-ch="기사 추천" data-menu="거리순과 학습 모델 추천순">
-  <h2>11시 출발 건은 누구에게 먼저 제안할까요?</h2>
+<section class="night" data-ch="모델 실험" data-menu="거리순과 학습 모델 추천순">
+  <h2>모델로 정렬하면 누가 먼저 나올까요?</h2>
   <p class="sub">같은 기사 두 명을 상차지까지의 거리와 모델 점수로 각각 정렬해 봅니다.</p>
   <div class="scene ranking">
     <div class="row"><div class="switch"><button id="priorityDistance">거리 우선</button><button id="priorityModel">LightGBM</button></div>
     <div class="rankcontrol"><label><input id="fav" type="checkbox" checked> 기사 B 부산 선호</label><label>상차지 거리 <input type="range" min="1" max="30" value="9" id="km"><output id="kmOut"></output></label><button id="resetRank">처음으로</button></div></div>
-    <div class="rankHead"><span>제안 순서</span><span>기사</span><span>상차지 거리</span><span>운송 후 여유</span><span>부산 선호</span><span>모델 점수</span></div>
+    <div class="rankHead"><span>정렬 순서</span><span>기사</span><span>상차지 거리</span><span>운송 후 여유</span><span>부산 선호</span><span>모델 점수</span></div>
     <div class="rankBody"><div id="personA"></div><div id="personB"></div></div>
     <p id="rankText" aria-live="polite"></p>
   </div>
-  <footer>첫 회차에 학습한 모델의 출력을 100점 만점으로 환산했습니다. 실제 수락 확률은 아직 모르므로 비교 실험에만 씁니다.</footer>
+  <footer>첫 회차에 학습한 모델의 출력을 100점 만점으로 환산했습니다. 비교 실험에만 쓰며, 배차에 쓰는 100점 점수식과는 다른 점수입니다.</footer>
   <aside><!--LINES--><cite>첫 회차 LightGBM을 브라우저에서 실행합니다. 제안 당시 거리, 단가, 남은 시간, 적재율, 선호 도착지로 계산합니다.</cite></aside>
 </section>
 <section data-ch="바뀐 점" data-menu="첫 멘토링 이후 바뀐 설계">
@@ -210,6 +200,16 @@
     <div><span>남는 공간</span><p>다루지 않음</p><strong>출발 전 운행에 함께 실을 화물 제안</strong></div>
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 1장, 4장, 8장과 부록. 등급별 공개, 선착순 확정, 배점, 혼적 포함은 2026년 12월 16일에 정한 내용입니다.</cite></aside>
+</section>
+<section data-ch="조건 검사" data-menu="점수를 매기기 전에 확인하는 조건">
+  <h2>조건을 모두 통과한 기사만 점수를 매깁니다</h2>
+  <p class="sub">요청 1042번을 11시에 상차하면 하차 완료 예정 시각은 오후 3시입니다.</p>
+  <div class="scene check">
+    <table class="criteria"><thead><tr><th>기사</th><th>차종</th><th>적재 한도</th><th>상차지 도착</th><th>근무 종료</th><th>판정</th><th>저장할 사유</th></tr></thead><tbody id="checks"></tbody></table>
+    <div class="checknote"><b>기사 C</b> 상차는 가능하지만 하차 완료 1시간 10분 전에 근무가 끝납니다.</div>
+    <div class="checknote"><b>함께 확인</b> 운행 구간, 기존 운행과 겹침, 콜 받기, 상차지까지 30km, 빠진 자료</div>
+  </div>
+  <aside><!--LINES--><cite>기획서 v0.7의 7장 판정 조건과 11장 시나리오 2-1. 기사 H는 등급별 공개를 보여 주려고 추가한 가상 기사입니다.</cite></aside>
 </section>
 <section data-ch="기사 점수" data-menu="100점 점수식과 등급">
   <h2>100점 점수식으로 먼저 보여 줄 기사를 정합니다</h2>
@@ -261,6 +261,18 @@
   <footer>이 화면은 모의 시연입니다. 실제 기사에게 연락하거나 배차 정보를 서버에 저장하지 않습니다. <button id="replay">시연 초기화</button></footer>
   <aside><!--LINES--><cite>기획서 v0.7의 11장 시나리오 2-1을 브라우저에서 재현했습니다. 1분과 3분은 실제 시간보다 빠르게 넘깁니다.</cite></aside>
 </section>
+<section data-ch="서비스 설계" data-menu="요청 번호로 이어지는 기록">
+  <h2>배차 전후 기록을 요청 번호 하나로 연결합니다</h2>
+  <p class="sub">화주와 기사가 같은 요청을 열면 각자 필요한 정보를 확인할 수 있도록 설계합니다.</p>
+  <div class="scene flow">
+    <div class="flowgrid"><div></div><b>배차</b><b>운송</b><b>완료</b>
+    <strong>화주</strong><p>시간을 바꾸고<br>추천 기사 확인</p><p>지도에서 위치와<br>마지막 갱신 시각 확인</p><p>결제 내역 확인<br>기사 리뷰 작성</p>
+    <strong>저장 기록</strong><div class="database">1042 <b>제안과 응답</b></div><div class="database">1042 <b>위치와 운송 상태</b></div><div class="database">1042 <b>거래와 리뷰</b></div>
+    <strong>기사</strong><p>운송 조건을 보고<br>수락 또는 거절</p><p>운송 상태와<br>지연 사유 공유</p><p>정산 내역 확인<br>화주 리뷰 작성</p></div>
+  </div>
+  <footer>전체 서비스 구상입니다. 위치 지도와 리뷰는 다음 단계로 미뤘고, 결제와 정산은 예시 거래로 시연합니다.</footer>
+  <aside><!--LINES--><cite>2차 프로젝트 기획안 5절의 화면별 읽기·저장 항목과 수업 수행 내용.</cite></aside>
+</section>
 <section data-ch="요청 상태" data-menu="등록부터 완료까지 요청 상태">
   <h2>요청 하나의 상태를 여덟 가지로 나눴습니다</h2>
   <p class="sub">화주와 기사 화면은 같은 상태 값을 읽습니다.</p>
@@ -285,18 +297,6 @@
     </div>
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 9장. 11시에 기사 A가 수락한 앞 장의 흐름에 이어서 작성했습니다. 운임과 대기료는 가상 값이며, 서명은 로그인한 계정의 확인 기록입니다. 본인확인 기관과 연동하지 않습니다.</cite></aside>
-</section>
-<section data-ch="서비스 설계" data-menu="요청 번호로 이어지는 기록">
-  <h2>배차 전후 기록을 요청 번호 하나로 연결합니다</h2>
-  <p class="sub">화주와 기사가 같은 요청을 열면 각자 필요한 정보를 확인할 수 있도록 설계합니다.</p>
-  <div class="scene flow">
-    <div class="flowgrid"><div></div><b>배차</b><b>운송</b><b>완료</b>
-    <strong>화주</strong><p>시간을 바꾸고<br>추천 기사 확인</p><p>지도에서 위치와<br>마지막 갱신 시각 확인</p><p>결제 내역 확인<br>기사 리뷰 작성</p>
-    <strong>저장 기록</strong><div class="database">1042 <b>제안과 응답</b></div><div class="database">1042 <b>위치와 운송 상태</b></div><div class="database">1042 <b>거래와 리뷰</b></div>
-    <strong>기사</strong><p>운송 조건을 보고<br>수락 또는 거절</p><p>운송 상태와<br>지연 사유 공유</p><p>정산 내역 확인<br>화주 리뷰 작성</p></div>
-  </div>
-  <footer>전체 서비스 구상입니다. 위치 지도와 리뷰는 다음 단계로 미뤘고, 결제와 정산은 예시 거래로 시연합니다.</footer>
-  <aside><!--LINES--><cite>2차 프로젝트 기획안 5절의 화면별 읽기·저장 항목과 수업 수행 내용.</cite></aside>
 </section>
 <section data-ch="데이터 설계" data-menu="요청에서 정산까지 이어지는 테이블">
   <h2>요청 조건과 제안, 배차를 나눠서 저장합니다</h2>
@@ -354,19 +354,19 @@
   <p class="sub">왼쪽은 팀에서 검토 중인 안이고, 오른쪽은 강사님께 여쭤볼 내용입니다.</p>
   <div class="scene finalscene">
     <div class="response"><b>이번 주에 팀이 정할 것</b><div><span>개발 범위</span><strong>직접 배차도 함께 만들기</strong></div><div><span>배차 조건</span><strong>차종이 같은 차만 배차</strong></div><div><span>혼적 범위</span><strong>출발 전 운행만 다루기</strong></div></div>
-    <div class="questions"><p>실제 응답 기록이 없어 모델을 검증하기 어렵습니다<br><strong>점수식을 기본으로<br>개발해도 될까요?</strong></p><p>문제의 근거를 직접 확인하고 싶습니다<br><strong>인터뷰할 화주나 기사님을<br>소개받을 수 있을까요?</strong></p></div>
+    <div class="questions"><p>이유를 설명하기 쉬운 방법부터 쓰려고 합니다<br><strong>점수식을 기본으로<br>개발해도 될까요?</strong></p><p>문제의 근거를 직접 확인하고 싶습니다<br><strong>인터뷰할 화주나 기사님을<br>소개받을 수 있을까요?</strong></p></div>
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 17장 아직 정하지 않은 것. 왼쪽 세 가지는 팀이 검토 중인 안이며 확정한 내용이 아닙니다.</cite></aside>
 </section>
 <section class="night closing" data-ch="멘토링" data-menu="강사님과 정할 학습 데이터">
   <h2>실제 제안과 응답 기록을 받을 수 있을까요?</h2>
-  <p class="sub">최종 배차만 기록하면 먼저 제안을 받고 거절한 기사를 구분하기 어렵습니다.</p>
+  <p class="sub">최종 배차만 기록하면 거절한 기사와 응답 전에 마감된 기사를 구분하기 어렵습니다.</p>
   <div class="scene finalscene">
-    <div class="response"><b>요청 1042의 응답 예시</b><div><span>제안 01</span><strong>기사 B</strong><em>거절</em></div><div><span>제안 02</span><strong>기사 A</strong><em>수락</em></div></div>
+    <div class="response"><b>요청 1042의 응답 예시</b><div><span>제안 01</span><strong>기사 B</strong><em>마감</em></div><div><span>제안 02</span><strong>기사 A</strong><em>수락</em></div></div>
     <div class="questions"><p>실제 응답을 구하기 어렵다면<br><strong>가상 응답으로 학습해도 될까요?</strong></p><p>실측 자료가 꼭 필요하다면<br><strong>고속도로 통행시간을 예측해<br>기사 일정에 반영해도 될까요?</strong></p></div>
   </div>
   <footer>다음 멘토링　12월 22일　　 인터뷰 결과와 기본 배차콜의 중간 동작을 준비합니다.</footer>
-  <aside><!--LINES--><cite>한국도로공사 고속도로 구간별 5분 통계에 대한 대안입니다. 구간과 기간별 데이터 확보 여부를 확인한 뒤 확정할 예정입니다.</cite></aside>
+  <aside><!--LINES--><cite>응답 예시는 앞의 등급별 공개 시연과 같습니다. 기사 B는 거절한 것이 아니므로 학습에서 거절로 세지 않습니다. 한국도로공사 고속도로 구간별 5분 통계에 대한 대안입니다. 구간과 기간별 데이터 확보 여부를 확인한 뒤 확정할 예정입니다.</cite></aside>
 </section>
 <div id="top"><span id="chapter"></span><span>전국 화물 기사 매칭 서비스</span></div>
 <nav id="controls" aria-label="발표 조작">
