@@ -1,5 +1,5 @@
 /* 두 번째 멘토링에서 더한 설계 도식. 색과 글자 크기는 style.css의 값을 따릅니다. */
-.scene svg{width:100%;height:100%;display:block;overflow:visible;letter-spacing:-.025em}
+.states svg,.erd svg,.system svg{width:100%;height:100%;display:block;overflow:visible;letter-spacing:-.025em}
 .change{top:200px;bottom:100px}.change>div{display:grid;grid-template-columns:200px 1fr 1.25fr;align-items:center;border-bottom:1px solid var(--line);height:98px}
 .change .changeHead{height:62px;border-bottom:2px solid var(--ink)}.changeHead b{font-size:26px;color:var(--gray)}.changeHead b:last-child{color:var(--teal)}
 .change span{font-size:26px;font-weight:680;color:var(--gray)}.change p{font-size:30px;color:#5c707d}.change strong{font-size:33px;letter-spacing:-.035em}
@@ -36,6 +36,8 @@ footer #replay{font-size:22px;color:var(--teal);margin:0 0 0 14px;border-bottom:
 .cases dl{display:grid;grid-template-columns:1fr auto}.cases dt,.cases dd{padding:21px 0;border-bottom:1px solid var(--line);font-size:27px}.cases dt{color:#41586a}.cases dd{color:var(--rust);letter-spacing:0}.cases dd.keep{color:var(--teal);letter-spacing:inherit}
 .loads .barrow{grid-template-columns:177px 1fr 120px}.loads .barrow:last-child{color:inherit;font-weight:590}.loads .barrow:last-child .bar i{background:#8a9da9}.loads .bar{background-size:50% 100%}.loads .bar i,.loads .barrow:last-child .bar i.add{transition:width .4s}.loads .bar i.add,.loads .barrow:last-child .bar i.add{background:var(--teal)}.loads .barrow.over .bar i.add{background:#e86931}.loads .barrow.over,.loads .barrow.over strong{color:var(--rust);font-weight:740}.loads .barrow strong{font-size:28px}.loads .finding.bad h3,.loads .finding.bad>b{color:var(--rust)}
 .loads .scoreAxis{padding:0 132px 0 189px}.system{top:262px;bottom:146px}
-.closing .response>div{justify-content:flex-start;gap:34px;padding:29px 0}.closing .response span{width:118px;flex:none}.closing .response strong{font-size:33px}.closing .questions strong{font-size:37px}
+.decide .response>div{justify-content:flex-start;gap:34px;padding:29px 0}.decide .response span{width:118px;flex:none}.decide .response strong{font-size:33px}.decide .response>b{border-color:var(--ink)}.decide .response>div{border-color:var(--line)}.decide .response span{color:var(--teal);font-weight:680}.decide .questions p{color:var(--gray)}.decide .questions strong{font-size:37px;color:var(--ink)}
 .on .node{animation:fade .6s var(--delay,.25s) both}.on .stack i{animation:extend .95s var(--spring) var(--delay,.32s) both;transform-origin:left}
 .detail #shipState.hold{color:var(--rust)}
+.checknote+.checknote{margin-top:10px}
+.panel .index{gap:2px 30px}.panel .index button{min-height:46px;padding:5px 15px}

@@ -36,6 +36,44 @@ function reason(d,t){
 const base=drivers.filter(d=>!d.extra).sort((a,b)=>a.name<b.name?-1:1);
 const count=t=>base.filter(d=>!reason(d,t)).length;
 const why={TOO_EARLY:'상차 시각까지 도착 불가',TOO_LATE:'근무 시간 안에 완료 불가',TYPE:'차종 불일치',CAPACITY:'적재 한도 초과'};
+// 기획 의도: 기존 서비스 비교, 시연 노선, 시간표
+function comparePreview(t){
+ const n=count(t);
+ many('[data-pslot]').forEach(b=>{setActive(b,+b.dataset.pslot===t);b.querySelector('span').textContent='후보 '+count(+b.dataset.pslot)+'명'});
+ $('pSlotDetail').textContent=clock(t)+' 상차 기준';
+ $('pSlotAnswer').textContent=n?'하차 완료 '+clock(t+TRIP):'가장 이른 상차 10:30';
+ const output=$('pSlotAnswer').parentElement;
+ output.classList.toggle('warn',!n);resumeEffect(output);
+}
+many('[data-pslot]').forEach(b=>b.onclick=()=>comparePreview(+b.dataset.pslot));
+function previewWorker(name){
+ many('[data-worker]').forEach(b=>setActive(b,b.dataset.worker===name));
+ const driver=drivers.find(d=>d.name===name),spare=driver.end-900;
+ $('endShift').textContent=clock(driver.end);
+ $('shiftDetail').textContent='기사 '+name+' 배송 후 여유';
+ $('spareTime').textContent=(spare>=60?Math.floor(spare/60)+'시간 ':'')+spare%60+'분';
+ resumeEffect($('spareTime').parentElement);
+}
+many('[data-worker]').forEach(b=>b.onclick=()=>previewWorker(b.dataset.worker));
+many('[data-capture]').forEach(b=>b.onclick=()=>panel(b.dataset.capture));
+const routeBtns=many('[data-route]');
+function highlight(route){
+  routeBtns.forEach(b=>{const hit=b.dataset.route===String(route);setActive(b,hit);$('route'+b.dataset.route).classList.toggle('dim',!!route&&!hit)});
+}
+routeBtns.forEach(b=>b.onclick=()=>highlight(b.getAttribute('aria-pressed')==='true'?'':b.dataset.route));
+function setTime(t){
+ many('[data-t]').forEach(b=>setActive(b,+b.dataset.t===t));
+ document.querySelector('.clocks:not(.release) .schedule').style.setProperty('--start',(t-600)/480*100+'%');
+ const em=many('.haul em');em[0].textContent=clock(t)+' 상차';em[1].textContent=clock(t+240)+' 완료';
+ base.slice(0,2).forEach(d=>{
+  const ok=!reason(d,t), s=$('avail'+d.name);s.textContent=ok?'가능':'근무 전';s.className=ok?'yes':'no';
+  s.previousElementSibling.classList.toggle('ok',ok);
+ });
+ $('timeResult').textContent=({600:'10시에는 두 기사 모두 근무를 시작하기 전입니다.',630:'10시 반에 출발하면 기사 A가 오후 2시 반까지 운송할 수 있습니다.',660:'11시에는 두 기사 모두 오후 3시까지 운송할 수 있습니다.'})[t];
+ resumeEffect($('timeResult'));
+}
+many('[data-t]').forEach(b=>{b.querySelector('small').textContent='후보 '+count(+b.dataset.t)+'명';b.onclick=()=>{clearFx();setTime(+b.dataset.t)}});
+function showTiming(){setTime(reduced.matches?630:600);if(!reduced.matches){delay(2050,()=>setTime(630));delay(5150,()=>setTime(660))}}
 let picked=600,revision=1;
 function previewSlot(t){
  picked=t;const n=count(t),sent=revision>1;
@@ -60,6 +98,35 @@ $('checks').innerHTML=drivers.map(d=>{
  const r=reason(d,660), bad={TYPE:0,CAPACITY:1,TOO_EARLY:2,TOO_LATE:3}[r];
  return '<tr class="'+(r?'':'good')+'"><td>기사 '+d.name+'</td>'+[d.type==='COLD'?'냉장':'일반',d.limit.toLocaleString('ko-KR')+'kg',clock(d.arrive),clock(d.end)].map((x,i)=>'<td class="'+(i===bad?'fail':'')+'">'+x+'</td>').join('')+'<td class="'+(r?'':'pass')+'">'+(r?'제외':'후보')+'</td><td>'+(r||'')+'</td></tr>';
 }).join('');
+// 비교 실험: 한 명씩 제안하던 방식의 모델 결과
+function showChart(spread){
+ setActive($('total'),!spread);setActive($('spread'),spread);
+ $('bars').innerHTML=stats.map((s,i)=>{
+  const plot=spread?s.per.map((p,j)=>'<span class="dot" title="'+(j+1)+'회 '+p.toFixed(2)+'%" style="--x:'+((p-40)*5)+'%;--y:'+(14+(j%5)*10)+'px;--delay:'+(.04*j)+'s"></span>').join(''):'<i style="--w:'+(s.p/60*100)+'%;--delay:'+(.08+i*.14)+'s"></i>';
+  return '<div class="barrow"><span>'+s.name+'</span><div class="bar" style="background-size:'+(spread?25:33.3333)+'% 100%">'+plot+'</div><strong>'+s.p.toFixed(2)+'%</strong></div>';
+ }).join('');
+ $('axis').innerHTML='<div>'+(spread?[40,45,50,55,60]:[0,20,40,60]).map(n=>'<span>'+n+'%</span>').join('')+'</div>';
+ document.querySelector('.charttop h3').textContent=spread?'회차별 분포와 합산 수락률':'첫 제안 수락률';
+}
+$('spread').onclick=()=>showChart(true);$('total').onclick=()=>showChart(false);
+let useModel=true, ranking=[];
+function rank(model){
+ useModel=model;setActive($('priorityModel'),model);setActive($('priorityDistance'),!model);
+ $('kmOut').textContent=$('km').value+'km';
+ ranking=base.filter(d=>!reason(d,660)).map(d=>{
+   const km=d.name==='A'?4:+$('km').value, fav=d.name==='B'&&$('fav').checked, spare=d.end-900;
+   return {name:d.name,km,fav,spare,score:100*scoreLightGBM([km,1200,spare,800/d.limit,Number(fav)])};
+ }).sort((a,b)=>(model?b.score-a.score:0)||a.km-b.km);
+ ranking.forEach((v,i)=>{
+   const el=$('person'+v.name);el.classList.toggle('first',!i);el.style.transform='translateY('+(i*110)+'px)';
+   el.innerHTML='<b>'+(i+1)+'순위</b><strong>'+v.name+'</strong><span>'+v.km+'km</span><span>'+v.spare+'분</span><span>'+(v.fav?'선호':'비선호')+'</span><span>'+v.score.toFixed(1)+'점</span>';
+ });
+ const first=ranking[0];$('rankText').textContent=(model?'모델 점수 '+first.score.toFixed(1)+'점인 ':'상차지에서 '+first.km+'km 떨어진 ')+'기사 '+first.name+'에게 먼저 제안합니다.';
+}
+function baseRank(){clearFx();$('fav').checked=true;$('km').value=9;rank(true)}
+$('resetRank').onclick=baseRank;
+$('priorityModel').onclick=()=>{clearFx();rank(true)};$('priorityDistance').onclick=()=>{clearFx();rank(false)};
+$('fav').onchange=$('km').oninput=()=>{clearFx();rank(useModel)};
 // 기사 점수 = 차량 상태 40 + 거리 25 + 시간 여유 20 + 적재율 5 + 도착지 선호 10
 const items=[['차량 상태',40,'#00765f'],['상차지 거리',25,'#5fae9f'],['시간 여유',20,'#e86931'],['적재율',5,'#8a9da9'],['도착지 선호',10,'#ffb978']];
 function points(d,state=d.state){return [state,25*Math.max(0,1-d.km/30),20*Math.min(1,(d.end-660-TRIP)/120),5*WEIGHT/d.limit,d.prefer]}
@@ -147,10 +214,11 @@ function showLoad(add){
  resumeEffect($('addWeight'));
 }
 many('[data-add]').forEach(b=>b.onclick=()=>showLoad(+b.dataset.add));
+seq('.dialogue>div',.21);seq('.route-list>button');many('.database').forEach((el,i)=>{el.style.setProperty('--delay',.36+.45*i+'s')});
 seq('.change>div',.1);seq('#checks tr',.1);seq('.steps li',.15);seq('.slotbar>button');seq('.weeks>div',.17);seq('.people>div');seq('.response>div',.2);seq('.questions>p',.29);
 ['.states','.erd','.system'].forEach(k=>many(k+' .node').forEach((el,i)=>el.style.setProperty('--delay',.2+.09*i+'s')));
 many('#scores .stack').forEach((r,j)=>many('i',r).forEach((el,i)=>el.style.setProperty('--delay',.2+.1*j+.07*i+'s')));
-function settle(){resetSlot();showScore(40);showRelease(80);resetOffer();showFee(true);showLoad(500)}
+function settle(){comparePreview(600);previewWorker('B');setTime(630);showChart(false);baseRank();resetSlot();showScore(40);showRelease(80);resetOffer();showFee(true);showLoad(500)}
 settle();
 function pageFromHash(){
  const n=Number(location.hash.match(/^#s?(\d+)$/)?.[1]||1);
@@ -164,6 +232,12 @@ function go(index,restart=false){
  $('top').hidden=!index;$('chapter').textContent=page.dataset.ch;
  $('counter').textContent=fmt(index+1)+' / '+pages.length;$('track').firstElementChild.style.width=((index+1)/pages.length*100)+'%';
  $('previous').disabled=index===0;$('next').disabled=index===pages.length-1;
+ if(page.classList.contains('customer'))comparePreview(600);
+ if(page.classList.contains('courier'))previewWorker('B');
+ if(page.querySelector('.routes'))highlight('');
+ if(page.querySelector('.clocks:not(.release)'))showTiming();
+ if(page.querySelector('#bars'))showChart(false);
+ if(page.querySelector('.ranking')){baseRank();if(!reduced.matches){rank(false);delay(2250,()=>rank(true))}}
  if(page.querySelector('.shipper'))resetSlot();
  if(page.querySelector('.scoring'))showScore(40);
  if(page.querySelector('.release'))playRelease();
@@ -179,9 +253,13 @@ function closePanel(){if(!$('dialog').hidden){$('dialog').hidden=true;panelKind=
 function panel(kind){
  if(kind===panelKind){closePanel();return}
  lastFocus=document.activeElement;panelKind=kind;const menu=kind==='menu';
+ const shot=kind==='sendy'||kind==='onecall';
+ $('dialog').classList.toggle('capture',shot);
  const aside=pages[current].querySelector('aside');
- $('dialogTitle').textContent=menu?'발표 목차':fmt(current+1)+'　'+pages[current].dataset.menu+'　·　'+aside.querySelector('.cue').dataset.seconds+'초';
- $('panelBody').innerHTML=menu?'<div class="index">'+pages.map((p,i)=>'<button class="'+(i===current?'selected':'')+'" data-idx="'+i+'"><b>'+fmt(i+1)+'</b>'+p.dataset.menu+'</button>').join('')+'</div><div class="keyhelp">← → 장 이동　　F 전체 화면　　P 대본 새 창　　N 발표 메모　　R 다시 보기<br>Home 첫 장　　End 마지막 장　　Esc 닫기　　터치 화면은 좌우로 넘기세요.</div>':
+ $('dialogTitle').textContent=menu?'발표 목차':shot?(kind==='sendy'?'센디 공식 홈페이지의 운송 예약 화면':'원콜 차주용 앱의 화물 상세보기'):fmt(current+1)+'　'+pages[current].dataset.menu+'　·　'+aside.querySelector('.cue').dataset.seconds+'초';
+ if(shot){
+  const img=$(kind).cloneNode();img.removeAttribute('id');$('panelBody').replaceChildren(img);
+ }else $('panelBody').innerHTML=menu?'<div class="index">'+pages.map((p,i)=>'<button class="'+(i===current?'selected':'')+'" data-idx="'+i+'"><b>'+fmt(i+1)+'</b>'+p.dataset.menu+'</button>').join('')+'</div><div class="keyhelp">← → 장 이동　　F 전체 화면　　P 대본 새 창　　N 발표 메모　　R 다시 보기<br>Home 첫 장　　End 마지막 장　　Esc 닫기　　터치 화면은 좌우로 넘기세요.</div>':
  aside.querySelector('.cue').outerHTML+'<details><summary>발표 근거와 출처</summary>'+aside.querySelector('cite').outerHTML+$('credits').innerHTML+'</details>';
  $('dialog').hidden=false;document.querySelector('.panel').scrollTop=0;$('close').focus({preventScroll:true})
 }
