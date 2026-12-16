@@ -14,13 +14,13 @@
 | Tailwind CSS, shadcn/ui | 디자인과 공통 컴포넌트 |
 | Capacitor, Android Studio | 기사용 안드로이드 앱 |
 | Django, Django REST Framework | API와 업무 로직 |
-| PostgreSQL, PostGIS | 서비스 데이터, 거점과 기사 위치 |
+| PostgreSQL | 서비스 데이터 |
 | LightGBM, scikit-learn, Pandas | 기사 추천 모델 실험 |
 | Pytest, Playwright | 기능 시험과 통합 시험 |
 | Docker, AWS EC2, Nginx | 서버 구축과 배포 |
 | GitHub, Notion, Discord | 코드와 프로젝트 관리 |
 
-지도, 알림, 인증을 포함한 전체 목록은 [기술스택](docs/기술스택.md)에 있습니다.
+지도, 알림, 인증을 포함한 전체 목록과 선정 이유, 비교한 다른 방안은 [기술스택](docs/기술스택.md)에 있습니다.
 
 ## 2. 서비스 흐름
 
@@ -111,7 +111,7 @@ ieumro/
 | 문서 | 내용 |
 |---|---|
 | [기획서](docs/기획서.md) | 문제, 범위, 기능, 매칭 규칙, 시연, 일정 |
-| [기술스택](docs/기술스택.md) | 선정한 기술, 구성도, 만드는 순서 |
+| [기술스택](docs/기술스택.md) | 선정한 기술과 이유, 다른 방안, 구성도, 만드는 순서 |
 | [공통 데이터 명세서](docs/공통_데이터_명세서.md) | 테이블과 컬럼, 상태와 사유 코드 |
 | [논리 테이블](docs/화물매칭_논리테이블.md) | 테이블 구성과 관계 |
 | [DB 스키마 초안](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
