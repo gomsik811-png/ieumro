@@ -14,7 +14,7 @@
 | Tailwind CSS, shadcn/ui | 디자인과 공통 컴포넌트 |
 | Capacitor, Android Studio | 기사용 안드로이드 앱 |
 | Django, Django REST Framework | API와 업무 로직 |
-| PostgreSQL | 서비스 데이터 |
+| PostgreSQL + PostGIS | 서비스 데이터, 거점과 기사 위치 |
 | LightGBM, scikit-learn, Pandas | 기사 추천 모델 실험 |
 | Pytest, Playwright | 기능 시험과 통합 시험 |
 | Docker, AWS EC2, Nginx | 서버 구축과 배포 |
