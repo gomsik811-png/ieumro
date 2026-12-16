@@ -21,7 +21,7 @@ function openScriptReader(){
   const fromUrl=()=>Math.max(0,Math.min(items.length-1,Number(location.hash.match(/^#s(\d+)$/)?.[1]||1)-1));
   document.body.className='reading';
   document.body.innerHTML=`<div id="reader">
-    <header><b>이음로 발표 대본</b><span>약 9분</span>
+    <header><b>이음로 발표 대본</b><span>약 12분 30초</span>
       <select id="jump" aria-label="대본 선택"></select>
       <button id="showAll" aria-pressed="false">전체 보기</button>
     </header>

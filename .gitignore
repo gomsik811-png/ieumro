@@ -18,6 +18,7 @@
 /모델비교/*
 !/모델비교/1042-배차시연.html
 !/모델비교/runs.csv
+!/모델비교/score_runs.csv
 !/모델비교/summary.csv
 **/.env*
 **/Thumbs.db

@@ -56,6 +56,14 @@ function previewWorker(name){
 }
 many('[data-worker]').forEach(b=>b.onclick=()=>previewWorker(b.dataset.worker));
 many('[data-capture]').forEach(b=>b.onclick=()=>panel(b.dataset.capture));
+// 화면 설계: 화주 화면 다섯 장을 차례로 바꿔 보여 준다
+let deskView='new';
+function showDesk(k){
+ deskView=k;many('[data-ui]').forEach(b=>setActive(b,b.dataset.ui===k));
+ many('#deskZoom img').forEach(im=>im.hidden=im.id!=='ui_'+k);
+}
+many('[data-ui]').forEach(b=>b.onclick=()=>showDesk(b.dataset.ui));
+$('deskZoom').onclick=()=>panel('ui_'+deskView);
 const routeBtns=many('[data-route]');
 function highlight(route){
   routeBtns.forEach(b=>{const hit=b.dataset.route===String(route);setActive(b,hit);$('route'+b.dataset.route).classList.toggle('dim',!!route&&!hit)});
@@ -106,27 +114,9 @@ function showChart(spread){
   return '<div class="barrow"><span>'+s.name+'</span><div class="bar" style="background-size:'+(spread?25:33.3333)+'% 100%">'+plot+'</div><strong>'+s.p.toFixed(2)+'%</strong></div>';
  }).join('');
  $('axis').innerHTML='<div>'+(spread?[40,45,50,55,60]:[0,20,40,60]).map(n=>'<span>'+n+'%</span>').join('')+'</div>';
- document.querySelector('.charttop h3').textContent=spread?'회차별 분포와 합산 수락률':'첫 제안 수락률';
+ document.querySelector('.models .charttop h3').textContent=spread?'회차별 분포와 합산 수락률':'첫 제안 수락률';
 }
 $('spread').onclick=()=>showChart(true);$('total').onclick=()=>showChart(false);
-let useModel=true, ranking=[];
-function rank(model){
- useModel=model;setActive($('priorityModel'),model);setActive($('priorityDistance'),!model);
- $('kmOut').textContent=$('km').value+'km';
- ranking=base.filter(d=>!reason(d,660)).map(d=>{
-   const km=d.name==='A'?4:+$('km').value, fav=d.name==='B'&&$('fav').checked, spare=d.end-900;
-   return {name:d.name,km,fav,spare,score:100*scoreLightGBM([km,1200,spare,800/d.limit,Number(fav)])};
- }).sort((a,b)=>(model?b.score-a.score:0)||a.km-b.km);
- ranking.forEach((v,i)=>{
-   const el=$('person'+v.name);el.classList.toggle('first',!i);el.style.transform='translateY('+(i*110)+'px)';
-   el.innerHTML='<b>'+(i+1)+'순위</b><strong>'+v.name+'</strong><span>'+v.km+'km</span><span>'+v.spare+'분</span><span>'+(v.fav?'선호':'비선호')+'</span><span>'+v.score.toFixed(1)+'점</span>';
- });
- const first=ranking[0];$('rankText').textContent=model?'모델 점수로는 '+first.score.toFixed(1)+'점인 기사 '+first.name+'가 먼저 나옵니다.':'거리로는 '+first.km+'km 떨어진 기사 '+first.name+'가 먼저 나옵니다.';
-}
-function baseRank(){clearFx();$('fav').checked=true;$('km').value=9;rank(true)}
-$('resetRank').onclick=baseRank;
-$('priorityModel').onclick=()=>{clearFx();rank(true)};$('priorityDistance').onclick=()=>{clearFx();rank(false)};
-$('fav').onchange=$('km').oninput=()=>{clearFx();rank(useModel)};
 // 기사 점수 = 차량 상태 40 + 거리 25 + 시간 여유 20 + 적재율 5 + 도착지 선호 10
 const items=[['차량 상태',40,'#00765f'],['상차지 거리',25,'#5fae9f'],['시간 여유',20,'#e86931'],['적재율',5,'#8a9da9'],['도착지 선호',10,'#ffb978']];
 function points(d,state=d.state){return [state,25*Math.max(0,1-d.km/30),20*Math.min(1,(d.end-660-TRIP)/120),5*WEIGHT/d.limit,d.prefer]}
@@ -218,7 +208,7 @@ seq('.dialogue>div',.21);seq('.route-list>button');many('.database').forEach((el
 seq('.change>div',.1);seq('#checks tr',.1);seq('.steps li',.15);seq('.slotbar>button');seq('.weeks>div',.17);seq('.people>div');seq('.response>div',.2);seq('.questions>p',.29);
 ['.states','.erd','.system'].forEach(k=>many(k+' .node').forEach((el,i)=>el.style.setProperty('--delay',.2+.09*i+'s')));
 many('#scores .stack').forEach((r,j)=>many('i',r).forEach((el,i)=>el.style.setProperty('--delay',.2+.1*j+.07*i+'s')));
-function settle(){comparePreview(600);previewWorker('B');setTime(630);showChart(false);baseRank();resetSlot();showScore(40);showRelease(80);resetOffer();showFee(true);showLoad(500)}
+function settle(){comparePreview(600);previewWorker('B');setTime(630);showChart(false);resetSlot();showScore(40);showRelease(80);resetOffer();showFee(true);showLoad(500);showDesk('new')}
 settle();
 function pageFromHash(){
  const n=Number(location.hash.match(/^#s?(\d+)$/)?.[1]||1);
@@ -237,11 +227,11 @@ function go(index,restart=false){
  if(page.querySelector('.routes'))highlight('');
  if(page.querySelector('.clocks:not(.release)'))showTiming();
  if(page.querySelector('#bars'))showChart(false);
- if(page.querySelector('.ranking')){baseRank();if(!reduced.matches){rank(false);delay(2250,()=>rank(true))}}
  if(page.querySelector('.shipper'))resetSlot();
  if(page.querySelector('.scoring'))showScore(40);
  if(page.querySelector('.release'))playRelease();
  if(page.querySelector('.handoff')){stopDemo();resetOffer()}
+ if(page.querySelector('.uidesk'))showDesk('new');
  if(page.querySelector('.settle'))showFee(true);
  if(page.querySelector('.loads'))showLoad(500);
  void stage.offsetWidth;page.classList.add('on');
@@ -253,12 +243,12 @@ function closePanel(){if(!$('dialog').hidden){$('dialog').hidden=true;panelKind=
 function panel(kind){
  if(kind===panelKind){closePanel();return}
  lastFocus=document.activeElement;panelKind=kind;const menu=kind==='menu';
- const shot=kind==='sendy'||kind==='onecall';
+ const shotTitle={sendy:'센디 공식 홈페이지의 운송 예약 화면',onecall:'원콜 차주용 앱의 화물 상세보기'}[kind]||$(kind)?.dataset.title, shot=!!shotTitle;
  $('dialog').classList.toggle('capture',shot);
  const aside=pages[current].querySelector('aside');
- $('dialogTitle').textContent=menu?'발표 목차':shot?(kind==='sendy'?'센디 공식 홈페이지의 운송 예약 화면':'원콜 차주용 앱의 화물 상세보기'):fmt(current+1)+'　'+pages[current].dataset.menu+'　·　'+aside.querySelector('.cue').dataset.seconds+'초';
+ $('dialogTitle').textContent=menu?'발표 목차':shot?shotTitle:fmt(current+1)+'　'+pages[current].dataset.menu+'　·　'+aside.querySelector('.cue').dataset.seconds+'초';
  if(shot){
-  const img=$(kind).cloneNode();img.removeAttribute('id');$('panelBody').replaceChildren(img);
+  const img=$(kind).cloneNode();img.removeAttribute('id');img.hidden=false;$('panelBody').replaceChildren(img);
  }else $('panelBody').innerHTML=menu?'<div class="index">'+pages.map((p,i)=>'<button class="'+(i===current?'selected':'')+'" data-idx="'+i+'"><b>'+fmt(i+1)+'</b>'+p.dataset.menu+'</button>').join('')+'</div><div class="keyhelp">← → 장 이동　　F 전체 화면　　P 대본 새 창　　N 발표 메모　　R 다시 보기<br>Home 첫 장　　End 마지막 장　　Esc 닫기　　터치 화면은 좌우로 넘기세요.</div>':
  aside.querySelector('.cue').outerHTML+'<details><summary>발표 근거와 출처</summary>'+aside.querySelector('cite').outerHTML+$('credits').innerHTML+'</details>';
  $('dialog').hidden=false;document.querySelector('.panel').scrollTop=0;$('close').focus({preventScroll:true})

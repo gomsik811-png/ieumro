@@ -5,33 +5,57 @@
 <meta name="theme-color" content="#102331"><link rel="icon" href="data:,">
 <style>/*STYLES*/</style></head>
 <body><main id="stage" aria-label="전국 화물 기사 매칭 서비스 발표">
-<section class="cover night" data-menu="전국 화물 기사 매칭 서비스" data-ch="시작">
+<section class="cover night" data-menu="이음로, 전국 화물 기사 매칭 서비스" data-ch="시작">
   <div class="photo"><img src="data:image/png;base64,__COVER__" alt="물류센터 상차 구역으로 들어오는 냉장 화물차를 그린 표지"></div>
   <div class="covertext">
     <div class="edition"><i class="brand"></i> 2차 프로젝트 <span>두 번째 멘토링</span></div>
-    <h1>전국 화물 기사<br>매칭 서비스</h1>
-    <p>오전 10시에 차를 못 구했다면,<br>10시 반에는 가능할까요?</p>
-    <div class="team"><b>이음로</b> 이수성　김승민　류현우　김명현</div>
+    <h1>이음로</h1>
+    <i class="road"></i>
+    <p>전국 화물 기사 매칭 서비스</p>
+    <div class="team">이수성　김승민　류현우　김명현</div>
     <time>2026. 12. 17.</time>
   </div>
   <aside><!--LINES--><cite>두 번째 멘토링 예정일 기준. 내용은 기획서 v0.7을 따릅니다. 표지는 생성형 이미지로 만든 물류센터 예시입니다. 서체는 Pretendard Variable입니다.</cite></aside>
 </section>
-<section data-ch="문제" data-menu="화주와 기사가 확인할 것">
-  <h2>화주는 출발 시각을, 기사는 도착 시각을 봅니다</h2>
-  <div class="scene split issue">
-    <div class="dialogue">
-      <div><b>화주</b><p>“11시까지는 기다릴 수 있어요.<br>언제 차가 오는지 알아야<br>창고 작업을 맞추죠.”</p></div>
-      <div><b>기사</b><p>“짐은 충분히 실을 수 있어요.<br>그런데 근무가 끝나기 전에<br>부산에 도착할 수 있을까요?”</p></div>
-      <small>사용자 상황을 설명하기 위한 가상 대화</small>
+<section data-ch="프로젝트 개요" data-menu="이음로가 만드는 서비스와 진행 기간">
+  <h2>화주와 기사를 이어 주는 화물 배차 서비스입니다</h2>
+  <div class="scene split issue overview">
+    <div class="steps">
+      <p class="lead">요청부터 정산까지<br>한 서비스에서 해결합니다</p>
+      <ol><li><b>요청 등록</b><span>화주가 보낼 화물과 상차 시각, 운임을 등록합니다.</span></li>
+      <li><b>우선 추천</b><span>알고리즘이 우선순위가 높은 기사에게 요청을 먼저<br>추천해 배차에 걸리는 시간을 줄입니다.</span></li>
+      <li><b>계약과 운임 기록</b><span>배차가 확정되면 그 조건으로 계약서를 만들고,<br>운임과 정산 내역까지 이어서 기록합니다.</span></li></ol>
     </div>
     <div class="ticket">
-      <header><b>화물 운송 요청</b><em>#1042</em></header>
-      <div class="od">대전<i class="road"></i>부산</div>
-      <dl><dt>화물</dt><dd>냉장 800kg</dd><dt>운송 예상 시간</dt><dd>4시간</dd><dt>상차 가능 시간</dt><dd>10:00 ~ 11:00</dd></dl>
-      <div class="ticketend"><div class="barcode"></div><b>10시 상차 가능 기사 0명</b></div>
+      <header><b>2차 프로젝트</b><em>이음로</em></header>
+      <div class="od">화주<i class="road"></i>기사</div>
+      <dl><dt>진행 기간</dt><dd>2026. 12. 14. ~ 2027. 1. 11.</dd><dt>과정 시간</dt><dd>4주, 150시간</dd><dt>팀 규모</dt><dd>4명</dd><dt>개발 순서</dt><dd>기본 배차콜 다음에 자동화</dd></dl>
+      <div class="ticketend"><div class="barcode"></div><b>1월 11일 최종 발표 예정</b></div>
     </div>
   </div>
-  <aside><!--LINES--><cite>팀 기획안 2절과 4절의 문제 가설. 대화와 운송 시간은 설명용 가상 사례입니다.</cite></aside>
+  <aside><!--LINES--><cite>팀이 정리한 서비스 소개와 기획서 v0.7의 1장 프로젝트 개요. 개발 순서는 팀 회의에서 정했습니다. 배차 시간 단축은 서비스의 목표이며 아직 측정한 결과가 아닙니다.</cite></aside>
+</section>
+<section data-ch="기획 의도" data-menu="견적, 배차, 정산에서 풀려는 문제">
+  <h2>견적부터 정산까지 세 단계의 문제를 풀려고 합니다</h2>
+  <div class="scene stages">
+    <div class="stageHead"><span>단계</span><b>기존 문제</b><b>이음로의 해결 방법</b></div>
+    <div><h3>표준 견적</h3><p>현장에서 추가금을 두고 다투거나<br>받을 운임이 미리 깎입니다</p><div><strong>합의한 운임을 계약서에 남깁니다</strong><span>등록할 때 참고 운임을 함께 보여 주고,<br>추가 비용은 화주가 승인해야 더합니다.</span></div></div>
+    <div><h3>자동 배차</h3><p>모든 기사가 한꺼번에 경쟁하고<br>배차가 안 된 이유를 알기 어렵습니다</p><div><strong>잘 맞는 기사부터 차례로 알립니다</strong><span>거리, 시간, 선호를 점수로 매겨 순서를 정하고,<br>배차가 안 되면 이유와 가능한 시각을 보여 줍니다.</span></div></div>
+    <div><h3>정산·완료</h3><p>손으로 정리하는 경우<br>정산이 늦어집니다</p><div><strong>정산액을 자동으로 계산합니다</strong><span>계약 운임과 승인된 추가 비용을 더하고,<br>정산 내역까지 같은 배차에 기록합니다.</span></div></div>
+  </div>
+  <footer>기존 서비스를 살펴보며 세운 가정입니다. 이번 4주에는 실제 결제 대신 예시 거래로 시연합니다.</footer>
+  <aside><!--LINES--><cite>팀이 정리한 단계별 문제와 해결 방향 가운데 표준 견적, 자동 배차, 정산·완료입니다. 해결 방법은 기획서 v0.7의 3장 범위와 8장, 9장에 있는 기능으로 적었습니다. 기존 서비스의 문제는 아직 근거를 확인하지 않은 가정입니다. 참고 운임은 시연용 가상 기준으로 계산합니다.</cite></aside>
+</section>
+<section data-ch="기획 의도" data-menu="화주와 기사의 정보 비대칭 줄이기">
+  <h2>화주와 기사의 정보 비대칭을 줄이려고 합니다</h2>
+  <p class="sub">조건에 잘 맞는 기사에게 먼저 알려, 양쪽이 겪는 문제를 함께 해결합니다.</p>
+  <div class="scene purpose">
+    <div class="side"><h3>화주</h3><span>지금 알기 어려운 것</span><p>어떤 기사가<br>언제 올 수 있는지</p><span>이음로를 쓰면</span><strong>가능한 시각을 보고<br>기사를 더 빨리 찾습니다</strong></div>
+    <div class="hub"><h3>이음로</h3><ol><li>양쪽의 조건과 선호를<br>한곳에 모읍니다</li><li>알고리즘이 조건에<br>잘 맞는 기사를 고릅니다</li><li>고른 기사에게<br>먼저 알립니다</li></ol></div>
+    <div class="side"><h3>기사</h3><span>지금 알기 어려운 것</span><p>내 조건에 맞는 화물이<br>어디에 있는지</p><span>이음로를 쓰면</span><strong>선호에 맞는<br>요청을 받습니다</strong><ul><li>출발지·도착지</li><li>적재량</li><li>시간</li></ul></div>
+  </div>
+  <footer>처음에는 점수식으로 기사를 고르고, 실제 응답 기록이 쌓이면 학습한 모델을 검증해 적용할 계획입니다.</footer>
+  <aside><!--LINES--><cite>팀이 정리한 기획 의도입니다. 점수식과 학습 모델의 쓰임은 기획서 v0.7의 8장을 따릅니다. 더 빠른 매칭은 서비스의 목표이며 아직 측정한 결과가 아닙니다.</cite></aside>
 </section>
 <section class="compare customer" data-ch="화주 화면 비교" data-menu="센디와 이음로의 상차 시간 선택">
   <aside><!--LINES--><cite>센디의 <a href="https://sendy.ai/" target="_blank" rel="noopener">운송 예약하기</a> 화면과 <a href="https://sendy.ai/고객센터/예약변경/운송-시간을-원하는-시간으로-정할-수-있나요" target="_blank" rel="noopener">예약 시간 안내</a>를 참고했습니다. 왼쪽은 2026년 12월 15일 공식 사이트에 공개된 예시입니다. 오른쪽은 요청 1042번에 대한 이음로 설계안입니다.</cite></aside>
@@ -95,6 +119,24 @@
   </div>
   <footer><a href="https://www.15881063.co.kr/Manual/DriverBasic" target="_blank" rel="noopener">원콜 차주용 앱 기본 매뉴얼</a>의 공개 예시입니다. 이음로는 별도 운송 사례로, 4시간에 상하차 30분을 포함하고 대기 시간은 제외했습니다.</footer>
 </section>
+<section data-ch="차별점" data-menu="기존 앱에 있는 기능과 이음로가 이을 과정">
+  <h2>자동 배차만으로는 차별점이 되지 않습니다</h2>
+  <div class="scene split saving differ">
+    <div class="already"><h3>기존 앱이 이미 소개하는 기능</h3>
+      <div><span>카카오 T 트럭커, 원콜</span><b>자동 배차</b></div>
+      <div><span>원콜</span><b>AI 추천 오더 알림</b></div>
+      <div><span>카카오 T 트럭커</span><b>세금계산서, 인수증, 운송료 지급</b></div>
+    </div>
+    <div class="steps"><h3>이음로가 끊기지 않게 이을 과정</h3><ol>
+      <li><b>미배차 사유 확인</b><span>맞지 않은 조건을 보여 줍니다</span></li>
+      <li><b>시간 변경</b><span>시각별 후보 수를 비교합니다</span></li>
+      <li><b>재매칭</b><span>같은 요청 번호로 다시 찾습니다</span></li>
+      <li><b>계약서</b><span>수락한 조건을 그대로 옮깁니다</span></li>
+      <li><b>정산</b><span>승인된 추가 비용까지 계산합니다</span></li></ol></div>
+  </div>
+  <footer>앱 소개 글을 조사한 결과입니다. 미배차 사유와 시각별 후보 수를 보여 주는 앱이 있는지는 실제 화면으로 다시 확인합니다.</footer>
+  <aside><!--LINES--><cite>기획서 v0.7의 2장 지금까지 찾은 근거와 차별점. 앱 소개 글만 본 결과이므로 기존 앱에 없는 기능이라고 단정하지 않습니다.</cite></aside>
+</section>
 <section data-ch="시연 범위" data-menu="전국 세 노선의 배차 사례">
   <h2>전국 배송 요청 세 건을 비교합니다</h2>
   <div class="scene split routes">
@@ -131,8 +173,8 @@
     <div class="ship">
       <div class="row"><h3>화주 배차 화면</h3><span>화면 설계 예시</span></div>
       <div class="board wide">
-        <div class="orders"><small>주문 목록</small><div>1041 <b>용인에서 화성</b></div><div class="picked">1042 <b>대전에서 부산</b></div><div>1043 <b>광주에서 강릉</b></div></div>
-        <div class="detail"><small>주문 상세</small>
+        <div class="orders"><small>요청 목록</small><div>1041 <b>용인에서 화성</b></div><div class="picked">1042 <b>대전에서 부산</b></div><div>1043 <b>광주에서 강릉</b></div></div>
+        <div class="detail"><small>요청 상세</small>
           <div class="detailTop"><b>냉장 800kg</b><span id="revision"></span></div>
           <div class="slotChoices"><button data-slot="600">10:00<span></span></button><button data-slot="630">10:30<span></span></button><button data-slot="660">11:00<span></span></button></div>
           <div class="protoResult" aria-live="polite"><div><span id="slotDetail"></span><strong id="slotAnswer"></strong></div><button id="rematch">이 시각으로 다시 매칭</button></div>
@@ -145,57 +187,13 @@
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 6장 화주 화면과 7장 시간 변경 규칙. 후보 수는 가상 기사 A부터 E까지의 근무 일정으로 계산했습니다.</cite></aside>
 </section>
-<section data-ch="학습 설계" data-menu="학습에 필요한 제안과 응답">
-  <h2>기사의 수락과 거절을 어떻게 학습할까요?</h2>
-  <p class="sub">기사 한 명에게 보낸 제안 한 건을 학습 자료 한 줄로 만듭니다.</p>
-  <div class="scene split learning">
-    <div class="inputs">
-      <h3>제안할 때 알 수 있는 값 <span>기사 B 예시</span></h3>
-      <dl><dt>상차지까지 거리</dt><dd>9km</dd><dt>운송 단가</dt><dd>1,200원/km</dd><dt>운송 후 남는 근무 시간</dt><dd>150분</dd><dt>적재율</dt><dd>80% (800kg / 1,000kg)</dd><dt>선호 도착지</dt><dd>부산</dd></dl>
-    </div>
-    <div class="labels">
-      <h3>제안을 받은 뒤 기록할 답</h3>
-      <div class="binary"><div>수락<b>1</b></div><div>거절<b>0</b></div></div>
-      <p>제안하지 않았거나 응답을 기다리는 중이면<br>거절로 기록하지 않습니다.</p>
-    </div>
-  </div>
-  <footer>공개 거점 자료로 주소와 위치를 확인합니다. 이번 실험의 주문과 기사 응답은 모두 가상입니다.</footer>
-  <aside><!--LINES--><cite>공개 거점 후보는 국토교통부 물류창고업등록정보와 전국 농산물산지유통센터 표준데이터입니다. 기사 B 예시는 시연 자료 CSV, 가상 학습 입력은 compare.py를 참고했습니다.</cite></aside>
-</section>
-<section data-ch="모델 비교" data-menu="첫 제안 수락률 비교">
-  <h2>모의 실험에서 LightGBM의 첫 제안 수락률은 55.64%</h2>
-  <p class="sub">후보가 두 명 이상인 가상 요청 4,716건에서 첫 번째로 추천한 기사의 응답을 비교했습니다.</p>
-  <div class="scene results">
-    <div class="chart"><div class="charttop"><h3>첫 제안 수락률</h3><div class="switch"><button id="total">10회 합산</button><button id="spread">회차별</button></div></div>
-      <div id="bars"></div><div class="axis" id="axis"></div>
-    </div>
-    <div class="finding"><span>비교 실험에서 가장 높은 모델</span><h3>LightGBM</h3>
-    <b>+7.04%p</b><p>거리순보다 332건 더 수락했습니다.</p><hr>
-    <p>랜덤 포레스트와는 <strong>31건 차이</strong>입니다.<br>실제 기사 응답으로 다시 비교해야 합니다.</p></div>
-  </div>
-  <footer>각 회차 가상 요청 2,500건 중 앞 2,000건으로 학습하고 뒤 500건으로 평가했습니다. 한 명씩 제안하던 방식의 결과이며 실제 운송 실적은 아닙니다.</footer>
-  <aside><!--LINES--><cite>팀 실험 summary.csv와 runs.csv. 수락 건수는 거리순 2,292건, 로지스틱 회귀 2,566건, 랜덤 포레스트 2,593건, LightGBM 2,624건입니다. 차이는 같은 분모로 계산해 소수점 둘째 자리에서 표시했습니다.</cite></aside>
-</section>
-<section class="night" data-ch="모델 실험" data-menu="거리순과 학습 모델 추천순">
-  <h2>모델로 정렬하면 누가 먼저 나올까요?</h2>
-  <p class="sub">같은 기사 두 명을 상차지까지의 거리와 모델 점수로 각각 정렬해 봅니다.</p>
-  <div class="scene ranking">
-    <div class="row"><div class="switch"><button id="priorityDistance">거리 우선</button><button id="priorityModel">LightGBM</button></div>
-    <div class="rankcontrol"><label><input id="fav" type="checkbox" checked> 기사 B 부산 선호</label><label>상차지 거리 <input type="range" min="1" max="30" value="9" id="km"><output id="kmOut"></output></label><button id="resetRank">처음으로</button></div></div>
-    <div class="rankHead"><span>정렬 순서</span><span>기사</span><span>상차지 거리</span><span>운송 후 여유</span><span>부산 선호</span><span>모델 점수</span></div>
-    <div class="rankBody"><div id="personA"></div><div id="personB"></div></div>
-    <p id="rankText" aria-live="polite"></p>
-  </div>
-  <footer>첫 회차에 학습한 모델의 출력을 100점 만점으로 환산했습니다. 비교 실험에만 쓰며, 배차에 쓰는 100점 점수식과는 다른 점수입니다.</footer>
-  <aside><!--LINES--><cite>첫 회차 LightGBM을 브라우저에서 실행합니다. 제안 당시 거리, 단가, 남은 시간, 적재율, 선호 도착지로 계산합니다.</cite></aside>
-</section>
 <section data-ch="바뀐 점" data-menu="첫 멘토링 이후 바뀐 설계">
   <h2>한 명씩 제안하던 방식을 등급별 공개로 바꿨습니다</h2>
   <div class="scene change">
     <div class="changeHead"><span></span><b>12월 15일 발표</b><b>지금 설계</b></div>
     <div><span>제안 방법</span><p>추천 순서대로 한 명씩 제안</p><strong>점수로 등급을 나눠 차례로 공개</strong></div>
     <div><span>배차 확정</span><p>거절하면 다음 기사에게 제안</p><strong>먼저 수락한 기사 한 명으로 확정</strong></div>
-    <div><span>순서 기준</span><p>LightGBM 모델 점수</p><strong>100점 점수식, 모델은 비교 실험</strong></div>
+    <div><span>순서 기준</span><p>LightGBM 모델 점수</p><strong>100점 점수식, 모델은 이번에 비교만</strong></div>
     <div><span>확정한 뒤</span><p>운송과 정산 기록을 연결</p><strong>계약서 작성과 정산액 계산까지 자동</strong></div>
     <div><span>남는 공간</span><p>다루지 않음</p><strong>출발 전 운행에 함께 실을 화물 제안</strong></div>
   </div>
@@ -261,6 +259,52 @@
   <footer>이 화면은 모의 시연입니다. 실제 기사에게 연락하거나 배차 정보를 서버에 저장하지 않습니다. <button id="replay">시연 초기화</button></footer>
   <aside><!--LINES--><cite>기획서 v0.7의 11장 시나리오 2-1을 브라우저에서 재현했습니다. 1분과 3분은 실제 시간보다 빠르게 넘깁니다.</cite></aside>
 </section>
+<section data-ch="화면 설계" data-menu="화주 화면, 등록부터 정산까지">
+  <h2>화주는 한 화면에서 등록부터 정산까지 봅니다</h2>
+  <div class="scene uidesk">
+    <button class="uiFrame" id="deskZoom" aria-label="화주 화면 크게 보기"><img id="ui_new" data-title="화주 화면: 화물 등록" src="data:image/webp;base64,__UI_new__" alt="화주 화면 설계, 화물 등록"><img id="ui_slots" data-title="화주 화면: 시간대 비교" src="data:image/webp;base64,__UI_slots__" alt="화주 화면 설계, 시간대 비교"><img id="ui_finding" data-title="화주 화면: 기사 찾는 중" src="data:image/webp;base64,__UI_finding__" alt="화주 화면 설계, 기사 찾는 중"><img id="ui_sign" data-title="화주 화면: 계약 서명" src="data:image/webp;base64,__UI_sign__" alt="화주 화면 설계, 계약 서명"><img id="ui_settle" data-title="화주 화면: 비용과 정산" src="data:image/webp;base64,__UI_settle__" alt="화주 화면 설계, 비용과 정산"></button>
+    <ol class="uiTabs"><li><button data-ui="new"><b>화물 등록</b><span>기사에게 보일 카드를 함께 확인</span></button></li><li><button data-ui="slots"><b>시간대 비교</b><span>안 되는 이유와 가능한 시각 표시</span></button></li><li><button data-ui="finding"><b>기사 찾는 중</b><span>공개된 등급과 지난 시간 표시</span></button></li><li><button data-ui="sign"><b>계약 서명</b><span>배차된 기사와 계약서를 함께 확인</span></button></li><li><button data-ui="settle"><b>비용과 정산</b><span>승인한 비용만 정산액에 더함</span></button></li></ol>
+  </div>
+  <footer>왼쪽은 요청 목록, 가운데는 지금 결정할 일, 오른쪽은 진행 단계와 서류입니다. 기사 B가 수락한 예시이며, 누르면 크게 보입니다.</footer>
+  <aside><!--LINES--><cite>이수성의 화면 설계(design 폴더, 2026년 12월 16일)를 그대로 캡처했습니다. 기획서 v0.7의 5장 기능 번호에 맞춘 안이며, 화면 기준을 Figma로 옮길지는 아직 정하지 않았습니다. 화면 속 이름, 연락처, 운임은 모두 가상입니다. 기사 H를 넣지 않고 기사 B가 먼저 수락한 경우의 예시라, 앞의 모의 배차와 확정된 기사가 다릅니다. 화주에게 등급을 그대로 보여 줄지는 팀에서 정할 내용입니다.</cite></aside>
+</section>
+<section data-ch="화면 설계" data-menu="기사 화면, 추천 콜부터 혼적까지">
+  <h2>기사는 카드 한 장에서 조건을 읽고 수락합니다</h2>
+  <div class="scene uiphones"><div><h3>추천 콜</h3><p>어디로, 언제까지, 얼마에를<br>카드 한 장에 표시</p><button class="uiFrame" data-capture="ui_call" aria-label="추천 콜 화면 크게 보기"><img src="data:image/webp;base64,__UI_tcall__" alt="기사 화면 설계, 추천 콜"><img hidden id="ui_call" data-title="기사 화면: 추천 콜" src="data:image/webp;base64,__UI_call__" alt="기사 화면 설계, 추천 콜"></button></div><div><h3>계약서</h3><p>수락한 조건으로<br>자동 작성</p><button class="uiFrame" data-capture="ui_contract" aria-label="계약서 화면 크게 보기"><img src="data:image/webp;base64,__UI_tcontract__" alt="기사 화면 설계, 계약서"><img hidden id="ui_contract" data-title="기사 화면: 계약서" src="data:image/webp;base64,__UI_contract__" alt="기사 화면 설계, 계약서"></button></div><div><h3>내 운송</h3><p>지금 할 일 하나만<br>노란 버튼으로 표시</p><button class="uiFrame" data-capture="ui_trip" aria-label="내 운송 화면 크게 보기"><img src="data:image/webp;base64,__UI_ttrip__" alt="기사 화면 설계, 내 운송"><img hidden id="ui_trip" data-title="기사 화면: 내 운송" src="data:image/webp;base64,__UI_trip__" alt="기사 화면 설계, 내 운송"></button></div><div><h3>함께 실을 화물</h3><p>구간마다 늘어나는 무게를<br>노란색으로 표시</p><button class="uiFrame" data-capture="ui_mix" aria-label="함께 실을 화물 화면 크게 보기"><img id="ui_mix" data-title="기사 화면: 함께 실을 화물" src="data:image/webp;base64,__UI_mix__" alt="기사 화면 설계, 함께 실을 화물"></button></div></div>
+  <footer>앞의 세 화면은 기사 B의 1042번, 함께 실을 화물은 기사 G의 5톤 차 예시입니다. 화면을 누르면 크게 보입니다.</footer>
+  <aside><!--LINES--><cite>이수성의 화면 설계(design 폴더, 2026년 12월 16일)를 그대로 캡처했습니다. 기획서 v0.7의 5장 기능 번호에 맞춘 안이며, 화면 기준을 Figma로 옮길지는 아직 정하지 않았습니다. 화면 속 이름, 연락처, 운임은 모두 가상입니다. 점수나 등급은 기사에게 보여 주지 않고 먼저 받은 이유만 알려 줍니다. 가입과 로그인, 직접 배차 콜 목록, 인수증 사진 등록 화면은 아직 만들지 않았습니다.</cite></aside>
+</section>
+<section data-ch="학습 설계" data-menu="학습에 필요한 제안과 응답">
+  <h2>기사의 수락과 거절을 어떻게 학습할까요?</h2>
+  <p class="sub">기사 한 명에게 보낸 제안 한 건을 학습 자료 한 줄로 만듭니다.</p>
+  <div class="scene split learning">
+    <div class="inputs">
+      <h3>제안할 때 알 수 있는 값 <span>기사 B 예시</span></h3>
+      <dl><dt>상차지까지 거리</dt><dd>9km</dd><dt>운송 단가</dt><dd>1,200원/km</dd><dt>운송 후 남는 근무 시간</dt><dd>150분</dd><dt>적재율</dt><dd>80% (800kg / 1,000kg)</dd><dt>선호 도착지</dt><dd>부산</dd></dl>
+    </div>
+    <div class="labels">
+      <h3>제안을 받은 뒤 기록할 답</h3>
+      <div class="binary"><div>수락<b>1</b></div><div>거절<b>0</b></div></div>
+      <p>제안하지 않았거나 응답을 기다리는 중이면<br>거절로 기록하지 않습니다.</p>
+    </div>
+  </div>
+  <footer>공개 거점 자료로 주소와 위치를 확인합니다. 이번 실험의 요청과 기사 응답은 모두 가상입니다.</footer>
+  <aside><!--LINES--><cite>공개 거점 후보는 국토교통부 물류창고업등록정보와 전국 농산물산지유통센터 표준데이터입니다. 기사 B 예시는 시연 자료 CSV, 가상 학습 입력은 compare.py를 참고했습니다.</cite></aside>
+</section>
+<section data-ch="모델 비교" data-menu="첫 제안 수락률 비교">
+  <h2>가상 실험에서는 LightGBM의 수락률이 더 높았습니다</h2>
+  <p class="sub">후보가 두 명 이상인 가상 요청 4,716건에서 첫 번째로 추천한 기사의 응답을 비교했습니다.</p>
+  <div class="scene results models">
+    <div class="chart"><div class="charttop"><h3>첫 제안 수락률</h3><div class="switch"><button id="total">10회 합산</button><button id="spread">회차별</button></div></div>
+      <div id="bars"></div><div class="axis" id="axis"></div>
+    </div>
+    <div class="finding"><span>점수식과 비교한 LightGBM</span>
+    <b>+5.77%p</b><p>가상 수락이 272건 더 많았습니다.</p><hr>
+    <h3>그래도 점수식을 씁니다</h3><p>응답이 모두 가상이라 실제 성능은<br>아직 알 수 없습니다. 점수식은 먼저<br>보여 준 이유를 설명할 수 있습니다.</p></div>
+  </div>
+  <footer>각 회차 가상 요청 2,500건 중 앞 2,000건으로 학습하고 뒤 500건으로 평가했습니다. 차량 상태가 응답에 주는 영향은 넣지 않았습니다.</footer>
+  <aside><!--LINES--><cite>팀 실험 summary.csv와 runs.csv, 점수식은 김명현의 모델 실험 브랜치(feat/명현-model_evidence, 6cf3e60)에서 같은 요청으로 계산한 결과입니다. 한 명씩 제안하던 방식의 가상 결과이며 실제 운송 실적이 아닙니다. 수락 건수는 거리순 2,292건, 점수식 2,352건, 로지스틱 회귀 2,566건, 랜덤 포레스트 2,593건, LightGBM 2,624건입니다. 차이는 같은 분모로 계산해 소수점 둘째 자리에서 표시했습니다.</cite></aside>
+</section>
 <section data-ch="서비스 설계" data-menu="요청 번호로 이어지는 기록">
   <h2>배차 전후 기록을 요청 번호 하나로 연결합니다</h2>
   <p class="sub">화주와 기사가 같은 요청을 열면 각자 필요한 정보를 확인할 수 있도록 설계합니다.</p>
@@ -296,7 +340,19 @@
       <p>조건을 바꿀 때는 계약서를 고치지 않고<br>새 버전을 만들어 다시 서명받습니다.</p>
     </div>
   </div>
-  <aside><!--LINES--><cite>기획서 v0.7의 9장. 11시에 기사 A가 수락한 앞 장의 흐름에 이어서 작성했습니다. 운임과 대기료는 가상 값이며, 서명은 로그인한 계정의 확인 기록입니다. 본인확인 기관과 연동하지 않습니다.</cite></aside>
+  <aside><!--LINES--><cite>기획서 v0.7의 9장. 11시에 기사 A가 수락한 15장 화면 시연에 이어서 작성했습니다. 운임과 대기료는 가상 값이며, 서명은 로그인한 계정의 확인 기록입니다. 본인확인 기관과 연동하지 않습니다.</cite></aside>
+</section>
+<section data-ch="혼적 설계" data-menu="구간별 적재량으로 혼적 판단">
+  <h2>함께 실을 화물은 모든 구간의 무게를 확인합니다</h2>
+  <p class="sub">서울에서 부산으로 가는 기사 G의 차에 하나 더 실어 봅니다. 적재 한도는 5,000kg입니다.</p>
+  <div class="scene results loads">
+    <div class="chart"><div class="charttop"><h3>구간별 실은 무게</h3><div class="switch"><button data-add="500">1061번 500kg</button><button data-add="501">1063번 501kg</button></div></div>
+      <div id="segments"></div><div class="scoreAxis"><div><span style="left:0">0kg</span><span style="left:50%">2,500kg</span><span style="left:100%">5,000kg</span></div></div>
+    </div>
+    <div class="finding"><span id="addWho"></span><h3 id="addResult"></h3><b id="addWeight"></b><p id="addText" aria-live="polite"></p><hr><p>화주 동의, 방향, 화물 종류,<br>배송 마감도 함께 확인합니다.</p></div>
+  </div>
+  <footer>이번에는 출발 전 운행과 이미 들르기로 한 장소만 다룹니다. 요청과 무게는 모두 가상 값입니다.</footer>
+  <aside><!--LINES--><cite>기획서 v0.7의 8장 혼적 제안과 11장 시나리오 6. 1061번과 1063번은 모두 천안에서 대구로 가는 식품입니다.</cite></aside>
 </section>
 <section data-ch="데이터 설계" data-menu="요청에서 정산까지 이어지는 테이블">
   <h2>요청 조건과 제안, 배차를 나눠서 저장합니다</h2>
@@ -320,23 +376,11 @@
   <footer>설계와 SQL 초안의 내용입니다. 서비스 화면과 연결한 시험은 아직 하지 않았습니다.</footer>
   <aside><!--LINES--><cite>기획서 v0.7의 7장 제안과 배차 확정, PostGIS 스키마 초안의 respond_offer 함수. 오른쪽 값은 함수가 돌려주는 결과 코드입니다.</cite></aside>
 </section>
-<section data-ch="혼적 설계" data-menu="구간별 적재량으로 혼적 판단">
-  <h2>함께 실을 화물은 모든 구간의 무게를 확인합니다</h2>
-  <p class="sub">서울에서 부산으로 가는 기사 G의 차에 하나 더 실어 봅니다. 적재 한도는 5,000kg입니다.</p>
-  <div class="scene results loads">
-    <div class="chart"><div class="charttop"><h3>구간별 실은 무게</h3><div class="switch"><button data-add="500">1061번 500kg</button><button data-add="501">1063번 501kg</button></div></div>
-      <div id="segments"></div><div class="scoreAxis"><div><span style="left:0">0kg</span><span style="left:50%">2,500kg</span><span style="left:100%">5,000kg</span></div></div>
-    </div>
-    <div class="finding"><span id="addWho"></span><h3 id="addResult"></h3><b id="addWeight"></b><p id="addText" aria-live="polite"></p><hr><p>화주 동의, 방향, 화물 종류,<br>배송 마감도 함께 확인합니다.</p></div>
-  </div>
-  <footer>이번에는 출발 전 운행과 이미 들르기로 한 장소만 다룹니다. 주문과 무게는 모두 가상 값입니다.</footer>
-  <aside><!--LINES--><cite>기획서 v0.7의 8장 혼적 제안과 11장 시나리오 6. 1061번과 1063번은 모두 천안에서 대구로 가는 식품입니다.</cite></aside>
-</section>
 <section class="night" data-ch="시스템 구성" data-menu="화면과 서버, 데이터베이스 구성">
   <h2>화주 웹과 기사 앱이 같은 서버를 씁니다</h2>
   <p class="sub">공개 시각과 수락 순서는 서버 시각으로만 판단합니다.</p>
   <div class="scene system"><svg viewBox="0 0 1412 480" role="img" aria-label="화주 웹과 기사 앱이 Nginx를 거쳐 Django 서버에 연결되고, 서버는 점수 계산, PostgreSQL과 PostGIS, Firebase 알림을 사용하는 구성도"><defs><marker id="yh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#b3c5d0"/></marker><marker id="ya" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#ff9f53"/></marker></defs><g class="node"><rect x="0" y="30" width="290" height="130" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="145.0" y="88.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >화주 웹</text><text x="145.0" y="124.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >React</text></g><g class="node"><rect x="0" y="300" width="290" height="130" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="145.0" y="358.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >기사 앱</text><text x="145.0" y="394.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >React + Capacitor</text></g><g class="node"><rect x="395" y="165" width="180" height="130" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="485.0" y="223.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >Nginx</text><text x="485.0" y="259.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >HTTPS</text></g><g class="node"><rect x="680" y="130" width="300" height="200" rx="10" fill="#75e3cc" stroke="#75e3cc" stroke-width="2" /><text x="830.0" y="206.0" font-size="29" fill="#103735" font-weight="740" text-anchor="middle" >배차 서버</text><text x="830.0" y="242.0" font-size="22" fill="#1c4f4a" font-weight="540" text-anchor="middle" >Django REST Framework</text><text x="830.0" y="273.0" font-size="22" fill="#1c4f4a" font-weight="540" text-anchor="middle" >조건 검사, 계약, 정산</text></g><g class="node"><rect x="1112" y="0" width="300" height="120" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="1262.0" y="53.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >점수 계산</text><text x="1262.0" y="89.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >Python 점수식</text></g><g class="node"><rect x="1112" y="170" width="300" height="120" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="1262.0" y="223.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >데이터베이스</text><text x="1262.0" y="259.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >PostgreSQL + PostGIS</text></g><g class="node"><rect x="1112" y="340" width="300" height="120" rx="10" fill="#213b4b" stroke="#40525f" stroke-width="2" /><text x="1262.0" y="393.0" font-size="29" fill="#fff" font-weight="740" text-anchor="middle" >콜 알림</text><text x="1262.0" y="429.0" font-size="22" fill="#c0d0da" font-weight="540" text-anchor="middle" >Firebase Cloud Messaging</text></g><g class="node"><rect x="680" y="0" width="300" height="82" rx="10" fill="none" stroke="#7f97a5" stroke-width="2" stroke-dasharray="9 8"/><text x="830.0" y="51.0" font-size="29" fill="#b3c5d0" font-weight="740" text-anchor="middle" >LightGBM 실험</text></g><path d="M294 95H342V210H390" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M294 345H342V250H390" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M579 230H675" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M984 180H1046V75H1107" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M984 230H1107" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M984 280H1046V400H1107" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class=""/><path d="M984 41H1107" fill="none" stroke="#b3c5d0" stroke-width="3" marker-end="url(#yh)" class="" stroke-dasharray="9 8"/><path d="M1262 464V474H145V435" fill="none" stroke="#ff9f53" stroke-width="3" marker-end="url(#ya)" class=""/><text x="700" y="458" font-size="22" fill="#ff9f53" font-weight="650" text-anchor="middle" >새 콜 도착</text></svg></div>
-  <footer>구현 계획입니다. 점선으로 표시한 LightGBM은 서비스와 분리해 비교 실험에만 씁니다.</footer>
+  <footer>구현 계획입니다. 점선으로 표시한 LightGBM은 이번에 서비스와 분리해 비교 실험에만 씁니다.</footer>
   <aside><!--LINES--><cite>팀 기술스택 문서의 구성도. 화면에는 Kakao Maps로 상하차지를 표시할 예정입니다. 서버는 Docker로 AWS EC2에 올릴 계획입니다.</cite></aside>
 </section>
 <section data-ch="진행 계획" data-menu="개발 순서와 역할 분담">
@@ -344,29 +388,15 @@
   <p class="sub">화요일에 고른 사례로 목요일에 결과를 확인합니다. 최종 발표 예정일은 1월 11일입니다.</p>
   <div class="scene plan">
     <div class="weeks"><div><span>12/15, 12/17</span><h3>설계</h3><p>화면과 스키마, 구성도를<br>1042번으로 확인</p></div><div><span>12/22, 12/24</span><h3>기본 배차콜</h3><p>등록부터 수락까지 연결<br>중복 배차 차단</p></div><div><span>12/29, 12/31</span><h3>추천과 계약</h3><p>등급별 공개와 재매칭<br>계약서 자동 작성</p></div><div><span>1/5, 1/7</span><h3>인수 시험</h3><p>혼적 제안까지 연결<br>다른 팀원이 직접 시연</p></div></div>
-    <div class="people"><span>역할 분담</span><div><b>이수성</b>기획과 일정 관리</div><div><b>김승민</b>DB와 백엔드</div><div><b>류현우</b>화면 구성과 문서</div><div><b>김명현</b>추천 알고리즘</div></div>
+    <div class="people"><span>역할 분담</span><div><b>이수성</b>화면 구성, 기획 및 일정 관리</div><div><b>김승민</b>DB와 데이터</div><div><b>류현우</b>백엔드</div><div><b>김명현</b>추천 알고리즘 모델</div></div>
   </div>
   <footer>150시간 과정　 2026년 12월 14일 착수　 12월 18일 휴강　 2027년 1월 9일 보강 및 새 환경 점검</footer>
-  <aside><!--LINES--><cite>기획서 v0.7의 13장과 14장. 혼적은 추천과 계약이 동작한 다음 붙입니다.</cite></aside>
+  <aside><!--LINES--><cite>일정은 기획서 v0.7의 13장을 따릅니다. 역할 분담은 팀에서 다시 정한 내용이라 기획서 14장과 다릅니다. 혼적은 추천과 계약이 동작한 다음 붙입니다.</cite></aside>
 </section>
-<section class="closing decide" data-ch="멘토링" data-menu="개발 전에 확인할 설계">
-  <h2>개발을 시작하기 전에 확인할 것이 있습니다</h2>
-  <p class="sub">왼쪽은 팀에서 검토 중인 안이고, 오른쪽은 강사님께 여쭤볼 내용입니다.</p>
-  <div class="scene finalscene">
-    <div class="response"><b>이번 주에 팀이 정할 것</b><div><span>개발 범위</span><strong>직접 배차도 함께 만들기</strong></div><div><span>배차 조건</span><strong>차종이 같은 차만 배차</strong></div><div><span>혼적 범위</span><strong>출발 전 운행만 다루기</strong></div></div>
-    <div class="questions"><p>이유를 설명하기 쉬운 방법부터 쓰려고 합니다<br><strong>점수식을 기본으로<br>개발해도 될까요?</strong></p><p>문제의 근거를 직접 확인하고 싶습니다<br><strong>인터뷰할 화주나 기사님을<br>소개받을 수 있을까요?</strong></p></div>
-  </div>
-  <aside><!--LINES--><cite>기획서 v0.7의 17장 아직 정하지 않은 것. 왼쪽 세 가지는 팀이 검토 중인 안이며 확정한 내용이 아닙니다.</cite></aside>
-</section>
-<section class="night closing" data-ch="멘토링" data-menu="강사님과 정할 학습 데이터">
-  <h2>실제 제안과 응답 기록을 받을 수 있을까요?</h2>
-  <p class="sub">최종 배차만 기록하면 거절한 기사와 응답 전에 마감된 기사를 구분하기 어렵습니다.</p>
-  <div class="scene finalscene">
-    <div class="response"><b>요청 1042의 응답 예시</b><div><span>제안 01</span><strong>기사 B</strong><em>마감</em></div><div><span>제안 02</span><strong>기사 A</strong><em>수락</em></div></div>
-    <div class="questions"><p>실제 응답을 구하기 어렵다면<br><strong>가상 응답으로 학습해도 될까요?</strong></p><p>실측 자료가 꼭 필요하다면<br><strong>고속도로 통행시간을 예측해<br>기사 일정에 반영해도 될까요?</strong></p></div>
-  </div>
-  <footer>다음 멘토링　12월 22일　　 인터뷰 결과와 기본 배차콜의 중간 동작을 준비합니다.</footer>
-  <aside><!--LINES--><cite>응답 예시는 앞의 등급별 공개 시연과 같습니다. 기사 B는 거절한 것이 아니므로 학습에서 거절로 세지 않습니다. 한국도로공사 고속도로 구간별 5분 통계에 대한 대안입니다. 구간과 기간별 데이터 확보 여부를 확인한 뒤 확정할 예정입니다.</cite></aside>
+<section data-ch="작업 일정표" data-menu="업무별 일정과 담당자 (WBS)">
+  <h2>스물두 가지 업무를 4주 일정에 나눠 담았습니다</h2>
+  <div class="scene wbs"><!--WBS--></div>
+  <aside><!--LINES--><cite>docs/이음로_WBS.csv. 업무명과 종료일은 기획서 v0.7의 14장, 4.7부터 4.9까지는 기술스택 문서 7장의 제안을 따릅니다. 담당은 다시 정한 역할 분담에 맞췄습니다. 시작일과 부담당은 팀 확인이 필요한 초안입니다. 완료 기준과 선행 업무는 엑셀 파일에 있습니다.</cite></aside>
 </section>
 <div id="top"><span id="chapter"></span><span>전국 화물 기사 매칭 서비스</span></div>
 <nav id="controls" aria-label="발표 조작">
@@ -387,6 +417,5 @@
 <a href="https://github.com/orioncactus/pretendard" target="_blank" rel="noopener">Pretendard 글꼴</a>
 </div><pre><!--CREDITS--></pre></template>
 </main>
-<script>/*MODEL*/
-const stats=/*RESULTS*/;
+<script>const stats=/*RESULTS*/;
 /*DECK_JS*/</script></body></html>
