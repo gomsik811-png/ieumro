@@ -74,6 +74,14 @@ class Request(Record):
     delivery_deadline_at: Time | None
     fare_krw: Annotated[int, Field(ge=0, le=9_223_372_036_854_775_807)] | None
 
+    def check_selection(self):
+        if not self.preferred_at <= self.selected_pickup_at <= self.latest_at:
+            raise RuleViolation("선택 시각이 허용 범위를 벗어남")
+        if self.delivery_deadline_at is not None and self.delivery_deadline_at < self.selected_pickup_at:
+            raise RuleViolation("배송 마감은 현재 선택한 상차 시각보다 이르면 안 됨")
+        if (self.selected_pickup_at - self.preferred_at) % timedelta(minutes=self.step_min):
+            raise RuleViolation("조회 간격에 맞지 않는 시각")
+
 
 class Availability(Record):
     driver_id: ID
@@ -125,14 +133,10 @@ class Evaluation(Record):
     @model_validator(mode="after")
     def check_batch(self):
         r = self.request
-        if not r.preferred_at <= r.selected_pickup_at <= r.latest_at:
-            raise RuleViolation("선택 시각이 허용 범위를 벗어남")
+        r.check_selection()
         if not r.preferred_at <= self.pickup_at <= r.latest_at:
             raise RuleViolation("평가 시각이 상차 허용 범위를 벗어남")
-        if r.delivery_deadline_at is not None and r.delivery_deadline_at < r.selected_pickup_at:
-            raise RuleViolation("배송 마감은 현재 선택한 상차 시각보다 이르면 안 됨")
-        step = timedelta(minutes=r.step_min)
-        if any((at - r.preferred_at) % step for at in (self.pickup_at, r.selected_pickup_at)):
+        if (self.pickup_at - r.preferred_at) % timedelta(minutes=r.step_min):
             raise RuleViolation("조회 간격에 맞지 않는 시각")
         if self.purpose == "SELECTED":
             if self.pickup_at != r.selected_pickup_at or r.fare_krw is None:
