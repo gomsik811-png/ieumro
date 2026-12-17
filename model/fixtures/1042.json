@@ -1,0 +1,44 @@
+{
+  "note": "가상 시나리오 2-1. 조건을 통과한 기사만 입력한다. 운송 중인 H는 11시 등급별 공개 시험에만 추가한다.",
+  "request_id": 1042,
+  "revision": 2,
+  "as_of": "2026-12-24T10:15:00+09:00",
+  "pickup_at": "2026-12-24T11:00:00+09:00",
+  "expected_unload_at": "2026-12-24T15:00:00+09:00",
+  "candidates": [
+    {
+      "driver_id": "A", "state": "EMPTY", "distance_km": 4, "slack_min": 10,
+      "weight_kg": 800, "capacity_kg": 1000, "preference": false
+    },
+    {
+      "driver_id": "B", "state": "EMPTY", "distance_km": 9, "slack_min": 150,
+      "weight_kg": 800, "capacity_kg": 1000, "preference": true
+    },
+    {
+      "driver_id": "H", "state": "DRIVING", "distance_km": 26, "slack_min": 45,
+      "weight_kg": 800, "capacity_kg": 1000, "preference": null
+    }
+  ],
+  "expected": [
+    {
+      "driver_id": "B", "eligible": true, "reason_codes": [], "driver_state": "EMPTY",
+      "score": 91.5, "grade": "A", "rank": 1,
+      "score_parts": {"state": 40, "distance": 17.5, "slack": 20, "load": 4, "preference": 10},
+      "recommend_reasons": ["빈 차", "운송 후 여유 150분"], "model_version": "score-v1.1"
+    },
+    {
+      "driver_id": "A", "eligible": true, "reason_codes": [], "driver_state": "EMPTY",
+      "score": 67.3, "grade": "B", "rank": 2,
+      "score_parts": {"state": 40, "distance": 21.666666666666668, "slack": 1.6666666666666667, "load": 4, "preference": 0},
+      "recommend_reasons": ["빈 차", "상차지 4km"], "model_version": "score-v1.1"
+    },
+    {
+      "driver_id": "H", "eligible": true, "reason_codes": [], "driver_state": "DRIVING",
+      "score": 29.8, "grade": "C", "rank": 3,
+      "score_parts": {"state": 10, "distance": 3.3333333333333335, "slack": 7.5, "load": 4, "preference": 5},
+      "recommend_reasons": ["적재율 80%"], "model_version": "score-v1.1"
+    }
+  ],
+  "opening_offsets": {"A": 0, "B": 60, "C": 180},
+  "first_acceptance": {"driver_id": "A", "elapsed_sec": 80, "visible_driver_ids": ["B", "A"]}
+}
