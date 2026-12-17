@@ -11,16 +11,18 @@
 | 도구 | 용도 |
 |---|---|
 | React, TypeScript, Vite | 화주 웹, 기사 화면 |
-| Tailwind CSS, shadcn/ui | 디자인과 공통 컴포넌트 |
+| Tailwind CSS, shadcn/ui | 스타일과 공통 컴포넌트 |
 | Capacitor, Android Studio | 기사용 안드로이드 앱 |
-| Django, Django REST Framework | API와 업무 로직 |
-| PostgreSQL + PostGIS | 서비스 데이터, 거점과 기사 위치 |
-| LightGBM, scikit-learn, Pandas | 기사 추천 모델 실험 |
-| Pytest, Playwright | 기능 시험과 통합 시험 |
-| Docker, AWS EC2, Nginx | 서버 구축과 배포 |
-| GitHub, Notion, Discord | 코드와 프로젝트 관리 |
+| Django, Django REST Framework | API, 업무 로직, DB 접근 |
+| Simple JWT, drf-spectacular | 로그인, API 문서 |
+| PostgreSQL + PostGIS | 서비스 데이터와 위치 데이터 |
+| LightGBM, scikit-learn, Pandas | 점수식과 예측 모델 비교 |
+| Pytest | 배차 규칙, 점수, 정산 시험 |
+| 서버 1대: Nginx, Gunicorn | 화면 제공, HTTPS, Django 실행 |
+| GitHub, Notion, Discord | 코드와 일정 관리 |
 
-지도, 알림, 인증을 포함한 전체 목록과 선정 이유, 비교한 다른 방안은 [기술스택](docs/기술스택.md)에 있습니다.
+기본 배차콜을 완성한 뒤(12/24 이후) Firebase Cloud Messaging, Kakao Maps API, Playwright, GitHub Actions를 순서대로 붙입니다.
+선정 이유와 비교한 다른 방안, 목록에서 뺀 기술은 [기술스택](docs/기술스택.md)에 있습니다.
 
 ## 2. 서비스 흐름
 
@@ -103,11 +105,10 @@ ieumro/
 │   ├── dispatch/         요청, 제안, 배차
 │   ├── contracts/        계약, 추가 비용, 정산
 │   └── scoring/          기사 점수 계산
-├── model/                모델 실험
-└── docker-compose.yml
+└── model/                모델 실험
 ```
 
-`frontend/`, `backend/`, `docker-compose.yml`은 아직 없습니다.
+`frontend/`, `backend/`는 아직 없습니다.
 `model/`은 `feat/명현-model_evidence` 브랜치에 있습니다.
 위 구조는 초기 계획이며, 담당자가 구현하면서 추가합니다.
 
