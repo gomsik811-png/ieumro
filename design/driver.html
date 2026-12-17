@@ -1,0 +1,19 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>이음로 기사 화면</title></head><body><div class="play" id="app"></div><script src="screens.js"></script><script>
+const app=document.getElementById('app');let scr='home',s={t:0,step:0},from='home';
+const draw=()=>{app.innerHTML=DRIVER[scr](s);app.querySelector('.sheet .go')?.focus({preventScroll:true})};
+app.onclick=e=>{const b=e.target.closest('[data-go],[data-call]');if(!b)return;const g=b.dataset.go,id=+b.dataset.id;
+ if(b.dataset.call){s.id=+b.dataset.call;scr='detail'}
+ else if(g==='declined'){s.gone=[...(s.gone||[]),id];scr='home'}
+ else if(g==='confirm'){from=scr;s.id=id;scr=g}
+ else if(g==='back')scr=from;
+ else if(g==='contract'){s.taken=s.id;s.signed=false;s.step=1;scr=g}
+ else if(g==='signed'){s.signed=true;scr='contract'}
+ else if(g==='contract2')scr='contract';
+ else if(g==='step')s.step++;
+ else if(g==='costsent'){s.cost='wait';scr='trip'}
+ else if(g==='trip'&&!s.taken)scr='none';
+ else if(g==='trip'&&!s.signed)scr='contract';
+ else scr=g;if(s.taken)s.id=s.taken;draw();app.querySelector('.body')?.scrollTo(0,0)};
+setInterval(()=>{if(s.taken)return;const n=openRecs(s).length;s.t++;if(openRecs(s).length!==n){const c=CALLS[s.id];if(['detail','confirm'].includes(scr)&&c?.due&&!due(c,s))scr='home';draw()}
+ else app.querySelectorAll('[data-due]').forEach(x=>x.outerHTML=left(CALLS[x.dataset.due],s))},1000);
+draw();</script></body></html>
