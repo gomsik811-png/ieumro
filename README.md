@@ -117,6 +117,7 @@ ieumro/
 | [DB 스키마 초안](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
 | [시연 데이터](docs/freight_matching_postgis_demo.sql) | 스키마 설치 후 실행하는 가상 시연. 끝나면 데이터를 되돌림 |
 | [기사 점수 알고리즘 설계](docs/기사점수_알고리즘_설계.md) | 점수 계산 절차와 경계값 |
+| [추천 입출력 규격 v1 검토안](docs/추천_입출력_규격.md) | 서버와 추천 함수가 주고받는 값, [1042번 검증과 실행 방법](model/IO_CHECKS.md) |
 | [거점 데이터 분석](docs/거점데이터_컬럼_결측치_분석.md) | 공개 거점 자료의 컬럼과 결측치 |
 
 서비스 실행 방법은 첫 코드가 올라올 때 이 장에 추가합니다.
