@@ -4,7 +4,7 @@ import json
 
 from .io_examples import DEST, scenario_1042
 from .recommendation import recommend
-from .test_slots import make_cases
+from .demo_data import make_cases
 
 
 def render() -> str:

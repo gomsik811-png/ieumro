@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .io_types import Evaluation, Result
 from .recommendation import ContractError, recommend
-from .test_slots import make_cases
+from .demo_data import make_cases
 
 
 DEST = Path(__file__).parent / "fixtures" / "io_v1"

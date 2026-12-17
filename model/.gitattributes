@@ -2,5 +2,6 @@
 *.md text eol=lf
 *.txt text eol=lf
 *.json text eol=lf
+*.html text eol=lf
 *.csv -text
 *.png binary
