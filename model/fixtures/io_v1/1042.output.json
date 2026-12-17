@@ -1,0 +1,233 @@
+{
+  "schema_version": "recommendation.v1",
+  "purpose": "SELECTED",
+  "expected_unload_at": "2026-12-24T15:00:00+09:00",
+  "run": {
+    "run_id": "demo-1042-r2-1100",
+    "request_id": "1042",
+    "revision": 2,
+    "pickup_at": "2026-12-24T11:00:00+09:00",
+    "evaluated_at": "2026-12-24T10:15:00+09:00",
+    "match_mode": "INITIAL",
+    "data_mode": "DEMO",
+    "policy": "SCORE",
+    "model_version": "score-v1.1",
+    "fallback_reason": null,
+    "max_deadhead_km": 30,
+    "eligible_count": 3
+  },
+  "candidates": [
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "B",
+      "availability_id": "av-B",
+      "vehicle_id": "v-B",
+      "eligible": true,
+      "reason_codes": [],
+      "rank": 1,
+      "driver_state": "EMPTY",
+      "deadhead_km": 9.0,
+      "approach_min": 20,
+      "remaining_min": 150,
+      "load_ratio": 0.8,
+      "prefers_destination": true,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 1000,
+        "slack_min": 150,
+        "by_availability": {
+          "av-B": []
+        }
+      },
+      "score": 91.5,
+      "grade": "A",
+      "score_parts": {
+        "state": 40.0,
+        "distance": 17.5,
+        "slack": 20.0,
+        "load": 4.0,
+        "preference": 10.0
+      },
+      "recommend_reasons": [
+        "빈 차",
+        "운송 후 여유 150분"
+      ]
+    },
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "A",
+      "availability_id": "av-A",
+      "vehicle_id": "v-A",
+      "eligible": true,
+      "reason_codes": [],
+      "rank": 2,
+      "driver_state": "EMPTY",
+      "deadhead_km": 4.0,
+      "approach_min": 10,
+      "remaining_min": 10,
+      "load_ratio": 0.8,
+      "prefers_destination": false,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 1000,
+        "slack_min": 10,
+        "by_availability": {
+          "av-A": []
+        }
+      },
+      "score": 67.3,
+      "grade": "B",
+      "score_parts": {
+        "state": 40.0,
+        "distance": 21.666666666666668,
+        "slack": 1.6666666666666667,
+        "load": 4.0,
+        "preference": 0.0
+      },
+      "recommend_reasons": [
+        "빈 차",
+        "상차지 4km"
+      ]
+    },
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "H",
+      "availability_id": "av-H",
+      "vehicle_id": "v-H",
+      "eligible": true,
+      "reason_codes": [],
+      "rank": 3,
+      "driver_state": "DRIVING",
+      "deadhead_km": 26.0,
+      "approach_min": 35,
+      "remaining_min": 45,
+      "load_ratio": 0.8,
+      "prefers_destination": null,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 1000,
+        "slack_min": 45,
+        "by_availability": {
+          "av-H": []
+        }
+      },
+      "score": 29.8,
+      "grade": "C",
+      "score_parts": {
+        "state": 10.0,
+        "distance": 3.3333333333333335,
+        "slack": 7.5,
+        "load": 4.0,
+        "preference": 5.0
+      },
+      "recommend_reasons": [
+        "적재율 80%"
+      ]
+    },
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "C",
+      "availability_id": "av-C",
+      "vehicle_id": "v-C",
+      "eligible": false,
+      "reason_codes": [
+        "TOO_LATE"
+      ],
+      "rank": null,
+      "driver_state": "EMPTY",
+      "deadhead_km": 3.0,
+      "approach_min": 10,
+      "remaining_min": -70,
+      "load_ratio": 0.8,
+      "prefers_destination": true,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 1000,
+        "slack_min": -70,
+        "by_availability": {
+          "av-C": [
+            "TOO_LATE"
+          ]
+        }
+      },
+      "score": null,
+      "grade": null,
+      "score_parts": null,
+      "recommend_reasons": []
+    },
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "D",
+      "availability_id": "av-D",
+      "vehicle_id": "v-D",
+      "eligible": false,
+      "reason_codes": [
+        "TYPE"
+      ],
+      "rank": null,
+      "driver_state": "EMPTY",
+      "deadhead_km": 5.0,
+      "approach_min": 12,
+      "remaining_min": 180,
+      "load_ratio": 0.266667,
+      "prefers_destination": true,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 3000,
+        "slack_min": 180,
+        "by_availability": {
+          "av-D": [
+            "TYPE"
+          ]
+        }
+      },
+      "score": null,
+      "grade": null,
+      "score_parts": null,
+      "recommend_reasons": []
+    },
+    {
+      "run_id": "demo-1042-r2-1100",
+      "driver_id": "E",
+      "availability_id": "av-E",
+      "vehicle_id": "v-E",
+      "eligible": false,
+      "reason_codes": [
+        "CAPACITY"
+      ],
+      "rank": null,
+      "driver_state": "EMPTY",
+      "deadhead_km": 2.0,
+      "approach_min": 8,
+      "remaining_min": 180,
+      "load_ratio": 1.6,
+      "prefers_destination": true,
+      "feature_snapshot": {
+        "schema_version": "recommendation.v1",
+        "purpose": "SELECTED",
+        "weight_kg": 800,
+        "capacity_kg": 500,
+        "slack_min": 180,
+        "by_availability": {
+          "av-E": [
+            "CAPACITY"
+          ]
+        }
+      },
+      "score": null,
+      "grade": null,
+      "score_parts": null,
+      "recommend_reasons": []
+    }
+  ]
+}

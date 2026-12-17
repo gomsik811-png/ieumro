@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이음로 · 기사 조건 검사와 시간대 비교</title>
+<style>
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:#f3f6f9;color:#182d44;font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;
+     font-variant-numeric:tabular-nums;letter-spacing:-.02em;word-break:keep-all}
+main{max-width:1070px;margin:auto;padding:30px}
+h1,h2,p,dl,dd{margin:0}
+header b{color:#00695c;font-size:14px}
+h1{font-size:clamp(22px,3vw,31px);letter-spacing:-.06em;margin-top:4px}
+h2{font-size:18px;letter-spacing:-.04em}
+p,footer,dd,.detail span{color:#50637a;font-size:14px}
+.line,.detail{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.badge{border-radius:10px;font-weight:600;padding:9px 15px;font-size:14px}
+.badge strong{font-size:18px;vertical-align:middle}
+.pass{background:#daf4ed;color:#006450}
+.fail{background:#ffe2da;color:#9e290e}
+nav,.slots{display:grid;grid-auto-columns:minmax(0,1fr);grid-auto-flow:column;gap:10px}
+nav{margin:22px 0 12px}
+button{font:inherit;border:1px solid #cfdae4;border-radius:11px;background:white;color:inherit;
+       cursor:pointer;letter-spacing:inherit;transition:background .16s}
+button:hover{border-color:#00695c}
+button:focus-visible{outline:3px solid #3469de;outline-offset:2px}
+nav button{padding:12px 6px;font-weight:650}
+nav span{display:inline-block;opacity:.8;margin-right:12px;font-size:13px}
+nav [aria-pressed=true]{background:#182d44;border-color:#182d44;color:white}
+section{background:white;padding:24px;border-radius:17px;box-shadow:0 3px 20px #14253f08}
+.slots{margin-top:13px}
+.slot{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;
+      color:#50637a;text-align:left;padding:13px 16px;font-size:13px}
+.slot b,.slot strong{color:#182d44}
+.slot span:first-child b{font-size:20px}
+.slot strong{font-size:26px;text-align:right}
+.slot small{font-size:15px;margin-left:3px}
+.slot span:last-child{border-radius:5px;font-weight:600;padding:2px 6px;text-align:center}
+.slot[aria-pressed=true]{border-color:#007665;background:#f0fbf8;box-shadow:inset 0 0 0 1px #007665}
+.slot[aria-pressed=true] strong{color:#006450}
+.detail{background:#f3f6f9;border-radius:8px;padding:11px 15px;margin-top:10px;justify-content:flex-start;gap:12px}
+.detail span:last-child{margin-left:auto}
+.guide,table+p{font-size:13px;margin-top:9px}
+.grid{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(235px,1fr);gap:26px;margin-top:24px}
+table{width:100%;border-collapse:collapse;text-align:center;table-layout:fixed;margin-top:11px;font-size:14px}
+th,td{padding:7px 0;border-bottom:1px solid #e3eaf0}
+tr th:first-child{width:14%}
+thead th{background:#f3f6f9}
+td{color:#455871}
+.other{color:#657484}
+.active{background:#eff9f7}
+thead .active{background:#00695c;color:white}
+.yes{color:#006450;font-weight:750;background:#d8f7ea}
+aside{padding:18px 22px;border-radius:12px;background:#f3f6f9;align-self:start}
+dt{font-weight:700;margin:15px 0 4px;color:#00695c}
+dd{line-height:1.65}
+footer{border-top:1px solid #e3eaf0;padding-top:14px;margin-top:20px;font-size:13px}
+@media(max-width:880px){
+  .slot{grid-template-columns:1fr;text-align:center;padding:8px 4px}
+  .slot strong{text-align:center}
+  .grid{grid-template-columns:1fr}
+  nav span{display:block;margin:0}
+}
+@media(max-width:640px){
+  main{padding:15px 9px}
+  .badge{font-size:13px;padding:3px 9px}
+  .badge strong{font-size:15px}
+  nav{margin:12px 0 8px}
+  nav,.slots{gap:5px}
+  nav button{font-size:13px;padding:8px 0}
+  section{padding:15px 10px}
+  .slot{font-size:12px}
+  .slot span:first-child b{font-size:16px}
+  .slot span:last-child{padding:3px 0;font-size:11px}
+  .detail{padding:9px 11px;gap:6px;font-size:14px}
+  .detail span,table{font-size:12px}
+  .grid{gap:14px;margin-top:15px}
+}
+</style>
+<main>
+  <header class="line">
+    <div><b>이음로　/　내부 검증용</b><h1>기사 조건 검사와 시간대 비교</h1></div>
+    <div class="badge pass">
+      후보 수와 기사 ID 일치　<strong>7 / 7</strong>
+    </div>
+  </header>
+  <nav aria-label="요청 선택"><button type="button" aria-pressed="false"><span>#1041</span>용인 → 화성</button><button type="button" aria-pressed="true"><span>#1042</span>대전 → 부산</button><button type="button" aria-pressed="false"><span>#1043</span>광주 북구 → 강릉</button></nav>
+
+    <section hidden>
+      <div class="line">
+        <h2>상차 시각별 후보</h2>
+        <p>일반 2,000kg · 상하차 포함 120분</p>
+      </div>
+      <div class="slots">
+    <button class="slot" type="button" aria-pressed="true">
+      <span><b>09:00</b> 상차</span>
+      <strong>1<small>명</small></strong>
+      <span>하차 완료 <b>11:00</b></span>
+      <span class="pass">
+        기준 1명 · 일치
+      </span>
+    </button></div>
+      <div aria-live="polite">
+    <div class="detail" >
+      <b>09:00 후보</b> D3
+      <span>첫 시각</span><span>기준 후보 D3</span>
+    </div></div>
+      <p class="guide">시각을 누르면 아래 표에서 해당 열이 강조됩니다.
+        요청의 상차 시각은 09:00 그대로입니다.</p>
+      <div class="grid">
+        <div>
+          <h2>기사별 조건 검사</h2>
+          <table aria-label="기사별 상차 시각 판정">
+      <thead><tr><th scope="col">기사</th><th scope="col">09:00</th></tr></thead>
+      <tbody><tr><th scope="row">D1</th><td class="" title="적재 초과">적재 초과</td></tr><tr><th scope="row">D3</th><td class="yes" title="가능 +60분">가능 +60분</td></tr><tr><th scope="row">A</th><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 도착 불가">다른 노선</td></tr><tr><th scope="row">B</th><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 도착 불가">다른 노선</td></tr><tr><th scope="row">C</th><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 도착 불가">다른 노선</td></tr><tr><th scope="row">D</th><td class="other" title="다른 노선 · 도착 불가">다른 노선</td></tr><tr><th scope="row">E</th><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 도착 불가">다른 노선</td></tr><tr><th scope="row">F</th><td class="other" title="다른 노선">다른 노선</td></tr></tbody>
+    </table>
+          <p>‘가능’ 옆 숫자는 하차 후 남는 근무 시간입니다. 제외된 칸에 마우스를 올리면 모든 사유가 보입니다.</p>
+        </div>
+        <aside>
+          <h2>판정 근거</h2>
+          <dl><dt>D3 · 적재 가능</dt><dd>최대 3,000kg을 실을 수 있어 요청 중량 2,000kg을 충족합니다.</dd><dt>D1 · 적재 초과</dt><dd>차량의 적재 한도가 1,000kg이라 같은 노선이어도 운송할 수 없습니다.</dd></dl>
+        </aside>
+      </div>
+      <footer>평가 시각 2026.12.24 07:00 KST · 공유 시연 자료의 가상 기사 기준
+      <br>후보 수는 운송 조건을 충족하는 기사 수입니다. 제안 발송과 실제 배차는 진행하지 않습니다.</footer>
+    </section>
+    <section >
+      <div class="line">
+        <h2>상차 시각별 후보</h2>
+        <p>냉장 800kg · 상하차 포함 240분</p>
+      </div>
+      <div class="slots">
+    <button class="slot" type="button" aria-pressed="true">
+      <span><b>10:00</b> 상차</span>
+      <strong>0<small>명</small></strong>
+      <span>하차 완료 <b>14:00</b></span>
+      <span class="pass">
+        기준 0명 · 일치
+      </span>
+    </button>
+    <button class="slot" type="button" aria-pressed="false">
+      <span><b>10:30</b> 상차</span>
+      <strong>1<small>명</small></strong>
+      <span>하차 완료 <b>14:30</b></span>
+      <span class="pass">
+        기준 1명 · 일치
+      </span>
+    </button>
+    <button class="slot" type="button" aria-pressed="false">
+      <span><b>11:00</b> 상차</span>
+      <strong>2<small>명</small></strong>
+      <span>하차 완료 <b>15:00</b></span>
+      <span class="pass">
+        기준 2명 · 일치
+      </span>
+    </button></div>
+      <div aria-live="polite">
+    <div class="detail" >
+      <b>10:00 후보</b> 없음
+      <span>첫 시각</span><span>기준 후보 없음</span>
+    </div>
+    <div class="detail" hidden>
+      <b>10:30 후보</b> A
+      <span>직전 대비 새 후보 A</span><span>기준 후보 A</span>
+    </div>
+    <div class="detail" hidden>
+      <b>11:00 후보</b> A · B
+      <span>직전 대비 새 후보 B</span><span>기준 후보 A · B</span>
+    </div></div>
+      <p class="guide">시각을 누르면 아래 표에서 해당 열이 강조됩니다.
+        요청의 상차 시각은 10:00 그대로입니다.</p>
+      <div class="grid">
+        <div>
+          <h2>기사별 조건 검사</h2>
+          <table aria-label="기사별 상차 시각 판정">
+      <thead><tr><th scope="col">기사</th><th scope="col">10:00</th><th scope="col">10:30</th><th scope="col">11:00</th></tr></thead>
+      <tbody><tr><th scope="row">A</th><td class="" title="도착 불가">도착 불가</td><td class="yes" title="가능 +40분">가능 +40분</td><td class="yes" title="가능 +10분">가능 +10분</td></tr><tr><th scope="row">B</th><td class="" title="도착 불가">도착 불가</td><td class="" title="도착 불가">도착 불가</td><td class="yes" title="가능 +150분">가능 +150분</td></tr><tr><th scope="row">C</th><td class="" title="완료 지연">10분 초과</td><td class="" title="완료 지연">40분 초과</td><td class="" title="완료 지연">70분 초과</td></tr><tr><th scope="row">D</th><td class="" title="차종 불일치">차종 불일치</td><td class="" title="차종 불일치">차종 불일치</td><td class="" title="차종 불일치">차종 불일치</td></tr><tr><th scope="row">E</th><td class="" title="적재 초과">적재 초과</td><td class="" title="적재 초과">적재 초과</td><td class="" title="적재 초과">적재 초과</td></tr><tr><th scope="row">D1</th><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td></tr><tr><th scope="row">D3</th><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td></tr><tr><th scope="row">F</th><td class="other" title="다른 노선 · 차종 불일치">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치">다른 노선</td></tr></tbody>
+    </table>
+          <p>‘가능’ 옆 숫자는 하차 후 남는 근무 시간입니다. 제외된 칸에 마우스를 올리면 모든 사유가 보입니다.</p>
+        </div>
+        <aside>
+          <h2>판정 근거</h2>
+          <dl><dt>A · 10:30 도착</dt><dd>10:20에 근무를 시작해 상차지까지 10분 걸립니다.</dd><dt>B · 11:00 도착</dt><dd>10:40에 근무를 시작해 상차지까지 20분 걸립니다.</dd><dt>C · 13:50 근무 종료</dt><dd>10시에 바로 실어도 하차를 마치면 14시입니다. 근무 시간을 10분 넘깁니다.</dd></dl>
+        </aside>
+      </div>
+      <footer>평가 시각 2026.12.24 07:00 KST · 공유 시연 자료의 가상 기사 기준
+      <br>후보 수는 운송 조건을 충족하는 기사 수입니다. 제안 발송과 실제 배차는 진행하지 않습니다.</footer>
+    </section>
+    <section hidden>
+      <div class="line">
+        <h2>상차 시각별 후보</h2>
+        <p>일반 700kg · 상하차 포함 330분</p>
+      </div>
+      <div class="slots">
+    <button class="slot" type="button" aria-pressed="true">
+      <span><b>13:00</b> 상차</span>
+      <strong>0<small>명</small></strong>
+      <span>하차 완료 <b>18:30</b></span>
+      <span class="pass">
+        기준 0명 · 일치
+      </span>
+    </button>
+    <button class="slot" type="button" aria-pressed="false">
+      <span><b>13:30</b> 상차</span>
+      <strong>0<small>명</small></strong>
+      <span>하차 완료 <b>19:00</b></span>
+      <span class="pass">
+        기준 0명 · 일치
+      </span>
+    </button>
+    <button class="slot" type="button" aria-pressed="false">
+      <span><b>14:00</b> 상차</span>
+      <strong>0<small>명</small></strong>
+      <span>하차 완료 <b>19:30</b></span>
+      <span class="pass">
+        기준 0명 · 일치
+      </span>
+    </button></div>
+      <div aria-live="polite">
+    <div class="detail" >
+      <b>13:00 후보</b> 없음
+      <span>첫 시각</span><span>기준 후보 없음</span>
+    </div>
+    <div class="detail" hidden>
+      <b>13:30 후보</b> 없음
+      <span>직전 대비 변동 없음</span><span>기준 후보 없음</span>
+    </div>
+    <div class="detail" hidden>
+      <b>14:00 후보</b> 없음
+      <span>직전 대비 변동 없음</span><span>기준 후보 없음</span>
+    </div></div>
+      <p class="guide">시각을 누르면 아래 표에서 해당 열이 강조됩니다.
+        요청의 상차 시각은 13:00 그대로입니다.</p>
+      <div class="grid">
+        <div>
+          <h2>기사별 조건 검사</h2>
+          <table aria-label="기사별 상차 시각 판정">
+      <thead><tr><th scope="col">기사</th><th scope="col">13:00</th><th scope="col">13:30</th><th scope="col">14:00</th></tr></thead>
+      <tbody><tr><th scope="row">A</th><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td></tr><tr><th scope="row">B</th><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td></tr><tr><th scope="row">C</th><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 완료 지연">다른 노선</td></tr><tr><th scope="row">D</th><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td></tr><tr><th scope="row">D1</th><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td></tr><tr><th scope="row">D3</th><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 완료 지연">다른 노선</td></tr><tr><th scope="row">E</th><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 완료 지연">다른 노선</td><td class="other" title="다른 노선 · 차종 불일치 · 적재 초과 · 완료 지연">다른 노선</td></tr><tr><th scope="row">F</th><td class="other" title="다른 노선">다른 노선</td><td class="other" title="다른 노선">다른 노선</td><td class="other" title="다른 노선">다른 노선</td></tr></tbody>
+    </table>
+          <p>‘가능’ 옆 숫자는 하차 후 남는 근무 시간입니다. 제외된 칸에 마우스를 올리면 모든 사유가 보입니다.</p>
+        </div>
+        <aside>
+          <h2>판정 근거</h2>
+          <dl><dt>F · 반대 방향</dt><dd>요청은 광주에서 강릉으로 가지만, 기사는 강릉에서 광주로 갑니다.</dd><dt>시간만 바꾸면 될까요?</dt><dd>등록된 기사 중 광주에서 강릉으로 가는 기사가 없어 세 시각 모두 후보가 없습니다.</dd></dl>
+        </aside>
+      </div>
+      <footer>평가 시각 2026.12.24 07:00 KST · 공유 시연 자료의 가상 기사 기준
+      <br>후보 수는 운송 조건을 충족하는 기사 수입니다. 제안 발송과 실제 배차는 진행하지 않습니다.</footer>
+    </section>
+</main>
+<script>
+const panels = document.querySelectorAll("section");
+const tabs = document.querySelectorAll("nav button");
+tabs.forEach((tab, i) => tab.addEventListener("click", () => {
+  tabs.forEach((button, j) => button.setAttribute("aria-pressed", i === j));
+  panels.forEach((panel, j) => panel.hidden = i !== j);
+}));
+panels.forEach(panel => {
+  const buttons = panel.querySelectorAll(".slot");
+  const details = panel.querySelectorAll(".detail");
+  function choose(i) {
+    buttons.forEach((button, j) => button.setAttribute("aria-pressed", i === j));
+    details.forEach((detail, j) => detail.hidden = i !== j);
+    panel.querySelectorAll("tr").forEach(row => {
+      Array.from(row.cells).forEach((cell, j) => cell.classList.toggle("active", j === i + 1));
+    });
+  }
+  buttons.forEach((button, i) => button.addEventListener("click", () => choose(i)));
+  choose(0);
+});
+</script>
+</html>
