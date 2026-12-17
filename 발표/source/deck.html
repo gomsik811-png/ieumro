@@ -23,7 +23,7 @@
     <div class="steps">
       <p class="lead">요청부터 정산까지<br>한 서비스에서 해결합니다</p>
       <ol><li><b>요청 등록</b><span>화주가 보낼 화물과 상차 시각, 운임을 등록합니다.</span></li>
-      <li><b>우선 추천</b><span>알고리즘이 우선순위가 높은 기사에게 요청을 먼저<br>추천해 배차에 걸리는 시간을 줄입니다.</span></li>
+      <li><b>우선 추천</b><span>알고리즘이 조건에 잘 맞는 기사를 골라<br>등급이 높은 기사부터 차례로 알립니다.</span></li>
       <li><b>계약과 운임 기록</b><span>배차가 확정되면 그 조건으로 계약서를 만들고,<br>운임과 정산 내역까지 이어서 기록합니다.</span></li></ol>
     </div>
     <div class="ticket">
@@ -33,7 +33,7 @@
       <div class="ticketend"><div class="barcode"></div><b>1월 11일 최종 발표 예정</b></div>
     </div>
   </div>
-  <aside><!--LINES--><cite>팀이 정리한 서비스 소개와 기획서 v0.7의 1장 프로젝트 개요. 개발 순서는 팀 회의에서 정했습니다. 배차 시간 단축은 서비스의 목표이며 아직 측정한 결과가 아닙니다.</cite></aside>
+  <aside><!--LINES--><cite>팀이 정리한 서비스 소개와 기획서 v0.7의 1장 프로젝트 개요. 개발 순서는 팀 회의에서 정했습니다. 팀의 가상 실험에서는 등급별 공개의 확정 시간 중앙값이 62초로, 모두에게 바로 공개할 때의 39초보다 길었습니다(feat/명현-model_evidence의 model/POLICY.md). 그래서 시간 단축을 효과로 말하지 않습니다.</cite></aside>
 </section>
 <section data-ch="기획 의도" data-menu="견적, 배차, 정산에서 풀려는 문제">
   <h2>견적부터 정산까지 세 단계의 문제를 풀려고 합니다</h2>
@@ -50,12 +50,12 @@
   <h2>화주와 기사의 정보 비대칭을 줄이려고 합니다</h2>
   <p class="sub">조건에 잘 맞는 기사에게 먼저 알려, 양쪽이 겪는 문제를 함께 해결합니다.</p>
   <div class="scene purpose">
-    <div class="side"><h3>화주</h3><span>지금 알기 어려운 것</span><p>어떤 기사가<br>언제 올 수 있는지</p><span>이음로를 쓰면</span><strong>가능한 시각을 보고<br>기사를 더 빨리 찾습니다</strong></div>
+    <div class="side"><h3>화주</h3><span>지금 알기 어려운 것</span><p>어떤 기사가<br>언제 올 수 있는지</p><span>이음로를 쓰면</span><strong>가능한 시각을 보고<br>맞는 기사를 찾습니다</strong></div>
     <div class="hub"><h3>이음로</h3><ol><li>양쪽의 조건과 선호를<br>한곳에 모읍니다</li><li>알고리즘이 조건에<br>잘 맞는 기사를 고릅니다</li><li>고른 기사에게<br>먼저 알립니다</li></ol></div>
     <div class="side"><h3>기사</h3><span>지금 알기 어려운 것</span><p>내 조건에 맞는 화물이<br>어디에 있는지</p><span>이음로를 쓰면</span><strong>선호에 맞는<br>요청을 받습니다</strong><ul><li>출발지·도착지</li><li>적재량</li><li>시간</li></ul></div>
   </div>
   <footer>처음에는 점수식으로 기사를 고르고, 실제 응답 기록이 쌓이면 학습한 모델을 검증해 적용할 계획입니다.</footer>
-  <aside><!--LINES--><cite>팀이 정리한 기획 의도입니다. 점수식과 학습 모델의 쓰임은 기획서 v0.7의 8장을 따릅니다. 더 빠른 매칭은 서비스의 목표이며 아직 측정한 결과가 아닙니다.</cite></aside>
+  <aside><!--LINES--><cite>팀이 정리한 기획 의도입니다. 점수식과 학습 모델의 쓰임은 기획서 v0.7의 8장을 따릅니다. 등급별 공개는 조건에 잘 맞는 기사에게 먼저 알리려는 방식이며, 가상 실험에서는 모두에게 바로 공개할 때보다 확정이 늦었습니다.</cite></aside>
 </section>
 <section class="compare customer" data-ch="화주 화면 비교" data-menu="센디와 이음로의 상차 시간 선택">
   <aside><!--LINES--><cite>센디의 <a href="https://sendy.ai/" target="_blank" rel="noopener">운송 예약하기</a> 화면과 <a href="https://sendy.ai/고객센터/예약변경/운송-시간을-원하는-시간으로-정할-수-있나요" target="_blank" rel="noopener">예약 시간 안내</a>를 참고했습니다. 왼쪽은 2026년 12월 15일 공식 사이트에 공개된 예시입니다. 오른쪽은 요청 1042번에 대한 이음로 설계안입니다.</cite></aside>
@@ -342,6 +342,41 @@
   </div>
   <aside><!--LINES--><cite>기획서 v0.7의 9장. 11시에 기사 A가 수락한 15장 화면 시연에 이어서 작성했습니다. 운임과 대기료는 가상 값이며, 서명은 로그인한 계정의 확인 기록입니다. 본인확인 기관과 연동하지 않습니다.</cite></aside>
 </section>
+<section data-ch="결제와 수익" data-menu="모의 결제와 중개 수수료">
+  <h2>결제는 모의로 처리하고, 수익은 중개 수수료로 냅니다</h2>
+  <p class="sub">가상 프로젝트이므로 실제 결제사에 연결하지 않고 모의 PG API를 만들어 씁니다.</p>
+  <div class="scene split saving pay">
+    <div class="steps"><h3>정산 계산부터 모의 결제까지</h3><ol>
+      <li><b>정산액 계산</b><span>계약 운임에 승인된 추가 비용을 더합니다</span></li>
+      <li><b>결제 요청</b><span>화주가 결제하면 모의 PG API를 호출합니다</span></li>
+      <li><b>결과 저장</b><span>승인이나 실패 응답을 받아 정산 상태에 남깁니다</span></li>
+      <li><b>내역 표시</b><span>기사 정산액과 이음로 수수료를 나눠 보여 줍니다</span></li></ol></div>
+    <div class="settle"><h3>이음로의 수익 모델</h3>
+      <dl><dt>기사 정산액</dt><dd>332,000원</dd><dt class="fee">중개 수수료<em>이음로의 수익</em></dt><dd class="fee">+ 정산액 × 수수료율</dd><dt class="total">화주 결제액</dt><dd class="total">정산액 + 수수료</dd></dl>
+      <p>화주와 기사를 이어 준 대가로 받습니다.<br>기사가 받을 운임에서는 떼지 않습니다.</p>
+    </div>
+  </div>
+  <footer>수수료율은 아직 정하지 않았습니다. 실제로 운영하며 건당 수수료를 받으려면 운송주선사업 허가가 필요합니다.</footer>
+  <aside><!--LINES--><cite>결제 방식과 수익 모델은 팀이 정한 방향이고, 수수료를 화주 결제액에 더하는 방식은 제안입니다. 정산액은 앞 장의 1042번 예시이며 가상 값입니다. 2026년 9월 22일 공포된 개정 화물자동차 운수사업법은 운송주선사업 허가 없이 플랫폼이 계약 건마다 중개 수수료를 받는 것을 금지하며, 2027년 9월 23일 시행 예정입니다(법률신문 기고, 법무법인 세종 뉴스레터). 법률 검토를 받은 내용은 아닙니다.</cite></aside>
+</section>
+<section data-ch="신뢰도 설계" data-menu="계약 파기와 지연 도착의 패널티 (검토 중)">
+  <h2>약속을 지킨 기록도 점수에 넣을지 검토하고 있습니다</h2>
+  <p class="sub">지금 점수식은 요청과 얼마나 잘 맞는지만 봅니다. 계약 파기나 지연 도착은 반영하지 않습니다.</p>
+  <div class="scene split saving trust">
+    <div class="breach"><h3>약속을 어겼을 때의 패널티</h3>
+      <div><b>계약 파기</b><em>배차가 확정된 뒤 한쪽이 취소</em><dl><dt>신뢰도 점수</dt><dd>파기한 기록만큼 감점</dd><dt>계약 위반료</dt><dd>계약서에 적은 기준으로 계산</dd></dl></div>
+      <div><b>지연 도착</b><em>약속한 시각을 넘겨 도착</em><dl><dt>신뢰도 점수</dt><dd>늦은 시간에 따라 감점</dd><dt>계약 위반료</dt><dd>허용 시간을 넘긴 지연에 적용</dd></dl></div>
+    </div>
+    <div class="trustScore"><h3>점수식에 신뢰도 영역 추가</h3>
+      <div class="mix"><span>지금</span><div><i>기존 다섯 항목 100점</i></div></div>
+      <div class="mix"><span>검토안</span><div><i>기존 다섯 항목</i><i class="new">신뢰도</i></div></div>
+      <h4>먼저 정할 기준</h4>
+      <ul><li>신뢰도 배점과 A·B·C 등급 기준</li><li>화주 사정이나 사고로 늦은 경우의 예외</li><li>기록이 없는 신규 기사의 시작 점수</li></ul>
+    </div>
+  </div>
+  <footer>검토 중인 내용이라 배점과 위반료 금액은 정하지 않았습니다. 배차 확정 뒤의 취소는 이번 구현 범위에 없습니다.</footer>
+  <aside><!--LINES--><cite>팀에서 검토 중인 방향입니다. 기획서 v0.7의 3장은 배차 확정 후 취소와 위약금 처리를 이번에 하지 않는 것으로 정했고, 8장의 점수식에는 신뢰도 항목이 없습니다. 검토안 막대의 길이는 배점을 뜻하지 않습니다.</cite></aside>
+</section>
 <section data-ch="혼적 설계" data-menu="구간별 적재량으로 혼적 판단">
   <h2>함께 실을 화물은 모든 구간의 무게를 확인합니다</h2>
   <p class="sub">서울에서 부산으로 가는 기사 G의 차에 하나 더 실어 봅니다. 적재 한도는 5,000kg입니다.</p>
@@ -356,10 +391,10 @@
 </section>
 <section data-ch="데이터 설계" data-menu="요청에서 정산까지 이어지는 테이블">
   <h2>요청 조건과 제안, 배차를 나눠서 저장합니다</h2>
-  <p class="sub">시간을 바꿔도 요청 번호는 그대로 두고 조건의 차수만 올립니다.</p>
+  <p class="sub">혼적 등 특수 상황을 제외하고, <b>기본 배차 흐름에 필요한 테이블 10개</b>만 표시했습니다.</p>
   <div class="scene erd"><svg viewBox="0 0 1412 500" role="img" aria-label="운송 요청에서 요청 조건, 매칭 실행, 기사별 후보, 배차 제안, 확정 배차로 이어지고, 확정 배차에 차량 운행, 계약서, 추가 비용, 정산이 연결된 테이블 관계도"><defs><marker id="eh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#00765f"/></marker></defs><g class="node"><rect x="0" y="0" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M0 9a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#203945"/><text x="16" y="39" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >운송 요청</text><text x="16" y="88" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >requests</text><text x="16" y="117" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >요청 번호, 화주</text><text x="16" y="145" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >현재 차수, 상태</text></g><g class="node"><rect x="294" y="0" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M294 9a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#203945"/><text x="310" y="39" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >요청 조건</text><text x="310" y="88" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >request_revisions</text><text x="310" y="117" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >상하차지, 차종, 중량</text><text x="310" y="145" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >상차 시각, 운임</text></g><g class="node"><rect x="588" y="0" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M588 9a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#00765f"/><text x="604" y="39" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >매칭 실행</text><text x="604" y="88" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >match_runs</text><text x="604" y="117" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >요청 차수, 상차 시각</text><text x="604" y="145" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >조건 통과 기사 수</text></g><g class="node"><rect x="882" y="0" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M882 9a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#00765f"/><text x="898" y="39" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >기사별 후보</text><text x="898" y="88" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >match_candidates</text><text x="898" y="117" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >제외 사유, 차량 상태</text><text x="898" y="145" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >항목별 점수, 등급</text></g><g class="node"><rect x="1176" y="0" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M1176 9a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#00765f"/><text x="1192" y="39" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >배차 제안</text><text x="1192" y="88" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >offers</text><text x="1192" y="117" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >공개·만료 시각</text><text x="1192" y="145" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >응답, 마감 사유</text></g><g class="node"><rect x="0" y="262" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M0 271a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#b5471f"/><text x="16" y="301" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >정산</text><text x="16" y="350" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >settlements</text><text x="16" y="379" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >정산 금액</text><text x="16" y="407" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >처리 상태</text></g><g class="node"><rect x="294" y="262" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M294 271a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#b5471f"/><text x="310" y="301" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >추가 비용</text><text x="310" y="350" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >fare_items</text><text x="310" y="379" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >항목, 금액, 사유</text><text x="310" y="407" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >승인 상태</text></g><g class="node"><rect x="588" y="262" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M588 271a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#b5471f"/><text x="604" y="301" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >계약서</text><text x="604" y="350" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >contracts</text><text x="604" y="379" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >버전, 조건 사본</text><text x="604" y="407" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >운임, 서명 상태</text></g><g class="node"><rect x="882" y="262" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M882 271a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#203945"/><text x="898" y="301" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >차량 운행</text><text x="898" y="350" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >trips</text><text x="898" y="379" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >기사, 차량</text><text x="898" y="407" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >현재 경로 차수</text></g><g class="node"><rect x="1176" y="262" width="236" height="164" rx="9" fill="#fff" stroke="#cbd4d5" stroke-width="2"/><path d="M1176 271a9 9 0 0 1 9-9h218a9 9 0 0 1 9 9v52h-236z" fill="#00765f"/><text x="1192" y="301" font-size="25" fill="#fff" font-weight="720" text-anchor="start" >확정 배차</text><text x="1192" y="350" font-size="19" fill="#506577" font-weight="600" text-anchor="start" >assignments</text><text x="1192" y="379" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >요청·제안 번호(중복 불가)</text><text x="1192" y="407" font-size="20.5" fill="#102635" font-weight="560" text-anchor="start" >운행 번호, 확정 시각</text></g><path d="M236 82h58" stroke="#00765f" stroke-width="3"/><text x="282" y="72" font-size="20" fill="#00765f" font-weight="720" text-anchor="middle" >N</text><path d="M530 82h58" stroke="#00765f" stroke-width="3"/><text x="576" y="72" font-size="20" fill="#00765f" font-weight="720" text-anchor="middle" >N</text><path d="M824 82h58" stroke="#00765f" stroke-width="3"/><text x="870" y="72" font-size="20" fill="#00765f" font-weight="720" text-anchor="middle" >N</text><path d="M1118 82h58" stroke="#00765f" stroke-width="3"/><text x="1147" y="72" font-size="20" fill="#00765f" font-weight="720" text-anchor="middle" >0~1</text><path d="M1294.0 164V262" stroke="#00765f" stroke-width="3"/><text x="1308.0" y="252" font-size="20" fill="#00765f" font-weight="720" text-anchor="start" >0~1</text><path d="M1294.0 426v38H118.0V426" fill="none" stroke="#00765f" stroke-width="3"/><path d="M412.0 426v38" stroke="#00765f" stroke-width="3"/><path d="M706.0 426v38" stroke="#00765f" stroke-width="3"/><path d="M1000.0 426v38" stroke="#00765f" stroke-width="3"/><text x="130.0" y="451" font-size="20" fill="#00765f" font-weight="720" text-anchor="start" >0~1</text><text x="424.0" y="451" font-size="20" fill="#00765f" font-weight="720" text-anchor="start" >N</text><text x="718.0" y="451" font-size="20" fill="#00765f" font-weight="720" text-anchor="start" >N</text><text x="1012.0" y="451" font-size="20" fill="#00765f" font-weight="720" text-anchor="start" >1</text></svg></div>
-  <footer>전체 31개 중 배차 흐름에 필요한 10개입니다. 숫자는 앞 테이블 1건에 연결되는 건수입니다.</footer>
-  <aside><!--LINES--><cite>화물매칭 논리테이블과 PostGIS 스키마 초안 v0.4. 31개는 기본 29개, 권장 1개, 선택 1개입니다. 차량 운행은 운행별 주문 테이블로도 배차와 연결됩니다.</cite></aside>
+  <footer>전체 테이블은 31개입니다. 시간을 바꿔도 요청 번호는 그대로 두고 조건의 차수만 올립니다. 숫자는 앞 테이블 1건에 연결되는 건수입니다.</footer>
+  <aside><!--LINES--><cite>화물매칭 논리테이블과 PostGIS 스키마 초안 v0.4. 31개는 기본 29개, 권장 1개, 선택 1개입니다. 혼적 경로 외에 기사, 차량, 거점 같은 기준 정보와 서명, 운송 기록 테이블도 이 그림에서는 뺐습니다. 차량 운행은 운행별 주문 테이블로도 배차와 연결됩니다.</cite></aside>
 </section>
 <section data-ch="저장 규칙" data-menu="수락할 때 확인하고 저장하는 순서">
   <h2>동시에 수락해도 배차는 한 건만 저장합니다</h2>
