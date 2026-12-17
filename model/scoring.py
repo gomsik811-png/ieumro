@@ -76,7 +76,7 @@ def score_candidate(driver_id=None, state=None, distance_km=None, slack_min=None
             "state": state_label,
             "distance": f"상차지 {distance.normalize():f}km",
             "slack": f"운송 후 여유 {slack.normalize():f}분",
-            "load": f"적재율 {(100 * weight / capacity).normalize():f}%",
+            "load": f"적재율 {(100 * weight / capacity).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP).normalize():f}%",
             "preference": "선호 도착지",
         }
         reasons = [

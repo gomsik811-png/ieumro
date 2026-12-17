@@ -1,0 +1,2 @@
+# 추천 입출력 검증 및 JSON Schema 생성 (Python 3.12)
+pydantic==2.14.4
