@@ -11,16 +11,18 @@
 | 도구 | 용도 |
 |---|---|
 | React, TypeScript, Vite | 화주 웹, 기사 화면 |
-| Tailwind CSS, shadcn/ui | 디자인과 공통 컴포넌트 |
+| Tailwind CSS, shadcn/ui | 스타일과 공통 컴포넌트 |
 | Capacitor, Android Studio | 기사용 안드로이드 앱 |
-| Django, Django REST Framework | API와 업무 로직 |
-| PostgreSQL + PostGIS | 서비스 데이터, 거점과 기사 위치 |
-| LightGBM, scikit-learn, Pandas | 기사 추천 모델 실험 |
-| Pytest, Playwright | 기능 시험과 통합 시험 |
-| Docker, AWS EC2, Nginx | 서버 구축과 배포 |
-| GitHub, Notion, Discord | 코드와 프로젝트 관리 |
+| Django, Django REST Framework | API, 업무 로직, DB 접근 |
+| Simple JWT, drf-spectacular | 로그인, API 문서 |
+| PostgreSQL + PostGIS | 서비스 데이터와 위치 데이터 |
+| LightGBM, scikit-learn, Pandas | 점수식과 예측 모델 비교 |
+| Pytest | 배차 규칙, 점수, 정산 시험 |
+| 서버 1대: Nginx, Gunicorn | 화면 제공, HTTPS, Django 실행 |
+| GitHub, Notion, Discord | 코드와 일정 관리 |
 
-지도, 알림, 인증을 포함한 전체 목록과 선정 이유, 비교한 다른 방안은 [기술스택](docs/기술스택.md)에 있습니다.
+기본 배차콜을 완성한 뒤(12/24 이후) Firebase Cloud Messaging, Kakao Maps API, Playwright, GitHub Actions를 순서대로 붙입니다.
+선정 이유와 비교한 다른 방안, 목록에서 뺀 기술은 [기술스택](docs/기술스택.md)에 있습니다.
 
 ## 2. 서비스 흐름
 
@@ -38,7 +40,9 @@
         ↓
 상차 → 운송 → 하차
         ↓
-추가 비용 승인과 정산 내역
+추가 비용 승인과 정산
+        ↓
+모의 결제와 중개 수수료 표시
 ```
 
 | 공개 후 시간 | 수락할 수 있는 기사 |
@@ -46,6 +50,9 @@
 | 0~1분 | A등급 (70점 이상) |
 | 1~3분 | A등급, B등급 (40점 이상) |
 | 3분 이후 | 조건에 맞는 모든 기사 |
+
+결제는 실제 결제사 대신 모의 PG API로 처리합니다. 수익 모델은 화주 결제액에 더하는 중개 수수료이며, 수수료율은 아직 정하지 않았습니다.
+실제로 운영하며 건당 수수료를 받으려면 운송주선사업 허가가 필요합니다.
 
 가능한 기사가 없으면 이유와 시간대별 후보 수를 보여 줍니다.
 화주가 시각을 바꾸면 같은 요청 번호로 다시 찾습니다.
@@ -98,11 +105,10 @@ ieumro/
 │   ├── dispatch/         요청, 제안, 배차
 │   ├── contracts/        계약, 추가 비용, 정산
 │   └── scoring/          기사 점수 계산
-├── model/                모델 실험
-└── docker-compose.yml
+└── model/                모델 실험
 ```
 
-`frontend/`, `backend/`, `docker-compose.yml`은 아직 없습니다.
+`frontend/`, `backend/`는 아직 없습니다.
 `model/`은 `feat/명현-model_evidence` 브랜치에 있습니다.
 위 구조는 초기 계획이며, 담당자가 구현하면서 추가합니다.
 
@@ -168,7 +174,7 @@ ieumro/
 | 요청 | 구간 | 예상 결과 |
 |---|---|---|
 | 1041 | 용인 → 화성, 일반 2,000kg | 조건에 맞는 기사 1명에게 배차 |
-| 1042 | 대전 → 부산, 냉장 800kg | 10:00 후보 0명 → 10:30 재매칭 → 계약 → 정산 332,000원 |
+| 1042 | 대전 → 부산, 냉장 800kg | 10:00 후보 0명 → 11:00 재매칭 → 기사 A 확정 → 계약 → 정산 332,000원 → 모의 결제 |
 | 1043 | 광주 북구 → 강릉, 일반 700kg | 구간이 맞는 기사가 없어 보류 |
 | 1061 | 천안 → 대구, 식품 500kg | 서울 → 부산 운행에 함께 싣기. 구간별 적재 한도 5,000kg 이내 |
 
@@ -197,10 +203,11 @@ GitHub에는 코드, 문서, 가상 시연 데이터와 작은 결과 요약을 
 ## 10. 추후 확정 사항
 
 - 통합용 `develop` 브랜치를 둘지 여부
-- 혼적을 출발 전 운행과 정해진 방문지로 좁힐지 여부
 - 직접 배차와 자동 추천을 모두 만들지 여부
 - SQL 초안과 Django를 연결하는 방법
 - 프론트엔드 작업 분담
 - 제안 거리 기준과 응답 만료 시간
 - 추가 비용 항목과 함께 실을 수 없는 화물
+- 중개 수수료율과 결제 결과를 저장할 테이블
+- 점수식에 신뢰도 영역을 넣을지 여부와 계약 파기·지연 도착의 패널티 기준
 - 도메인과 서버 비용
