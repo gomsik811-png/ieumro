@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>이음로 · 등급별 공개와 재매칭</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#182d44;background:#f3f6f9;font:15px/1.55 system-ui,"Malgun Gothic",sans-serif;
+     font-variant-numeric:tabular-nums;letter-spacing:-.025em;word-break:keep-all;overflow-wrap:anywhere}
+main{max-width:1080px;margin:auto;padding:28px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(24px,3.3vw,32px);letter-spacing:-.055em}
+h2{font-size:20px}
+h3{font-size:17px}
+header,.line,.controls,.summary,.notice{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header,.line,.summary{justify-content:space-between}
+header b,.eyebrow{color:#00695c;font-size:14px}
+.route{padding:9px 14px;border-radius:10px;font-weight:650;background:#daf4ed;color:#006450}
+button{font:inherit;color:inherit;background:white;cursor:pointer;border:1px solid #cfdae4;
+       font-weight:650;border-radius:10px;letter-spacing:inherit;padding:8px 13px;transition:background .17s}
+button:hover:not(:disabled){border-color:#007665}
+button:focus-visible{outline:3px solid #306adc;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin:20px 0 12px}
+nav button{padding:11px 7px;font-size:14px}
+nav button[aria-pressed=true]{background:#182d44;color:white;border-color:#182d44}
+section{border-radius:18px;background:white;padding:24px;box-shadow:0 4px 20px #14253f08}
+p,footer,.meta,.legend,.driver span{color:#53687d;font-size:14px}
+#note{margin:5px 0 16px}
+.controls{gap:6px;font-size:14px}
+#play{background:#00695c;border-color:#00695c;color:white;min-width:95px}
+#steps{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#steps button{flex:1 0 64px;padding:8px 4px;font-size:14px;background:#f4f7fa;border:1px solid #e3eaf0}
+#steps button[aria-pressed=true]{border-color:#007665;background:#e0f7f0;color:#005a4d;
+                                 box-shadow:inset 0 0 0 1px #007665}
+.notice{border-radius:10px;padding:13px 16px;background:#edf6f5;color:#163946;flex-wrap:nowrap}
+#time{font-size:20px;font-weight:750;color:#00695c;flex:none;white-space:nowrap}
+#event{font-weight:600;padding-left:13px;border-left:1px solid #b7d5d1}
+.summary{display:grid;grid-template-columns:1fr 1fr 1.3fr 1fr 1fr;margin:17px 0 22px;gap:0}
+.summary div{border-right:1px solid #dfe7ee;padding:0 16px}
+.summary div:first-child{padding-left:0}
+.summary div:last-child{border:none}
+.summary b{display:block;font-size:19px}
+.summary span{font-size:13px;color:#50637a}
+.legend{font-size:13px}
+.legend i{display:inline-block;height:10px;width:10px;border:2px solid #557288;border-radius:50%;margin-right:3px}
+.legend i:last-of-type{margin-left:12px;background:#008574;border-color:#008574;border-radius:2px}
+.track,.axis{display:grid;grid-template-columns:202px minmax(0,1fr) 116px;gap:22px;align-items:center}
+.track{min-height:64px;padding:9px 0;border-top:1px solid #e4ebf1}
+.axis{margin:11px 0 4px;color:#63768a;font-size:12px}
+.axis div{display:flex;justify-content:space-between}
+.driver b,.driver span{display:block}
+.driver span{font-size:13px}
+.rail{position:relative;height:10px;border-radius:6px;background:#e7edf2}
+.rail:before{content:"";position:absolute;left:var(--opening);height:100%;width:var(--duration);
+             background:#008574;border-radius:5px;transition:width .35s}
+.rail:after{content:"";position:absolute;top:-2px;left:var(--opening);width:10px;height:10px;
+            border:2px solid #557288;border-radius:50%;background:white;transform:translateX(-50%)}
+.needle{position:absolute;left:var(--now);width:2px;top:-9px;height:28px;background:#16334a;z-index:1;
+        transition:left .35s}
+.result{font-size:13px;padding:6px 3px;text-align:center;border-radius:8px;font-weight:700;
+        color:#526579;background:#eff3f7}
+.result[data-state=OPEN]{background:#d7f5ec;color:#005c4f}
+.result[data-state=ACCEPTED]{background:#00695c;color:white}
+.result[data-state=REJECTED],.result[data-state=EXPIRED],.result[data-state=INELIGIBLE]{
+    background:#fff1e0;color:#94510c}
+.empty{margin:12px 0;background:#f3f6f9;padding:22px;text-align:center;border-radius:9px}
+footer{border-top:1px solid #dfe7ee;padding-top:13px;font-size:13px}
+@media(max-width:760px){
+  main{padding:16px 10px}
+  section{padding:16px}
+  .route{font-size:13px;padding:6px 10px}
+  nav{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:14px 0 10px}
+  nav button{font-size:13px;padding:8px 4px}
+  .track,.axis{grid-template-columns:116px minmax(0,1fr) 94px;gap:14px}
+  .summary div{padding:0 6px;text-align:center}
+  .summary b{font-size:15px}
+  #note{font-size:13px}
+}
+@media(max-width:520px){
+  .line{gap:6px}
+  .controls{width:100%;font-size:13px}
+  .controls button{flex:1;padding:8px}
+  #steps button{font-size:13px;flex-basis:54px}
+  #time{font-size:16px}
+  .notice{padding:10px 11px;display:block}
+  #event{display:block;border:0;font-size:14px;padding:0}
+  .summary{margin:15px 0;grid-template-columns:1fr 1fr 1.2fr .8fr .8fr}
+  .summary div{padding:0 2px}
+  .summary span{font-size:11px}
+  .summary b{font-size:13px}
+  .track,.axis{grid-template-columns:minmax(0,1fr) 90px;gap:7px 14px}
+  .axis div{grid-column:1/-1}
+  .driver b,.driver span{display:inline;font-size:12px}
+  .driver b{margin-right:5px}
+  .track{padding:10px 0 16px}
+  .rail{grid-column:1/-1;grid-row:2;margin:3px 7px 0}
+  .result{font-size:12px;padding:4px}
+  .legend,footer{font-size:12px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<main>
+  <header>
+    <div><b>이음로　/　내부 검증용 · DEMO</b><h1>등급별 공개와 재매칭</h1></div>
+    <div class="route">요청 1042　대전 → 부산　냉장 800kg</div>
+  </header>
+  <nav aria-label="검증 시나리오"></nav>
+  <section>
+    <div class="line">
+      <h2 id="title"></h2>
+      <div class="controls">
+        <button id="prev">이전</button><button id="play">자동 재생</button><button id="next">다음</button>
+      </div>
+    </div>
+    <p id="note"></p>
+    <div id="steps" role="group" aria-label="발송 시점 기준 경과 시간"></div>
+    <div class="notice" aria-live="polite" aria-atomic="true"><span id="time"></span><span id="event"></span></div>
+    <div class="summary">
+      <div><span>요청 차수</span><b id="revision"></b></div>
+      <div><span>상차 시각</span><b id="pickup"></b></div>
+      <div><span>요청 상태</span><b id="status"></b></div>
+      <div><span>배차</span><b id="assignments"></b></div>
+      <div><span>계약</span><b id="contracts"></b></div>
+    </div>
+    <div class="line"><h3>기사별 제안 상태</h3>
+      <div class="legend"><i></i>공개 예정 시점 <i></i>응답 가능했던 구간</div>
+    </div>
+    <div id="chart"></div>
+    <footer>발송 시각을 0초로 두고 DB에 기록된 단계만 재생합니다. 세로선은 선택한 시점입니다.
+      <br>점수와 등급은 내부 확인용입니다. 기사에게는 추천 이유만 안내합니다.</footer>
+  </section>
+</main>
+<script type="application/json" id="cases">[{"key":"normal","title":"첫 수락 확정","note":"기사 B가 먼저 봐도, 60초부터는 기사 A도 수락할 수 있습니다.","steps":[{"sec":0,"event":"기사 B에게 먼저 공개했습니다. 기사 A와 H는 아직 응답할 수 없습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"WAITING"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":59,"event":"기사 A가 1초 일찍 수락을 시도해 거절됐습니다. 제안 3건은 그대로입니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"WAITING"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":60,"event":"기사 A에게도 공개했습니다. 먼저 받은 기사 B도 계속 수락할 수 있습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"OPEN"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":80,"event":"기사 A가 먼저 수락했습니다. B는 마감됐고 H는 공개 전에 종료됐습니다.","revision":2,"pickup":"11:00","status":"ASSIGNED","assignments":1,"contracts":1,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"TAKEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"ACCEPTED"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"TAKEN"}]}]},{"key":"early","title":"조기 공개","note":"공개된 기사가 모두 거절하면 이후 등급의 대기 시간을 함께 줄입니다.","steps":[{"sec":0,"event":"정상 일정에서는 기사 A가 60초, H가 180초에 제안을 받습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"WAITING"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":20,"event":"공개된 유일한 기사 B가 거절해 A에게 바로 공개합니다. H도 40초 앞당겨집니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"REJECTED"},{"driver":"A","grade":"B","score":67.3,"opens":20,"state":"OPEN"},{"driver":"H","grade":"C","score":29.8,"opens":140,"state":"WAITING"}]},{"sec":140,"event":"기사 A의 응답 기회를 유지하면서 H에게도 공개했습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"REJECTED"},{"driver":"A","grade":"B","score":67.3,"opens":20,"state":"OPEN"},{"driver":"H","grade":"C","score":29.8,"opens":140,"state":"OPEN"}]},{"sec":142,"event":"세 기사가 모두 거절했습니다. 화주가 다시 비교할 수 있도록 요청을 보류합니다.","revision":2,"pickup":"11:00","status":"ON_HOLD","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"REJECTED"},{"driver":"A","grade":"B","score":67.3,"opens":20,"state":"REJECTED"},{"driver":"H","grade":"C","score":29.8,"opens":140,"state":"REJECTED"}]}]},{"key":"rematch","title":"시간 변경","note":"기사 H를 제외한 기본 시연입니다. 미리보기만으로는 차수가 바뀌지 않습니다.","steps":[{"sec":-60,"event":"희망 시각인 10시에 조건을 만족하는 기사가 없어 요청을 보류했습니다.","revision":1,"pickup":"10:00","status":"ON_HOLD","assignments":0,"contracts":0,"offers":[]},{"sec":0,"event":"화주가 10시 30분을 선택했습니다. 번호 1042는 유지하고 2차로 다시 조회해 A에게 제안합니다.","revision":2,"pickup":"10:30","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"A","grade":"A","score":72.3,"opens":0,"state":"OPEN"}]},{"sec":26,"event":"기사 A의 수락을 두 번 받아도 같은 배차 번호를 반환합니다. 계약도 한 건입니다.","revision":2,"pickup":"10:30","status":"ASSIGNED","assignments":1,"contracts":1,"offers":[{"driver":"A","grade":"A","score":72.3,"opens":0,"state":"ACCEPTED"}]}]},{"key":"expiry","title":"공통 만료","note":"마지막 등급이 공개된 뒤에도 모든 제안은 같은 시각에 마감합니다.","steps":[{"sec":0,"event":"모든 기사의 만료 시각은 같습니다. 이번 시연에서는 발송 후 600초입니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"WAITING"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":180,"event":"세 기사 모두 응답할 수 있습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"OPEN"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"OPEN"}]},{"sec":599,"event":"만료 1초 전까지 세 제안이 모두 유효합니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"OPEN"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"OPEN"}]},{"sec":600,"event":"주기적인 만료 작업이 늦어져도 만료 정각에는 수락이 차단됩니다.","revision":2,"pickup":"11:00","status":"ON_HOLD","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"EXPIRED"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"EXPIRED"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"EXPIRED"}]}]},{"key":"off","title":"수신 중단","note":"제안이 열리는 순간과 수락 직전에 운행 조건을 다시 확인합니다.","steps":[{"sec":0,"event":"기사 A는 60초 뒤에 공개될 예정입니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"WAITING"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":60,"event":"공개 정각에 콜 수신 중단을 확인했습니다. A의 목록과 수락을 모두 차단했습니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"INELIGIBLE"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"WAITING"}]},{"sec":180,"event":"기사 B가 응답을 기다리는 중이므로 H의 원래 공개 시각을 유지합니다.","revision":2,"pickup":"11:00","status":"OFFERING","assignments":0,"contracts":0,"offers":[{"driver":"B","grade":"A","score":91.5,"opens":0,"state":"OPEN"},{"driver":"A","grade":"B","score":67.3,"opens":60,"state":"INELIGIBLE"},{"driver":"H","grade":"C","score":29.8,"opens":180,"state":"OPEN"}]}]}]</script>
+<script>
+const $ = selector => document.querySelector(selector);
+const cases = JSON.parse($("#cases").textContent);
+const node = (tag, text, cls = "") => {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  el.className = cls;
+  return el;
+};
+const states = {WAITING:"공개 대기", OPEN:"응답 가능", ACCEPTED:"수락 · 확정", REJECTED:"거절",
+  EXPIRED:"기한 만료", TAKEN:"다른 기사 확정", INELIGIBLE:"조건 미충족", REVISED:"시간 변경", OVERLAP:"일정 겹침"};
+const statusNames = {OPEN:"등록", ON_HOLD:"배차 보류", OFFERING:"응답 대기", ASSIGNED:"배차 확정"};
+const time = sec => sec < 0 ? (-sec)+"초 전" : sec+"초";
+let current, index, timer;
+function stop() {
+  clearInterval(timer);
+  timer = null;
+  $("#play").textContent = "자동 재생";
+}
+function select(which) {
+  stop();
+  current = cases[which];
+  [...$("nav").children].forEach((el,i) => el.setAttribute("aria-pressed", i === which));
+  $("#title").textContent = current.title;
+  $("#note").textContent = current.note;
+  $("#steps").replaceChildren(...current.steps.map((step,i) => {
+    const button = node("button",time(step.sec));
+    button.title = step.event;
+    button.onclick = () => { stop(); show(i); };
+    return button;
+  }));
+  show(0);
+}
+function show(i) {
+  index = i;
+  const step = current.steps[i];
+  if (i === current.steps.length-1) stop();
+  $("#prev").disabled = i === 0;
+  $("#next").disabled = i === current.steps.length-1;
+  $("#play").disabled = current.steps.length === 1;
+  [...$("#steps").children].forEach((el,j) => el.setAttribute("aria-pressed", i === j));
+  $("#time").textContent = time(step.sec);
+  $("#event").textContent = step.event;
+  $("#revision").textContent = step.revision+"차";
+  $("#pickup").textContent = step.pickup;
+  $("#status").textContent = statusNames[step.status] || step.status;
+  for (const key of ["assignments","contracts"]) $("#"+key).textContent = step[key]+"건";
+  const chart = $("#chart");
+  if (!step.offers.length) {
+    chart.replaceChildren(node("p","이 단계에는 생성된 제안이 없습니다.","empty"));
+    return;
+  }
+  const total = Math.max(1,...current.steps.flatMap(s => [s.sec,...s.offers.map(o => o.opens)]));
+  const percent = sec => Math.min(100,Math.max(0,sec/total*100))+"%";
+  chart.style.setProperty("--now",percent(step.sec));
+  const axis = node("div","","axis");
+  const ticks = node("div","");
+  for (const sec of [0,total/2,total]) ticks.append(node("span",time(sec)));
+  axis.append(node("span",""),ticks);
+  chart.replaceChildren(axis);
+  for (const offer of step.offers) {
+    const {driver,score,grade,opens,state} = offer;
+    const track = node("div","","track");
+    const info = node("div","","driver");
+    const rating = grade ? grade+"등급 · "+score+"점" : "등급 없음";
+    const rail = node("div","","rail");
+    const closed = current.steps.slice(0,i+1).find(s => s.revision === step.revision &&
+       s.offers.some(o => o.driver === driver && !["OPEN","WAITING"].includes(o.state)));
+    const notShown = state === "INELIGIBLE" || (closed && closed.sec < opens);
+    const label = notShown ? "공개 취소" : state === "WAITING" ? "공개 예정" : "공개";
+    info.append(node("b","기사 "+driver),node("span",rating+" · "+time(opens)+" "+label));
+    rail.style.setProperty("--opening",percent(opens));
+    rail.style.setProperty("--duration",percent((closed?.sec ?? step.sec)-opens));
+    rail.append(node("span","","needle"));
+    const text = state === "TAKEN" && closed && closed.sec < opens ? "공개 전 마감" : states[state] || state;
+    const badge = node("span",text,"result");
+    badge.dataset.state = state;
+    track.append(info,rail,badge);
+    chart.append(track);
+  }
+}
+$("#next").onclick = () => { stop(); show(index+1); };
+$("#prev").onclick = () => { stop(); show(index-1); };
+$("#play").onclick = () => {
+  if (timer) return stop();
+  if (index === current.steps.length-1) show(0);
+  $("#play").textContent = "일시 정지";
+  timer = setInterval(() => show(index+1), 2400);
+};
+cases.forEach((item,i) => {
+  const tab = node("button",item.title);
+  tab.onclick = () => select(i);
+  $("nav").append(tab);
+});
+select(Math.max(0,cases.findIndex(c => c.key === "normal")));
+</script>
+</html>
