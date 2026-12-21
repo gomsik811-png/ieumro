@@ -1,0 +1,16 @@
+import type { QueryClient } from '@tanstack/react-query'
+
+/** 조회 이름. 상세는 목록 이름으로 시작해 목록을 다시 조회하면 함께 바뀐다. */
+export const keys = {
+  me: ['me'],
+  hubs: ['hubs'],
+  requests: ['requests'],
+  request: (id: string) => ['requests', id],
+  calls: ['calls'],
+  assignments: ['assignments'],
+  assignment: (id: string) => ['assignments', id],
+  contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
+} as const
+
+export const refetch = (client: QueryClient, ...names: ('me' | 'requests' | 'calls' | 'assignments')[]) =>
+  Promise.all(names.map((name) => client.invalidateQueries({ queryKey: keys[name] })))

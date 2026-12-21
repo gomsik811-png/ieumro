@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="style.css"><title>이음로 화주 화면</title></head><body><div class="play pc" id="app"></div><script src="screens.js"></script><script>
+const app=document.getElementById('app');let scr='new',now='slots',s={t:0},st;
+const draw=()=>{app.innerHTML=SHIPPER[scr]({...s,st});const c=app.querySelector('.ord[aria-current] .st');if(c&&scr===now)st=[c.textContent,c.classList.contains('hold')?'hold':'']};
+app.onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;const g=b.dataset.go;
+ if(g==='signed')s.signed=true;else if(g==='ok'||g==='no')s.cost=g;
+ else if(g==='charge')s.tries=[...(s.tries||[]),app.querySelector('[name^=card]:checked').value];
+ else if(g==='order1043')scr='hold';else if(g==='order1041')scr='done';else if(g==='order1042')scr=now;
+ else{scr=g;if(g==='finding')s={t:0,at:b.dataset.at,demo:true};if(g!=='new')now=g}draw()};
+app.oninput=()=>{const n=q=>+(app.querySelector(q)?.value.replace(/\D/g,'')||0),p=app.querySelector('[data-preview]');if(p)p.innerHTML=callCard({...CALLS[1042],start:600,why:'',kg:n('[data-kg]'),fare:n('[data-fare]')},{buttons:false,rec:false})};
+setInterval(()=>{if(now!=='finding')return;s.t+=4;const on=scr==='finding';if(s.t>=80){now='contract';st=['서명 필요',''];if(on)scr=now}if(on)draw()},1000);
+draw();</script></body></html>

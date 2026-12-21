@@ -1,0 +1,198 @@
+import { http, HttpResponse } from 'msw/http'
+import type { components } from '@/shared/api/schema'
+import type { Assignment, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest } from '@/shared/api/types'
+import { addMinutes, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
+
+type Reason = components['schemas']['Reason']
+
+const reject = (status: number, code: string, message: string, more: object = {}) =>
+  HttpResponse.json({ code, message, ...more }, { status })
+const NOT_FOUND = () => reject(404, 'REQUEST_NOT_FOUND', '요청을 찾을 수 없습니다.')
+
+const find = (db: Db, id: unknown) => db.requests.find((item) => item.request_id === id)
+
+function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): ShipperRequest {
+  const found = db.assignments.find(({ request_id }) => request_id === item.request_id)
+  return {
+    ...item,
+    assignment: found
+      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles }
+      : null,
+  }
+}
+
+function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: StoredAssignment): Assignment {
+  const request = find(db, item.request_id) as Order
+  return { ...item, status: request.status, request }
+}
+
+function contractOf(item: StoredAssignment): Contract {
+  return {
+    contract_id: `${item.assignment_id}:c1`,
+    version: 1,
+    status: item.contract_status,
+    contract_fare_krw: Number(item.terms.fare_krw),
+    content_sha256: 'a'.repeat(64),
+    signed_roles: item.signed_roles,
+    terms: item.terms,
+  }
+}
+
+/** 기사마다 정해 둔 결과: d1은 1톤 차라 적재 한도를 넘고, d3는 받을 수 있다. */
+function callFor(me: Me, busy: boolean, item: Order): Call {
+  const reasons: Reason[] = [
+    ...(me.accepting_calls ? [] : [{ code: 'OFF_DUTY', message: '콜 받기가 꺼져 있습니다.' }]),
+    ...(me.username === 'd1' ? [{ code: 'CAPACITY', message: '적재 한도를 넘습니다.' }] : []),
+    ...(busy ? [{ code: 'OVERLAP', message: '다른 운행과 시간이 겹칩니다.' }] : []),
+  ]
+  const expected_unload_at = addMinutes(item.pickup_at, item.total_min)
+  return {
+    ...item,
+    can_accept: reasons.length === 0,
+    reasons,
+    fit: {
+      depart_at: addMinutes(item.pickup_at, -15),
+      expected_unload_at,
+      work_ends_at: addMinutes(expected_unload_at, 60),
+      remaining_min: 60,
+      deadhead_km: 6,
+      capacity_kg: me.username === 'd1' ? 1000 : 3000,
+    },
+  }
+}
+
+/** 로그인한 회원을 확인하고, 처리한 뒤 바뀐 자료를 저장한다. */
+function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown }) => Response) {
+  return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+    const db = readDb()
+    const me = db.members[request.headers.get('Authorization')?.replace('Bearer ', '') ?? '']
+    if (!me) return reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
+    if (role && me.role !== role) return reject(403, 'PERMISSION_DENIED', '사용할 수 없는 기능입니다.')
+    const text = await request.text()
+    const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null })
+    writeDb(db)
+    return response
+  }
+}
+
+const mine = (db: Db, me: Me) => (me.role === 'DRIVER' ? db.assignments.filter((item) => item.driver === me.username) : db.assignments)
+const NEXT: Record<string, string> = { ASSIGNED: 'LOADED', LOADED: 'IN_TRANSIT', IN_TRANSIT: 'COMPLETED' }
+
+/** 1단계에서 화면이 부르는 API만 흉내 낸다. 주소, HTTP 상태, code는 서버와 같다. */
+export const handlers = [
+  http.post('*/api/auth/login/', async ({ request }) => {
+    const { username } = (await request.json()) as { username: string }
+    return readDb().members[username]
+      ? HttpResponse.json({ access: username, refresh: username })
+      : reject(401, 'NO_ACTIVE_ACCOUNT', '아이디나 비밀번호가 맞지 않습니다.')
+  }),
+  http.post('*/api/auth/refresh/', () => reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')),
+  http.post('*/api/auth/logout/', () => new HttpResponse(null, { status: 204 })),
+  http.get('*/api/me/', as(null, ({ me }) => HttpResponse.json(me))),
+  http.patch('*/api/driver/me/', as('DRIVER', ({ me, body }) => HttpResponse.json(Object.assign(me, body)))),
+  http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
+
+  http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),
+  http.post('*/api/requests/', as('SHIPPER', ({ db, body }) => {
+    const input = body as RequestCreate
+    const { submission_id = '' } = input
+    const first = find(db, db.submissions[submission_id])
+    if (first) return HttpResponse.json(withAssignment(db, first))
+    const lane = `${input.origin_hub_id}-${input.destination_hub_id}`
+    if (!LANES[lane]) return reject(400, 'LANE_NOT_SUPPORTED', '아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
+    const id = String(2001 + db.requests.length - 3)
+    const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
+    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at })
+    db.requests.unshift(created)
+    db.submissions[submission_id] = id
+    return HttpResponse.json(withAssignment(db, created), { status: 201 })
+  })),
+  http.get('*/api/requests/:id/', as('SHIPPER', ({ db, id }) => {
+    const item = find(db, id)
+    return item ? HttpResponse.json(withAssignment(db, item)) : NOT_FOUND()
+  })),
+  http.post('*/api/requests/:id/cancel/', as('SHIPPER', ({ db, id }) => {
+    const item = find(db, id)
+    if (!item) return NOT_FOUND()
+    if (!['OPEN', 'OFFERING', 'ON_HOLD', 'CANCELLED'].includes(item.status))
+      return reject(409, 'REQUEST_LOCKED', '배차가 확정된 요청은 취소할 수 없습니다.')
+    item.status = 'CANCELLED'
+    return HttpResponse.json(withAssignment(db, item))
+  })),
+
+  http.get('*/api/calls/', as('DRIVER', ({ db, me }) => {
+    const open = db.requests.filter((item) => item.status === 'OPEN' && item.dispatch_mode === 'DIRECT')
+    return HttpResponse.json(open.map((item) => callFor(me, mine(db, me).length > 0, item)))
+  })),
+  http.post('*/api/calls/:id/accept/', as('DRIVER', ({ db, me, id }) => {
+    const item = find(db, id)
+    if (!item) return NOT_FOUND()
+    const taken = db.assignments.find((assignment) => assignment.request_id === id)
+    if (taken?.driver === me.username) return HttpResponse.json(assignmentOf(db, taken))
+    if (taken) return reject(409, 'TAKEN', '다른 기사에게 배차되었습니다.')
+    if (item.status !== 'OPEN') return reject(409, 'STALE_REQUEST', '지금은 수락할 수 없는 요청입니다.')
+    const call = callFor(me, mine(db, me).length > 0, item)
+    if (!call.can_accept)
+      return reject(422, 'NOT_ELIGIBLE', '조건이 맞지 않아 이 콜을 받을 수 없습니다.', { reasons: call.reasons })
+    item.status = 'ASSIGNED'
+    const plate_no = '시연02가0002'
+    const created: StoredAssignment = {
+      assignment_id: `asg-${id}`,
+      trip_id: `trip-${id}`,
+      request_id: id,
+      contract_status: 'PENDING_SIGN',
+      signed_roles: [],
+      driver: me.username,
+      driver_name: me.display_name,
+      plate_no,
+      assigned_at: new Date().toISOString(),
+      completed_at: null,
+      depart_at: call.fit!.depart_at!,
+      expected_unload_at: call.fit!.expected_unload_at,
+      terms: {
+        request_id: id,
+        shipper: { name: '시연 화주', phone: null },
+        driver: { name: me.display_name, phone: null },
+        vehicle: { plate_no, vehicle_type: item.required_type, capacity_kg: 3000 },
+        cargo: [{ category: item.cargo_category, weight_kg: item.weight_kg }],
+        origin: item.origin,
+        destination: item.destination,
+        pickup_at: item.pickup_at,
+        expected_dropoff_at: call.fit!.expected_unload_at,
+        allow_consolidation: item.allow_consolidation,
+        fare_krw: item.fare_krw,
+      },
+    }
+    db.assignments.push(created)
+    return HttpResponse.json(assignmentOf(db, created), { status: 201 })
+  })),
+
+  http.get('*/api/assignments/', as(null, ({ db, me }) => HttpResponse.json(mine(db, me).map((item) => assignmentOf(db, item))))),
+  ...(['', 'contract/'] as const).map((path) =>
+    http.get(`*/api/assignments/:id/${path}`, as(null, ({ db, me, id }) => {
+      const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+      if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+      return HttpResponse.json(path ? contractOf(item) : assignmentOf(db, item))
+    })),
+  ),
+  http.post('*/api/assignments/:id/contract/sign/', as(null, ({ db, me, id }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+    if (!item.signed_roles.includes(me.role)) item.signed_roles = [...item.signed_roles, me.role].toSorted()
+    if (item.signed_roles.length === 2) item.contract_status = 'SIGNED'
+    return HttpResponse.json(contractOf(item))
+  })),
+  http.post('*/api/assignments/:id/status/', as('DRIVER', ({ db, me, id, body }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    const request = item && find(db, item.request_id)
+    if (!item || !request) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+    const { status } = body as { status: string }
+    if (request.status !== status) {
+      if (NEXT[request.status] !== status) return reject(409, 'INVALID_STATUS', `${request.status} 상태에서 ${status}(으)로 바꿀 수 없습니다.`)
+      if (item.contract_status !== 'SIGNED') return reject(409, 'CONTRACT_NOT_SIGNED', '화주와 기사가 모두 서명해야 상차를 완료할 수 있습니다.')
+      request.status = status
+      if (status === 'COMPLETED') item.completed_at = new Date().toISOString()
+    }
+    return HttpResponse.json(assignmentOf(db, item))
+  })),
+]

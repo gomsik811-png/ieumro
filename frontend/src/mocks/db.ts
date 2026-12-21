@@ -1,0 +1,88 @@
+import type { Assignment, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
+
+// 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
+export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
+export type Db = {
+  requests: Omit<ShipperRequest, 'assignment'>[]
+  assignments: StoredAssignment[]
+  submissions: Record<string, string>
+  members: Record<string, Me>
+}
+
+const KEY = 'ieumro.mock'
+
+const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
+export const HUBS = [
+  hub('YI', '용인', '용인시농협조합공동사업법인'),
+  hub('HS', '화성', '화성시 농산물 산지유통센터(APC)'),
+  hub('DJ', '대전', '오정농수산물도매시장'),
+  hub('BS', '부산', '강동농협 APC'),
+  hub('GJ', '광주 북구', '각화농산물도매시장'),
+  hub('GN', '강릉', '강릉농협'),
+]
+export const LANES: Record<string, { km: number; drive: number }> = {
+  'YI-HS': { km: 55, drive: 80 },
+  'DJ-BS': { km: 260, drive: 210 },
+  'GJ-GN': { km: 420, drive: 300 },
+}
+
+export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString()
+
+export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Order>): Order {
+  const [from, to] = lane.split('-')
+  const { km, drive } = LANES[lane]!
+  const load = more.load_min ?? 15
+  const unload = more.unload_min ?? 15
+  return {
+    request_id: id,
+    revision: 1,
+    status: 'OPEN',
+    origin: HUBS.find((item) => item.hub_id === from)!,
+    destination: HUBS.find((item) => item.hub_id === to)!,
+    cargo_category: '식품',
+    volume_m3: null,
+    preferred_at: at,
+    latest_at: at,
+    pickup_at: at,
+    delivery_deadline_at: null,
+    load_min: load,
+    drive_min: drive,
+    unload_min: unload,
+    total_min: load + drive + unload,
+    route_km: km,
+    fare_per_km: Math.round((more.fare_krw / km) * 10) / 10,
+    allow_consolidation: false,
+    ...more,
+  }
+}
+
+function seed(): Db {
+  const tomorrow = new Date(Date.now() + 33 * 3_600_000).toISOString().slice(0, 10)
+  const at = (time: string) => new Date(`${tomorrow}T${time}:00+09:00`).toISOString()
+  const driver = (name: string): Me => ({ username: name, role: 'DRIVER', display_name: `기사 ${name.toUpperCase()}`, accepting_calls: true, driver_status: 'READY' })
+  return {
+    requests: [
+      order('1043', 'GJ-GN', at('13:00'), { required_type: 'DRY', weight_kg: 700, fare_krw: 500_000, dispatch_mode: 'AUTO' }),
+      order('1042', 'DJ-BS', at('10:00'), { required_type: 'COLD', weight_kg: 800, fare_krw: 312_000, dispatch_mode: 'AUTO' }),
+      order('1041', 'YI-HS', at('09:00'), { required_type: 'DRY', weight_kg: 2000, fare_krw: 110_000, dispatch_mode: 'DIRECT', load_min: 20, unload_min: 20 }),
+    ],
+    assignments: [],
+    submissions: {},
+    members: {
+      shipper: { username: 'shipper', role: 'SHIPPER', display_name: '시연 화주' },
+      d1: driver('d1'),
+      d3: driver('d3'),
+    },
+  }
+}
+
+/** 한 브라우저의 화주 탭과 기사 탭이 같은 자료를 본다. */
+export function readDb(): Db {
+  const saved = localStorage.getItem(KEY)
+  if (saved) return JSON.parse(saved) as Db
+  const fresh = seed()
+  writeDb(fresh)
+  return fresh
+}
+export const writeDb = (db: Db) => localStorage.setItem(KEY, JSON.stringify(db))
+export const resetDb = () => localStorage.removeItem(KEY)
