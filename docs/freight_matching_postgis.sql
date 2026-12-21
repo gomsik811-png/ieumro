@@ -1,24 +1,24 @@
--- 신규 설치용 통합본 v0.4. v0.2가 설치된 DB를 올리는 이관 스크립트는 포함하지 않는다.
--- 2026-12-16에 PostgreSQL 19.0, PostGIS 3.7.0에서 설치와 시연 SQL, 여러 연결의 동시 수락을 확인했다.
--- 화물 등급별 공개 매칭과 경로 기반 혼적 / PostgreSQL / 공통 데이터 명세서 v0.4, 기획서 v0.7
--- 한글 논리 테이블 31개(권장인 인수증 사진과 선택인 추천 노출 포함). 테이블 설명은 K절의 한글 주석에서 확인한다.
+-- 이음로 DB v0.5 신규 설치용. 기존 v0.4에는 upgrade_v0_4_to_v0_5.sql을 실행한다.
+-- PostgreSQL 19.0 / PostGIS 3.7.0 기준. 자동 배차와 재매칭 함수는 M절, 평가 검증 및 학습 뷰는 N~O절을 참조한다.
+-- 화물 등급별 공개 매칭과 경로 기반 혼적 / PostgreSQL / 공통 데이터 명세서 v0.5, 기획서 v0.7
+-- 한글 논리 테이블 32개(권장인 인수증 사진과 선택인 추천 노출 포함). 테이블 설명은 K절의 한글 주석에서 확인한다.
 -- 빈 freight 스키마를 새로 만드는 초기 설치본이다. 기존 비교용 테이블과 데이터를 변경하지 않는다.
 -- PostgreSQL 15 이상 권장. DB에 스키마를 만들 권한과 btree_gist 및 postgis 확장 사용 권한이 필요하다.
 -- 예: psql -X -v ON_ERROR_STOP=1 -d 내DB -f freight_matching_postgis.sql
 -- 실행 후 SELECT * FROM freight.v_trip_loads; 또는 세션에서 SET search_path = freight, public;
--- 이미 freight가 있으면 이름 충돌로 중단한다. 기존 SQL을 실행한 DB의 데이터 이관은 별도다.
+-- 기존 freight 스키마가 있으면 설치를 중단한다.
 --
 -- 저장 순서 (예시 파일 freight_matching_postgis_demo.sql 참고)
 -- 1. 요청과 첫 차수, 품목을 한 트랜잭션에서 저장한다. 변경은 새 차수를 만든다.
--- 2. 최초 배차: 후보 조회 → 기사 평가 → send_offers()로 조건을 통과한 기사 전원의 제안을 한 번에 저장.
+-- 2. 자동 추천은 publish()가 조회 결과 저장, send_offers() 호출, initial_publications 기록을 한 번에 처리한다.
 --    공개 시각(open_at)은 A등급 0초, B등급 1분, C등급 3분 뒤다. 기사가 없는 등급은 기다리지 않는다.
 --    혼적: 후보 조회 → 기사 평가 → 경로 대안 등록 및 선택 → offers에 제안 저장.
--- 3. 응답은 respond_offer()로 처리한다. 요청을 먼저 잠그므로 여러 기사가 함께 수락해도 먼저 처리된 1명만 확정된다.
+-- 3. 최초 자동 배차는 모델의 respond()와 DB respond_initial()로 처리한다. 직접·혼적 배차는 respond_offer()를 쓴다.
 --    공개 전 응답은 NOT_OPEN으로 거부한다. 공개 여부는 open_at과 서버 시각으로만 판단한다.
---    ACCEPTED를 받으면 같은 트랜잭션에서 운행, 확정 배차, 운행별 주문, 경로를 저장하고 커밋한다.
+--    respond_offer()를 직접 호출하는 경우 수락과 같은 트랜잭션에 운행·확정 배차·운행별 주문·경로도 저장한다.
 --    배차를 저장하면 같은 요청의 나머지 제안이 TAKEN으로 마감되고 계약서 1버전이 만들어진다.
 --    offers를 직접 UPDATE해 수락하면 잠금 순서가 어긋나 교착이 생길 수 있다.
---    expire_offers()를 주기적으로 호출해 만료 제안을 닫고, 다음 등급을 앞당기거나 응답할 기사가 없는 요청을 보류로 바꾼다.
+--    최초 자동 배차는 recheck()로 최신 일정을 반영한다. 일반 제안 만료 작업은 expire_offers()를 쓴다.
 -- 4. 경로 차수 → 방문지 → 작업 → 구간 순으로 넣고 UPDATE route_revisions SET confirmed=true ... 로 확정한다.
 --    새 경로는 완료 방문을 포함해 처음부터 보관한다. 같은 운행의 추가 주문은 다음 경로 차수에 귀속한다.
 -- 5. 좌표는 WGS84, 중량 kg, 부피 m³, 거리는 km, 시간은 분, 금액은 원. 시각은 시간대 포함.
@@ -1349,19 +1349,7 @@ SELECT o.request_id,o.revision,COALESCE(m.broadcast_run_id,o.run_id) AS run_id,
   JOIN match_candidates c ON c.run_id=o.run_id AND c.driver_id=o.driver_id
  GROUP BY o.request_id,o.revision,COALESCE(m.broadcast_run_id,o.run_id);
 
-CREATE VIEW offer_training_examples AS
-SELECT o.offer_id,o.request_id,o.revision,o.driver_id,o.data_mode,o.offered_at,o.match_mode,
-       o.trip_id,o.base_route_revision,m.policy,m.model_version,c.rank,c.deadhead_km,c.approach_min,
-       c.remaining_min,c.load_ratio,c.prefers_destination,c.driver_state,c.feature_snapshot,
-       o.offered_krw/NULLIF(r.route_km,0) AS fare_per_km,
-       rc.route_overlap_ratio,rc.detour_km,rc.detour_min,rc.additional_profit_krw,
-       CASE o.response WHEN 'ACCEPTED' THEN 1 WHEN 'REJECTED' THEN 0 END AS label,
-       o.open_at,c.grade,extract(epoch FROM o.responded_at-o.open_at) AS response_sec
-FROM offers o JOIN match_runs m USING(run_id) JOIN match_candidates c USING(run_id,driver_id)
-JOIN request_revisions r ON (r.request_id,r.revision)=(o.request_id,o.revision)
-LEFT JOIN route_candidates rc ON rc.route_candidate_id=o.route_candidate_id
-WHERE o.response IN ('ACCEPTED','REJECTED');
-COMMENT ON VIEW offer_training_examples IS '명시적으로 수락 또는 거절한 제안만 포함. response_sec는 공개 후 응답까지 걸린 초로 분석에만 쓰고 학습 입력에서 제외한다. 실측 학습 시 data_mode=REAL을 사용한다.';
+-- 학습 뷰는 O절에서 정의한다.
 
 -- K. DB 도구에서 볼 수 있는 한글 설명
 COMMENT ON TABLE shippers IS '화주 정보 · 화주 한 명 또는 업체 한 곳';
@@ -1545,4 +1533,338 @@ COMMENT ON FUNCTION nearby_add_on_routes(text,timestamptz,double precision,inter
 -- 호출 예시. 30000m는 match_runs.max_deadhead_km의 시연 기본값 30km와 같다. 반경과 위치 유효 시간은 팀 정책에 맞게 바꾼다.
 -- SELECT * FROM freight.nearby_drivers('요청번호', now(), 30000, interval '15 minutes');
 -- SELECT * FROM freight.nearby_add_on_routes('요청번호', now(), 3000, interval '15 minutes');
+
+-- M. 자동 배차 발송·시각 변경·응답 (feat/명현-offer_rematch, 325a0a6)
+-- 발송·재매칭은 Python의 publish()에서 같은 트랜잭션으로 호출한다.
+-- 제안이 0건이면 offers만으로 발송과 미리보기를 구분할 수 없다.
+CREATE TABLE IF NOT EXISTS freight.initial_publications (
+    run_id text PRIMARY KEY REFERENCES freight.match_runs(run_id),
+    expected_revision integer NOT NULL CHECK (expected_revision > 0),
+    ttl_seconds integer NOT NULL CHECK (ttl_seconds > 0)
+);
+
+CREATE OR REPLACE FUNCTION freight.begin_pickup_change(
+    p_request text, p_shipper text, p_expected integer, p_pickup timestamptz,
+    p_submission text, p_at timestamptz DEFAULT NULL
+) RETURNS integer LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE
+    q requests%ROWTYPE; r request_revisions%ROWTYPE; item cargo_items%ROWTYPE;
+    stamp timestamptz;
+BEGIN
+    SELECT * INTO q FROM requests WHERE request_id=p_request AND shipper_id=p_shipper FOR UPDATE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'REQUEST_NOT_FOUND'; END IF;
+    IF q.status NOT IN ('OPEN','OFFERING','ON_HOLD') THEN RAISE EXCEPTION 'REQUEST_LOCKED'; END IF;
+    IF q.current_revision IS DISTINCT FROM p_expected THEN RAISE EXCEPTION 'STALE_REQUEST'; END IF;
+    IF nullif(btrim(p_submission),'') IS NULL THEN RAISE EXCEPTION 'SUBMISSION_REQUIRED'; END IF;
+    stamp := CASE WHEN q.data_mode='DEMO' THEN coalesce(p_at,clock_timestamp()) ELSE clock_timestamp() END;
+    SELECT * INTO STRICT r FROM request_revisions WHERE request_id=p_request AND revision=p_expected;
+    IF r.dispatch_mode<>'AUTO' OR p_pickup IS NULL OR p_pickup=r.selected_pickup_at
+       OR p_pickup NOT BETWEEN r.preferred_at AND r.latest_at OR p_pickup<stamp
+       OR mod(extract(epoch FROM p_pickup-r.preferred_at),60::numeric*r.step_min)<>0
+       OR p_pickup>r.delivery_deadline_at THEN RAISE EXCEPTION 'INVALID_PICKUP'; END IF;
+    IF EXISTS (SELECT FROM offers WHERE request_id=p_request AND offered_at>stamp)
+       THEN RAISE EXCEPTION 'INVALID_TIME'; END IF;
+    UPDATE offers SET response='EXPIRED' WHERE request_id=p_request AND response='PENDING' AND expires_at<=stamp;
+
+    -- 전체 행을 복사해 단가·화물·연락처 등 시간 외 조건을 보존한다.
+    r.revision := p_expected+1;
+    r.selected_pickup_at := p_pickup;
+    r.submission_id := p_submission;
+    r.created_at := stamp;
+    INSERT INTO request_revisions SELECT r.*;
+    FOR item IN SELECT * FROM cargo_items WHERE request_id=p_request AND revision=p_expected LOOP
+        item.cargo_item_id := gen_random_uuid()::text;
+        item.revision := r.revision;
+        INSERT INTO cargo_items SELECT item.*;
+    END LOOP;
+    -- 원본 트리거가 이전 차수의 대기 제안만 REVISED로 마감한다.
+    UPDATE requests SET current_revision=r.revision,status='OPEN' WHERE request_id=p_request;
+    RETURN r.revision;
+END $$;
+
+-- 만료 작업이 늦거나 정확히 공개 시각에 상태가 바뀌어도 모든 대기 제안을 검사한다.
+-- p_invalid에는 서버가 위치·이전 하차·다음 예약 등을 재검사해 제외한 제안 ID만 넣는다.
+CREATE OR REPLACE FUNCTION freight.refresh_initial(
+    p_request text, p_at timestamptz DEFAULT NULL, p_invalid text[] DEFAULT '{}'
+) RETURNS timestamptz LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE q requests%ROWTYPE; stamp timestamptz;
+BEGIN
+    SELECT * INTO STRICT q FROM requests WHERE request_id=p_request FOR UPDATE;
+    stamp := CASE WHEN q.data_mode='DEMO' THEN coalesce(p_at,clock_timestamp()) ELSE clock_timestamp() END;
+    IF q.status<>'OFFERING' THEN RETURN stamp; END IF;
+    IF NOT EXISTS (SELECT FROM request_revisions WHERE request_id=p_request AND revision=q.current_revision
+                   AND dispatch_mode='AUTO') THEN RAISE EXCEPTION 'AUTO_ONLY'; END IF;
+    IF EXISTS (SELECT FROM offers WHERE request_id=p_request AND response='PENDING' AND match_mode<>'INITIAL')
+        THEN RAISE EXCEPTION 'INITIAL_ONLY'; END IF;
+    UPDATE offers SET response='EXPIRED'
+     WHERE request_id=p_request AND response='PENDING' AND expires_at<=stamp;
+    UPDATE offers o SET response='CANCELLED', closed_at=stamp,
+           cancel_reason=CASE WHEN offer_overlaps(o.run_id,o.driver_id,o.vehicle_id)
+                              THEN 'OVERLAP' ELSE 'INELIGIBLE' END
+      FROM match_runs m, match_candidates c, driver_availability a, drivers d, vehicles v, request_revisions r
+     WHERE o.request_id=p_request AND o.response='PENDING' AND o.offered_at<=stamp
+       AND m.run_id=o.run_id AND (c.run_id,c.driver_id)=(o.run_id,o.driver_id)
+       AND a.availability_id=c.availability_id AND d.driver_id=o.driver_id AND v.vehicle_id=o.vehicle_id
+       AND (r.request_id,r.revision)=(o.request_id,o.revision)
+       AND (o.offer_id=ANY(p_invalid) OR d.approval_status<>'APPROVED' OR NOT d.accepting_calls
+            OR o.revision<>q.current_revision OR v.vehicle_type<>r.required_type OR v.capacity_kg<r.weight_kg
+            OR (r.volume_m3 IS NOT NULL AND (v.capacity_volume_m3 IS NULL OR v.capacity_volume_m3<r.volume_m3))
+            OR (a.origin_hub_id,a.destination_hub_id)<>(r.origin_hub_id,r.destination_hub_id)
+            OR c.deadhead_km IS NULL OR c.deadhead_km>m.max_deadhead_km OR c.approach_min IS NULL
+            OR greatest(a.available_from,stamp)>lower(offer_window(o.run_id,o.driver_id))
+            OR upper(offer_window(o.run_id,o.driver_id))>least(a.available_to,r.delivery_deadline_at)
+            OR offer_overlaps(o.run_id,o.driver_id,o.vehicle_id));
+    IF NOT EXISTS (SELECT FROM offers WHERE request_id=p_request AND response='PENDING' AND offered_at>stamp)
+        THEN PERFORM refresh_offers(p_request,stamp); END IF;
+    RETURN stamp;
+END $$;
+
+-- 시간대 미리보기와 구분한다. 현재 차수의 실제 응답 가능 제안만 기사에게 전달한다.
+CREATE OR REPLACE FUNCTION freight.active_initial(
+    p_driver text, p_at timestamptz DEFAULT NULL, p_invalid text[] DEFAULT '{}'
+) RETURNS TABLE(offer_id text,request_id text,revision integer,origin_hub_id text,destination_hub_id text,
+    required_type text,weight_kg integer,pickup_at timestamptz,expected_unload_at timestamptz,
+    offered_krw bigint,expires_at timestamptz,recommend_reasons text[])
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE rid text; stamp timestamptz; mode text;
+BEGIN
+    SELECT d.data_mode INTO mode FROM drivers d WHERE d.driver_id=p_driver;
+    FOR rid IN SELECT o.request_id FROM offers o JOIN request_revisions r
+               ON (r.request_id,r.revision)=(o.request_id,o.revision)
+               WHERE o.driver_id=p_driver AND o.response='PENDING' AND r.dispatch_mode='AUTO'
+               AND o.match_mode='INITIAL' ORDER BY o.request_id LOOP
+        PERFORM refresh_initial(rid,p_at,p_invalid);
+    END LOOP;
+    stamp := CASE WHEN mode='DEMO' THEN coalesce(p_at,clock_timestamp()) ELSE clock_timestamp() END;
+    RETURN QUERY
+    SELECT f.offer_id,f.request_id,f.revision,r.origin_hub_id,r.destination_hub_id,r.required_type,r.weight_kg,
+           f.pickup_at,f.pickup_at+make_interval(mins=>r.load_min+r.drive_min+r.unload_min),
+           f.offered_krw,f.expires_at,f.recommend_reasons
+      FROM driver_offers(p_driver,stamp) f
+      JOIN requests q ON (q.request_id,q.current_revision)=(f.request_id,f.revision)
+      JOIN request_revisions r ON (r.request_id,r.revision)=(f.request_id,f.revision)
+     WHERE q.status='OFFERING' AND r.dispatch_mode='AUTO' AND f.match_mode='INITIAL' AND f.response='PENDING'
+       AND f.open_at<=stamp AND stamp<f.expires_at ORDER BY f.display_order;
+END $$;
+
+-- 원본 respond_offer의 ACCEPTED 뒤에 빠질 수 없는 운행·배차·경로를 같은 거래에서 기록한다.
+CREATE OR REPLACE FUNCTION freight.respond_initial(
+    p_offer_id text,p_driver_id text,p_response text,p_at timestamptz DEFAULT NULL,
+    p_invalid text[] DEFAULT '{}'
+) RETURNS TABLE(result_code text,confirmed_assignment_id text)
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE o offers%ROWTYPE; r request_revisions%ROWTYPE; stamp timestamptz; answer record;
+        tid text; aid text; src text; dst text; window_at tstzrange;
+BEGIN
+    IF p_response IS NULL OR p_response NOT IN ('ACCEPTED','REJECTED') THEN RAISE EXCEPTION 'INVALID_RESPONSE'; END IF;
+    SELECT f.* INTO o FROM offers f JOIN request_revisions x USING(request_id,revision)
+     WHERE f.offer_id=p_offer_id AND f.driver_id=p_driver_id AND f.match_mode='INITIAL' AND x.dispatch_mode='AUTO';
+    IF NOT FOUND THEN RAISE EXCEPTION 'OFFER_NOT_FOUND'; END IF;
+    PERFORM 1 FROM requests WHERE request_id=o.request_id FOR UPDATE;
+    SELECT * INTO STRICT o FROM offers WHERE offer_id=p_offer_id FOR UPDATE;
+    IF o.response='PENDING' THEN
+        -- 잠금을 기다리는 사이에 다른 요청이 확정되거나 마감 시각이 지날 수 있다.
+        PERFORM 1 FROM drivers WHERE driver_id=p_driver_id FOR NO KEY UPDATE;
+        PERFORM 1 FROM vehicles WHERE vehicle_id=o.vehicle_id FOR NO KEY UPDATE;
+        PERFORM 1 FROM driver_availability a JOIN match_candidates c USING(availability_id)
+          WHERE c.run_id=o.run_id AND c.driver_id=p_driver_id FOR SHARE OF a;
+        stamp := refresh_initial(o.request_id,p_at,p_invalid);
+    END IF;
+    SELECT * INTO STRICT answer FROM respond_offer(p_offer_id,p_driver_id,p_response,coalesce(stamp,clock_timestamp()));
+    IF answer.result_code<>'ACCEPTED' THEN
+        RETURN QUERY SELECT answer.result_code,answer.confirmed_assignment_id;
+        RETURN;
+    END IF;
+    SELECT * INTO STRICT o FROM offers WHERE offer_id=p_offer_id;
+    SELECT * INTO STRICT r FROM request_revisions WHERE request_id=o.request_id AND revision=o.revision;
+    IF r.route_km IS NULL THEN RAISE EXCEPTION 'ROUTE_DISTANCE_REQUIRED'; END IF;
+    tid:=gen_random_uuid()::text; aid:=gen_random_uuid()::text;
+    src:=gen_random_uuid()::text; dst:=gen_random_uuid()::text;
+    window_at:=offer_window(o.run_id,o.driver_id);
+    INSERT INTO trips(trip_id,driver_id,vehicle_id,reserved_from,reserved_to,data_mode)
+        VALUES(tid,o.driver_id,o.vehicle_id,lower(window_at),upper(window_at),o.data_mode);
+    INSERT INTO assignments(assignment_id,request_id,request_revision,offer_id,driver_id,vehicle_id,
+                            trip_id,joined_revision,assigned_at,reserved_from,reserved_to)
+        VALUES(aid,o.request_id,o.revision,o.offer_id,o.driver_id,o.vehicle_id,tid,1,o.responded_at,
+               lower(window_at),upper(window_at));
+    INSERT INTO trip_orders(trip_id,request_id,request_revision,assignment_id)
+        VALUES(tid,o.request_id,o.revision,aid);
+    INSERT INTO route_revisions(trip_id,route_revision,route_source,total_km,total_min)
+        VALUES(tid,1,CASE WHEN o.data_mode='DEMO' THEN 'DEMO' ELSE 'REQUEST' END,
+               r.route_km,r.load_min+r.drive_min+r.unload_min);
+    INSERT INTO trip_stops(stop_id,trip_id,route_revision,stop_seq,hub_id,planned_arrival_at,planned_departure_at)
+        VALUES(src,tid,1,1,r.origin_hub_id,r.selected_pickup_at,r.selected_pickup_at+make_interval(mins=>r.load_min)),
+              (dst,tid,1,2,r.destination_hub_id,r.selected_pickup_at+make_interval(mins=>r.load_min+r.drive_min),
+               upper(window_at));
+    INSERT INTO trip_stop_actions(stop_id,action_seq,trip_id,route_revision,request_id,action_type)
+        VALUES(src,1,tid,1,o.request_id,'PICKUP'),(dst,1,tid,1,o.request_id,'DROPOFF');
+    INSERT INTO trip_segments(trip_id,route_revision,segment_seq,from_stop_id,to_stop_id,segment_km,segment_min)
+        VALUES(tid,1,1,src,dst,r.route_km,r.drive_min);
+    UPDATE route_revisions SET confirmed=true WHERE trip_id=tid AND route_revision=1;
+    RETURN QUERY SELECT 'ACCEPTED'::text,aid;
+END $$;
+
+COMMENT ON TABLE freight.initial_publications IS '실제 자동 배차 발송 기록. 적격 기사 0명인 재시도도 run_id로 식별한다.';
+
+-- N. v0.5 평가 기록. v0.4 행은 소급해서 현재 선호나 일정으로 채우지 않는다.
+COMMENT ON COLUMN freight.match_candidates.remaining_min IS '근무 종료에서 예상 하차 완료를 뺀 정수 분. 탈락 시 음수 가능.';
+COMMENT ON COLUMN freight.driver_availability.prefers_destination IS '도착지 선호 true, 비선호 false, 미설정 NULL.';
+COMMENT ON COLUMN freight.match_candidates.prefers_destination IS '평가 시점의 도착지 선호. 미설정은 NULL, 비선호는 false.';
+COMMENT ON COLUMN freight.match_candidates.feature_snapshot IS '추천 입력 기록. slack_min은 마감과 다음 예약 이동까지 고려한 점수용 분, by_availability는 근무별 사유.';
+
+-- 기존 JSON에 빠진 키나 다른 형식이 있어도 조회 전체가 실패하지 않는다.
+CREATE OR REPLACE FUNCTION freight.snapshot_slack_min(snapshot jsonb)
+RETURNS bigint LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
+    SELECT CASE WHEN jsonb_typeof(snapshot->'slack_min')='number'
+                      AND snapshot->>'slack_min' ~ '^-?[0-9]{1,18}$'
+                THEN (snapshot->>'slack_min')::bigint END
+$$;
+
+CREATE OR REPLACE FUNCTION freight.validate_evaluation(m freight.match_runs, c freight.match_candidates)
+RETURNS void LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE
+    s jsonb := c.feature_snapshot;
+    slack bigint := snapshot_slack_min(s);
+    part text;
+    score_run boolean := m.policy='SCORE';
+BEGIN
+    IF NOT c.eligible AND (c.rank IS NOT NULL OR c.model_score IS NOT NULL OR c.grade IS NOT NULL
+       OR c.score_parts IS NOT NULL OR cardinality(c.recommend_reasons)<>0
+       OR cardinality(c.reason_codes)=0
+       OR EXISTS (SELECT FROM unnest(c.reason_codes) code WHERE nullif(btrim(code),'') IS NULL)) THEN
+        RAISE EXCEPTION 'REJECTED_CANDIDATE 탈락 사유만 남기고 점수·등급·순위·추천 이유를 비우세요.' USING ERRCODE='23514';
+    END IF;
+
+    -- 직접 배차와 별도 혼적 계산은 각각의 입력 규격을 쓴다.
+    IF score_run OR (m.match_mode='INITIAL' AND (m.fallback_reason='SCORE_UNAVAILABLE'
+                         OR s->>'schema_version'='recommendation.v1')) THEN
+        IF (s->>'schema_version'='recommendation.v1' AND s->>'purpose' IN ('PREVIEW','SELECTED')
+            AND jsonb_typeof(s->'weight_kg')='number' AND (s->>'weight_kg') ~ '^[1-9][0-9]*$'
+            AND jsonb_typeof(s->'capacity_kg')='number' AND (s->>'capacity_kg') ~ '^[1-9][0-9]*$'
+            AND jsonb_typeof(s->'by_availability')='object'
+            AND jsonb_typeof(s->'by_availability'->c.availability_id)='array'
+            AND c.remaining_min IS NOT NULL
+            AND ((slack IS NOT NULL AND slack<=c.remaining_min AND (NOT c.eligible OR slack>=0))
+                OR (NOT c.eligible AND 'MISSING_DATA'=ANY(c.reason_codes) AND s->'slack_min'='null'::jsonb))
+           ) IS NOT TRUE THEN
+            RAISE EXCEPTION 'INVALID_SNAPSHOT 평가 입력과 근무별 사유, 근무 여유 및 점수용 여유를 확인하세요.' USING ERRCODE='23514';
+        END IF;
+        IF c.eligible AND (cardinality(c.reason_codes)>0 OR s->'by_availability'->c.availability_id<>'[]'::jsonb) THEN
+            RAISE EXCEPTION 'ELIGIBLE_REASON 적격인 대표 근무에 탈락 사유가 있습니다.' USING ERRCODE='23514';
+        END IF;
+        IF c.eligible AND score_run AND c.grade IS NULL THEN
+            RAISE EXCEPTION 'GRADE_MISMATCH 적격 SCORE 후보의 등급이 누락됐습니다.' USING ERRCODE='23514';
+        END IF;
+    END IF;
+
+    IF c.grade IS NOT NULL THEN
+        FOREACH part IN ARRAY ARRAY['state','distance','slack','load','preference'] LOOP
+            IF jsonb_typeof(c.score_parts->part) IS DISTINCT FROM 'number' OR (c.score_parts->>part)::numeric<0 THEN
+                RAISE EXCEPTION 'INVALID_SCORE_PART % 항목에 0 이상의 숫자가 필요합니다.',part USING ERRCODE='23514';
+            END IF;
+        END LOOP;
+        IF m.model_version='score-v1.1' AND (cardinality(c.recommend_reasons)>2 OR
+           (c.score_parts->>'preference')::numeric <>
+               CASE WHEN c.prefers_destination THEN 10 WHEN NOT c.prefers_destination THEN 0 ELSE 5 END) THEN
+            RAISE EXCEPTION 'SCORE_V11 선호값과 선호 점수 또는 추천 이유 개수를 확인하세요.' USING ERRCODE='23514';
+        END IF;
+    END IF;
+END $$;
+
+-- 발송과 후보 변경이 같은 실행 행에서 직렬화되도록 한다.
+CREATE OR REPLACE FUNCTION freight.guard_evaluation()
+RETURNS trigger LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE
+    m match_runs%ROWTYPE;
+    rid text;
+BEGIN
+    IF TG_OP='UPDATE' AND NEW.run_id IS DISTINCT FROM OLD.run_id THEN
+        RAISE EXCEPTION 'RUN_ID_LOCKED 재평가는 새 조회에 저장하세요.' USING ERRCODE='23514';
+    END IF;
+    rid := CASE WHEN TG_OP='DELETE' THEN OLD.run_id ELSE NEW.run_id END;
+    SELECT * INTO STRICT m FROM match_runs WHERE run_id=rid FOR UPDATE;
+    IF EXISTS (SELECT FROM offers WHERE run_id=rid) OR EXISTS (SELECT FROM initial_publications WHERE run_id=rid) THEN
+        RAISE EXCEPTION 'EVALUATION_LOCKED 발송한 평가 %의 이력은 변경할 수 없습니다.',rid USING ERRCODE='23514';
+    END IF;
+    IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+    IF TG_TABLE_NAME='match_candidates' THEN PERFORM validate_evaluation(m,NEW); END IF;
+    RETURN NEW;
+END $$;
+
+-- 한 트랜잭션에서 점수식을 거리순 대체로 전환하는 경우 최종 상태를 검사한다.
+CREATE OR REPLACE FUNCTION freight.check_run_policy()
+RETURNS trigger LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE
+    m match_runs%ROWTYPE;
+    c match_candidates%ROWTYPE;
+BEGIN
+    SELECT * INTO m FROM match_runs WHERE run_id=NEW.run_id;
+    IF NOT FOUND THEN RETURN NULL; END IF;
+    FOR c IN SELECT * FROM match_candidates WHERE run_id=m.run_id LOOP
+        PERFORM validate_evaluation(m,c);
+    END LOOP;
+    RETURN NULL;
+END $$;
+
+CREATE OR REPLACE FUNCTION freight.lock_publication_run()
+RETURNS trigger LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE
+    m match_runs%ROWTYPE;
+    c match_candidates%ROWTYPE;
+BEGIN
+    IF TG_OP <> 'INSERT' THEN
+        RAISE EXCEPTION 'PUBLICATION_LOCKED 발송 근거를 유지하고 취소·만료는 제안 상태로 기록하세요.' USING ERRCODE='23514';
+    END IF;
+    SELECT * INTO STRICT m FROM match_runs WHERE run_id=NEW.run_id FOR UPDATE;
+    IF TG_TABLE_NAME='offers' THEN
+        SELECT * INTO STRICT c FROM match_candidates WHERE run_id=m.run_id AND driver_id=NEW.driver_id;
+        IF c.feature_snapshot->>'purpose'='PREVIEW' THEN
+            RAISE EXCEPTION 'PREVIEW_ONLY 미리보기는 재평가 후 발송하세요.' USING ERRCODE='23514';
+        END IF;
+        PERFORM validate_evaluation(m,c);
+    END IF;
+    RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS protect_candidate ON freight.match_candidates;
+CREATE TRIGGER protect_candidate BEFORE INSERT OR UPDATE OR DELETE ON freight.match_candidates
+    FOR EACH ROW EXECUTE FUNCTION freight.guard_evaluation();
+DROP TRIGGER IF EXISTS protect_run ON freight.match_runs;
+CREATE TRIGGER protect_run BEFORE UPDATE OR DELETE ON freight.match_runs
+    FOR EACH ROW EXECUTE FUNCTION freight.guard_evaluation();
+DROP TRIGGER IF EXISTS run_policy_check ON freight.match_runs;
+CREATE CONSTRAINT TRIGGER run_policy_check AFTER UPDATE ON freight.match_runs
+    DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN
+    (OLD.policy IS DISTINCT FROM NEW.policy OR OLD.model_version IS DISTINCT FROM NEW.model_version
+     OR OLD.fallback_reason IS DISTINCT FROM NEW.fallback_reason OR OLD.match_mode IS DISTINCT FROM NEW.match_mode)
+    EXECUTE FUNCTION freight.check_run_policy();
+DROP TRIGGER IF EXISTS offer_run_lock ON freight.offers;
+CREATE TRIGGER offer_run_lock BEFORE INSERT OR DELETE ON freight.offers
+    FOR EACH ROW EXECUTE FUNCTION freight.lock_publication_run();
+DROP TRIGGER IF EXISTS publication_run_lock ON freight.initial_publications;
+CREATE TRIGGER publication_run_lock BEFORE INSERT OR UPDATE OR DELETE ON freight.initial_publications
+    FOR EACH ROW EXECUTE FUNCTION freight.lock_publication_run();
+
+-- O. 0.4 열의 이름·형식·순서를 유지하고 분석용 열만 뒤에 붙인다.
+CREATE OR REPLACE VIEW freight.offer_training_examples AS
+SELECT o.offer_id,o.request_id,o.revision,o.driver_id,o.data_mode,o.offered_at,o.match_mode,
+       o.trip_id,o.base_route_revision,m.policy,m.model_version,c.rank,c.deadhead_km,c.approach_min,
+       c.remaining_min,c.load_ratio,c.prefers_destination,c.driver_state,c.feature_snapshot,
+       o.offered_krw/NULLIF(r.route_km,0) AS fare_per_km,
+       rc.route_overlap_ratio,rc.detour_km,rc.detour_min,rc.additional_profit_krw,
+       CASE o.response WHEN 'ACCEPTED' THEN 1 WHEN 'REJECTED' THEN 0 END AS label,
+       o.open_at,c.grade,extract(epoch FROM o.responded_at-o.open_at) AS response_sec,
+       o.run_id,r.dispatch_mode,snapshot_slack_min(c.feature_snapshot) AS slack_min,c.model_score,c.score_parts
+FROM offers o JOIN match_runs m USING(run_id) JOIN match_candidates c USING(run_id,driver_id)
+JOIN request_revisions r ON (r.request_id,r.revision)=(o.request_id,o.revision)
+LEFT JOIN route_candidates rc ON rc.route_candidate_id=o.route_candidate_id
+WHERE o.response IN ('ACCEPTED','REJECTED');
+COMMENT ON VIEW offer_training_examples IS '명시적으로 수락 또는 거절한 제안만 포함. response_sec는 공개 후 응답까지 걸린 초로 분석에만 쓰고 학습 입력에서 제외한다. 실측 학습 시 data_mode=REAL을 사용한다.';
+-- 실측 최초 자동 추천 학습의 기본 입력 5개와 그룹 분할·추적용 키. 분석 변수를 자동으로 섞지 않는다.
+CREATE OR REPLACE VIEW freight.auto_training_examples AS
+SELECT offer_id,request_id,revision,run_id,deadhead_km,fare_per_km,remaining_min,load_ratio,prefers_destination,label
+FROM freight.offer_training_examples
+WHERE data_mode='REAL' AND dispatch_mode='AUTO' AND match_mode='INITIAL';
+COMMENT ON VIEW freight.auto_training_examples IS '실측 최초 자동 제안 중 명시적 응답만. 식별자는 추적·분할용이며 학습 피처에서 제외한다.';
+
 COMMIT;
