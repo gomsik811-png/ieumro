@@ -1,0 +1,190 @@
+from decimal import Decimal
+
+from django.contrib.auth.models import User
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.utils import timezone
+from rest_framework import serializers
+
+from .models import Availability, Hub, Vehicle
+
+VEHICLE_TYPES = [("DRY", "일반"), ("COLD", "냉장")]
+ROLES = [("SHIPPER", "화주"), ("DRIVER", "기사")]
+DISPATCH_MODES = [("DIRECT", "직접 배차"), ("AUTO", "자동 추천")]
+MAX_INT = 2_147_483_647
+
+
+class ErrorSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    message = serializers.CharField()
+
+
+class SignupSerializer(serializers.Serializer):
+    username = serializers.CharField(max_length=150, validators=[User.username_validator])
+    password = serializers.CharField(write_only=True)
+    role = serializers.ChoiceField(ROLES)
+    display_name = serializers.CharField(max_length=50, help_text="화주는 상호, 기사는 이름")
+    phone = serializers.CharField(max_length=20, required=False)
+
+    def validate(self, data):
+        try:
+            validate_password(data["password"], User(username=data["username"]))
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError({"password": exc.messages}) from exc
+        return data
+
+
+class MeSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    role = serializers.ChoiceField(ROLES)
+    display_name = serializers.CharField()
+    accepting_calls = serializers.BooleanField(required=False, help_text="기사에게만 있음")
+    driver_status = serializers.CharField(required=False, help_text="OFF, READY, RESERVED, DRIVING. 기사에게만 있음")
+
+
+class LogoutSerializer(serializers.Serializer):
+    refresh = serializers.CharField()
+
+
+class HubSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Hub
+        fields = ["hub_id", "name", "address", "area", "lat", "lon"]
+
+
+class RequestCreateSerializer(serializers.Serializer):
+    origin_hub_id = serializers.CharField()
+    destination_hub_id = serializers.CharField()
+    required_type = serializers.ChoiceField(VEHICLE_TYPES)
+    cargo_category = serializers.CharField(max_length=50)
+    weight_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
+    volume_m3 = serializers.DecimalField(12, 4, required=False, min_value=Decimal("0.0001"))
+    preferred_at = serializers.DateTimeField(help_text="희망 상차 시각")
+    latest_at = serializers.DateTimeField(help_text="늦어도 되는 상차 시각")
+    delivery_deadline_at = serializers.DateTimeField(required=False)
+    load_min = serializers.IntegerField(default=15, min_value=0, max_value=600)
+    unload_min = serializers.IntegerField(default=15, min_value=0, max_value=600)
+    fare_krw = serializers.IntegerField(min_value=0, max_value=1_000_000_000)
+    dispatch_mode = serializers.ChoiceField(DISPATCH_MODES)
+    allow_consolidation = serializers.BooleanField(default=False)
+
+    def validate(self, data):
+        if data["preferred_at"] <= timezone.now():
+            raise serializers.ValidationError({"preferred_at": "지금보다 뒤의 시각을 입력해 주세요."})
+        if data["latest_at"] < data["preferred_at"]:
+            raise serializers.ValidationError({"latest_at": "희망 시각보다 빠를 수 없습니다."})
+        if data.get("delivery_deadline_at") and data["delivery_deadline_at"] < data["latest_at"]:
+            raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
+        return data
+
+
+class RequestSerializer(serializers.Serializer):
+    """RequestRevision 한 건을 화면에 필요한 모양으로 바꾼다."""
+
+    request_id = serializers.CharField()
+    revision = serializers.IntegerField()
+    status = serializers.CharField(source="request.status")
+    dispatch_mode = serializers.CharField()
+    origin = HubSerializer(source="origin_hub")
+    destination = HubSerializer(source="destination_hub")
+    required_type = serializers.CharField()
+    cargo_category = serializers.CharField()
+    weight_kg = serializers.IntegerField()
+    volume_m3 = serializers.DecimalField(12, 4, allow_null=True)
+    preferred_at = serializers.DateTimeField()
+    latest_at = serializers.DateTimeField()
+    pickup_at = serializers.DateTimeField(source="selected_pickup_at", help_text="지금 적용된 상차 시각")
+    delivery_deadline_at = serializers.DateTimeField(allow_null=True)
+    total_min = serializers.IntegerField(help_text="상차 + 주행 + 하차")
+    route_km = serializers.FloatField()
+    fare_krw = serializers.IntegerField()
+    allow_consolidation = serializers.BooleanField()
+
+
+class ReasonSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    message = serializers.CharField()
+
+
+class NotEligibleSerializer(ErrorSerializer):
+    reasons = ReasonSerializer(many=True)
+
+
+class CallSerializer(RequestSerializer):
+    can_accept = serializers.BooleanField()
+    reasons = ReasonSerializer(many=True)
+
+
+class VehicleSerializer(serializers.ModelSerializer):
+    plate_no = serializers.CharField(max_length=20)
+    vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
+    capacity_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
+
+    class Meta:
+        model = Vehicle
+        fields = ["plate_no", "vehicle_type", "capacity_kg"]
+
+
+class AvailabilitySerializer(serializers.ModelSerializer):
+    availability_id = serializers.CharField(read_only=True)
+    vehicle = VehicleSerializer()
+    origin_hub_id = serializers.CharField()
+    destination_hub_id = serializers.CharField()
+    deadhead_km = serializers.DecimalField(10, 3, min_value=Decimal(0), help_text="상차지까지의 거리(시연 값)")
+    approach_min = serializers.IntegerField(min_value=0, max_value=1440, help_text="상차지까지의 이동 시간(시연 값)")
+    prefers_destination = serializers.BooleanField(required=False, allow_null=True)
+
+    class Meta:
+        model = Availability
+        fields = [
+            "availability_id",
+            "vehicle",
+            "origin_hub_id",
+            "destination_hub_id",
+            "available_from",
+            "available_to",
+            "deadhead_km",
+            "approach_min",
+            "prefers_destination",
+        ]
+
+    def validate(self, data):
+        if data["available_from"] >= data["available_to"]:
+            raise serializers.ValidationError({"available_to": "근무 시작보다 늦어야 합니다."})
+        return data
+
+
+class DriverUpdateSerializer(serializers.Serializer):
+    accepting_calls = serializers.BooleanField()
+
+
+class AssignmentSerializer(serializers.Serializer):
+    assignment_id = serializers.CharField()
+    request_id = serializers.CharField()
+    status = serializers.CharField(source="request.status")
+    driver_name = serializers.CharField(source="driver.display_name")
+    plate_no = serializers.CharField(source="vehicle.plate_no", allow_null=True)
+    assigned_at = serializers.DateTimeField()
+    completed_at = serializers.DateTimeField(allow_null=True)
+    request = RequestSerializer(source="revision")
+
+
+class StatusSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(["LOADED", "IN_TRANSIT", "COMPLETED"])
+
+
+class ContractSerializer(serializers.Serializer):
+    contract_id = serializers.CharField()
+    version = serializers.IntegerField()
+    status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
+    contract_fare_krw = serializers.IntegerField()
+    content_sha256 = serializers.CharField(help_text="서명할 때 그대로 보낸다")
+    signed_roles = serializers.SerializerMethodField()
+    terms = serializers.JSONField(help_text="수락 시점의 조건 사본")
+
+    def get_signed_roles(self, contract) -> list[str]:
+        return sorted(contract.signatures.values_list("signer_role", flat=True))
+
+
+class SignSerializer(serializers.Serializer):
+    content_sha256 = serializers.CharField()

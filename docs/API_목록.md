@@ -1,0 +1,128 @@
+# 이음로 API 목록
+
+| 항목 | 내용 |
+| --- | --- |
+| 작성일 | 2026-12-21 |
+| 담당 | 류현우 |
+| 범위 | 1단계 기본 배차콜. 상차 전에 서명이 필요해 계약서 보기와 서명도 포함 |
+| 상태 | 화면과 맞추기 전 초안. 1~5장의 API는 구현하고 시험함 |
+
+항목의 자세한 형식은 서버를 켠 뒤 `/api/docs/`에서 확인합니다. 실행 방법은 [backend/README.md](../backend/README.md)에 있습니다.
+
+## 공통 규칙
+
+- 주소는 모두 `/api/`로 시작하고 `/`로 끝납니다. 본문은 JSON입니다.
+- 로그인, 토큰 갱신, 가입을 빼고 모두 `Authorization: Bearer <access>` 헤더가 필요합니다.
+- 시각은 `2026-12-24T09:00:00+09:00`처럼 시간대를 붙입니다. 무게는 kg, 거리는 km, 시간은 분, 금액은 원입니다.
+- 차종은 `DRY`(일반)와 `COLD`(냉장), 배차 방식은 `DIRECT`(직접 배차)와 `AUTO`(자동 추천)입니다.
+
+오류는 항상 같은 모양입니다. 화면은 `code`로 구분하고 `message`를 그대로 보여 주면 됩니다.
+
+```json
+{
+  "code": "NOT_ELIGIBLE",
+  "message": "조건이 맞지 않아 이 콜을 받을 수 없습니다.",
+  "reasons": [{"code": "CAPACITY", "message": "적재 한도를 넘습니다."}]
+}
+```
+
+입력 오류(`INVALID_INPUT`)에는 `reasons` 대신 항목별 오류인 `fields`가 붙습니다.
+
+## 1. 회원
+
+| 방법 | 주소 | 사용자 | 내용 |
+| --- | --- | --- | --- |
+| POST | `/api/auth/signup/` | 누구나 | 화주 또는 기사로 가입 |
+| POST | `/api/auth/login/` | 누구나 | `access`(30분)와 `refresh`(7일) 발급 |
+| POST | `/api/auth/refresh/` | 누구나 | 새 토큰 발급. 쓴 `refresh`는 다시 쓸 수 없으므로 새 값으로 교체 |
+| POST | `/api/auth/logout/` | 회원 | `refresh` 차단 |
+| GET | `/api/me/` | 회원 | 역할, 이름. 기사는 콜 받기 여부와 상태 포함 |
+
+## 2. 화주
+
+| 방법 | 주소 | 내용 |
+| --- | --- | --- |
+| GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
+| GET | `/api/requests/` | 내 요청 목록 |
+| POST | `/api/requests/` | 화물 등록 |
+| GET | `/api/requests/{요청 번호}/` | 요청 상세 |
+| POST | `/api/requests/{요청 번호}/cancel/` | 배차 확정 전 취소 |
+
+화물 등록 예시입니다.
+
+```json
+{
+  "origin_hub_id": "YI",
+  "destination_hub_id": "HS",
+  "required_type": "DRY",
+  "cargo_category": "식품",
+  "weight_kg": 2000,
+  "preferred_at": "2026-12-24T09:00:00+09:00",
+  "latest_at": "2026-12-24T09:00:00+09:00",
+  "load_min": 20,
+  "unload_min": 20,
+  "fare_krw": 110000,
+  "dispatch_mode": "DIRECT"
+}
+```
+
+거리와 주행 시간은 서버가 정해 둔 시연 값으로 채웁니다. 지금은 용인 → 화성, 대전 → 부산, 광주 북구 → 강릉만 등록할 수 있습니다.
+
+## 3. 기사
+
+| 방법 | 주소 | 내용 |
+| --- | --- | --- |
+| PATCH | `/api/driver/me/` | 콜 받기 켜기·끄기 |
+| GET | `/api/driver/availability/` | 내 운행 정보 |
+| POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
+| GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
+| POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
+
+수락 결과는 다음과 같습니다.
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 201 | | 배차 확정 |
+| 200 | | 이미 내가 수락한 콜. 기존 배차를 돌려줌 |
+| 409 | `TAKEN` | 다른 기사가 먼저 수락함 |
+| 409 | `STALE_REQUEST` | 취소되는 등 모집이 끝난 요청 |
+| 409 | `NOT_DIRECT` | 자동 추천 요청이라 콜 목록에서 받을 수 없음 |
+| 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
+
+`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`.
+
+## 4. 배차와 운송
+
+화주는 자기 요청의 배차만, 기사는 자기 운송만 볼 수 있습니다.
+
+| 방법 | 주소 | 사용자 | 내용 |
+| --- | --- | --- | --- |
+| GET | `/api/assignments/` | 회원 | 내 배차 목록 |
+| GET | `/api/assignments/{배차 번호}/` | 회원 | 배차 상세 |
+| POST | `/api/assignments/{배차 번호}/status/` | 기사 | `LOADED` → `IN_TRANSIT` → `COMPLETED` |
+
+순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
+
+## 5. 계약
+
+| 방법 | 주소 | 사용자 | 내용 |
+| --- | --- | --- | --- |
+| GET | `/api/assignments/{배차 번호}/contract/` | 회원 | 배차와 함께 자동 생성된 계약서 |
+| POST | `/api/assignments/{배차 번호}/contract/sign/` | 회원 | 계약서의 `content_sha256`을 그대로 보내 서명 |
+
+내용이 바뀐 계약서에 서명하면 `STALE_CONTRACT`가 나옵니다. 계약서를 다시 불러와 확인한 뒤 서명합니다.
+
+## 6. 다음에 추가할 것
+
+| 마감 | API |
+| --- | --- |
+| 12/29 | 시간대별 후보 비교, 시각 변경과 재매칭, 등급별 공개, 추천 제안 목록과 응답, 알림 토큰 등록 |
+| 1/5 | 추가 비용 등록과 승인, 정산 내역, 모의 결제, 혼적 제안과 수락 |
+
+## 7. 함께 정할 것
+
+- [ ] **이수성:** 화면에 더 필요한 항목이 있나요?
+- [ ] **김승민:** SQL 초안을 Django 마이그레이션으로 그대로 실행하는 방식으로 확정하나요?
+- [ ] **김승민:** 구간별 거리와 주행 시간을 저장할 테이블이 없습니다. 지금은 코드에 적어 두었습니다. 테이블을 추가하나요?
+- [ ] **김명현:** 직접 수락 때 쓰는 기사 한 명의 조건 검사를 추천 모듈의 함수로 바꿔도 되나요?
+- [ ] **팀:** 가입한 기사를 누가 승인하나요? 지금은 시연 모드에서만 바로 승인합니다.

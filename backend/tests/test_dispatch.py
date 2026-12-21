@@ -1,0 +1,183 @@
+"""기본 배차콜: 요청 1041을 직접 배차로 확정하고 하차까지 마친다."""
+
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, time, timedelta
+from threading import Barrier
+
+import pytest
+from django.db import connection
+from django.utils import timezone
+
+ACCEPT = "/api/calls/1041/accept/"
+
+
+def codes(response):
+    return [r["code"] for r in response.data["reasons"]]
+
+
+def at(day, hour, minute=0):
+    return timezone.make_aware(datetime.combine(day, time(hour, minute)))
+
+
+def new_request(client, day, **extra):
+    data = {
+        "origin_hub_id": "YI",
+        "destination_hub_id": "HS",
+        "required_type": "DRY",
+        "cargo_category": "식품",
+        "weight_kg": 500,
+        "preferred_at": at(day, 9).isoformat(),
+        "latest_at": at(day, 9).isoformat(),
+        "fare_krw": 110000,
+        "dispatch_mode": "DIRECT",
+        **extra,
+    }
+    return client.post("/api/requests/", data)
+
+
+def test_call_list_shows_only_direct_calls_with_reasons(login):
+    d3 = login("d3").get("/api/calls/").data
+    assert [(c["request_id"], c["can_accept"]) for c in d3] == [("1041", True)]
+    d1 = login("d1").get("/api/calls/").data
+    assert d1[0]["can_accept"] is False
+    assert [r["code"] for r in d1[0]["reasons"]] == ["CAPACITY"]
+
+
+def test_1041_overweight_driver_is_refused_and_reason_is_saved(login, scalar):
+    response = login("d1").post(ACCEPT)
+    assert response.status_code == 422
+    assert codes(response) == ["CAPACITY"]
+    assert scalar("SELECT count(*) FROM assignments") == 0
+    assert scalar("SELECT status FROM requests WHERE request_id='1041'") == "OPEN"
+    assert scalar("SELECT reason_codes FROM match_candidates WHERE driver_id='D1'") == ["CAPACITY"]
+
+
+def test_1041_is_assigned_after_another_driver_was_refused(login, scalar):
+    login("d1").post(ACCEPT)
+    d3 = login("d3")
+    response = d3.post(ACCEPT)
+    assert response.status_code == 201, response.data
+    assert response.data["status"] == "ASSIGNED"
+    assert response.data["driver_name"] == "기사 D3"
+    assert login("shipper").get("/api/requests/1041/").data["status"] == "ASSIGNED"
+    assert login("shipper").get("/api/assignments/").data == d3.get("/api/assignments/").data
+    assert d3.get("/api/me/").data["driver_status"] == "RESERVED"
+    assert d3.get("/api/calls/").data == []
+    assert scalar("SELECT count(*) FROM contracts") == 1
+    assert scalar("SELECT loaded_weight_kg FROM trip_segments") == 2000
+
+
+def test_accepting_twice_returns_the_same_assignment(login, scalar):
+    d3 = login("d3")
+    first, second = d3.post(ACCEPT), d3.post(ACCEPT)
+    assert (first.status_code, second.status_code) == (201, 200)
+    assert first.data["assignment_id"] == second.data["assignment_id"]
+    assert scalar("SELECT count(*) FROM assignments") == 1
+
+
+def test_auto_request_cannot_be_taken_from_call_list(login):
+    response = login("a").post("/api/calls/1042/accept/")
+    assert (response.status_code, response.data["code"]) == (409, "NOT_DIRECT")
+
+
+def race(jobs):
+    """모든 요청을 같은 순간에 보낸다. 스레드마다 DB 연결이 따로 생긴다."""
+    barrier = Barrier(len(jobs))
+
+    def run(job):
+        client, url = job
+        try:
+            barrier.wait(timeout=10)
+            return client.post(url)
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(len(jobs)) as pool:
+        return list(pool.map(run, jobs))
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_two_drivers_accept_at_once_only_one_wins(login, scalar, demo, attempt):
+    request_id = new_request(login("shipper"), demo).data["request_id"]
+    url = f"/api/calls/{request_id}/accept/"
+    results = race([(login("d1"), url), (login("d3"), url)])
+    assert sorted(r.status_code for r in results) == [201, 409]
+    assert next(r for r in results if r.status_code == 409).data["code"] == "TAKEN"
+    assert scalar("SELECT count(*) FROM assignments") == 1
+    assert scalar("SELECT count(*) FROM contracts") == 1
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_one_driver_taps_twice_at_once(login, scalar, attempt):
+    d3 = login("d3")
+    results = race([(d3, ACCEPT), (d3, ACCEPT)])
+    assert sorted(r.status_code for r in results) == [200, 201]
+    assert scalar("SELECT count(*) FROM assignments") == 1
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_one_driver_accepts_two_overlapping_calls_at_once(login, scalar, demo, attempt):
+    other = new_request(login("shipper"), demo).data["request_id"]
+    d3 = login("d3")
+    results = race([(d3, ACCEPT), (d3, f"/api/calls/{other}/accept/")])
+    assert sorted(r.status_code for r in results) == [201, 422]
+    assert codes(next(r for r in results if r.status_code == 422)) == ["OVERLAP"]
+    assert scalar("SELECT count(*) FROM assignments") == 1
+
+
+def test_status_needs_both_signatures_and_goes_in_order(login, scalar):
+    d3, shipper = login("d3"), login("shipper")
+    base = f"/api/assignments/{d3.post(ACCEPT).data['assignment_id']}"
+
+    def move(status):
+        return d3.post(f"{base}/status/", {"status": status})
+
+    contract = d3.get(f"{base}/contract/").data
+    assert (contract["status"], contract["contract_fare_krw"]) == ("PENDING_SIGN", 110000)
+    assert contract["terms"]["cargo"][0]["weight_kg"] == 2000
+    sha = {"content_sha256": contract["content_sha256"]}
+
+    assert move("LOADED").data["code"] == "CONTRACT_NOT_SIGNED"
+    assert shipper.post(f"{base}/contract/sign/", {"content_sha256": "0" * 64}).data["code"] == "STALE_CONTRACT"
+    assert shipper.post(f"{base}/contract/sign/", sha).data["signed_roles"] == ["SHIPPER"]
+    assert move("LOADED").data["code"] == "CONTRACT_NOT_SIGNED"
+    assert scalar("SELECT status FROM requests WHERE request_id='1041'") == "ASSIGNED"
+    assert d3.post(f"{base}/contract/sign/", sha).data["status"] == "SIGNED"
+    assert d3.post(f"{base}/contract/sign/", sha).status_code == 200
+
+    assert move("COMPLETED").data["code"] == "INVALID_STATUS"
+    assert move("LOADED").data["status"] == "LOADED"
+    assert move("LOADED").status_code == 200
+    assert d3.get("/api/me/").data["driver_status"] == "DRIVING"
+    assert move("IN_TRANSIT").data["status"] == "IN_TRANSIT"
+    done = move("COMPLETED").data
+    assert done["status"] == "COMPLETED" and done["completed_at"]
+    assert d3.get("/api/me/").data["driver_status"] == "READY"
+    assert scalar("SELECT count(*) FROM transport_events") == 3
+
+
+@pytest.mark.parametrize(
+    "change, expected",
+    [
+        ("UPDATE drivers SET accepting_calls=false WHERE driver_id='D3'", ["OFF_DUTY"]),
+        ("UPDATE driver_availability SET deadhead_km=30 WHERE driver_id='D3'", []),
+        ("UPDATE driver_availability SET deadhead_km=30.001 WHERE driver_id='D3'", ["DISTANCE_LIMIT"]),
+        ("UPDATE driver_availability SET deadhead_km=NULL WHERE driver_id='D3'", ["MISSING_DATA"]),
+        # 상차 09:00, 접근 15분: 08:45 근무 시작은 통과하고 08:46은 늦다.
+        ("UPDATE driver_availability SET available_from=available_from+interval '45 min' WHERE driver_id='D3'", []),
+        ("UPDATE driver_availability SET available_from=available_from+interval '46 min' WHERE driver_id='D3'", ["TOO_EARLY"]),
+        # 하차 완료 11:00: 근무 종료와 같으면 통과하고 1분 늦으면 제외한다.
+        ("UPDATE driver_availability SET available_to=available_to-interval '60 min' WHERE driver_id='D3'", []),
+        ("UPDATE driver_availability SET available_to=available_to-interval '61 min' WHERE driver_id='D3'", ["TOO_LATE"]),
+        ("UPDATE vehicles SET vehicle_type='COLD' WHERE vehicle_id='V-D3'", ["TYPE"]),
+    ],
+)
+def test_conditions_at_the_boundary(login, change, expected):
+    with connection.cursor() as cursor:
+        cursor.execute(change)
+    response = login("d3").post(ACCEPT)
+    if expected:
+        assert response.status_code == 422, response.data
+        assert codes(response) == expected
+    else:
+        assert response.status_code == 201, response.data

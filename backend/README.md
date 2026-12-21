@@ -1,0 +1,74 @@
+# 이음로 백엔드
+
+Django REST Framework로 만든 기본 배차콜 API입니다. 요청 1041을 직접 배차로 확정하고 서명, 상차, 운송, 하차까지 진행할 수 있습니다.
+
+API 목록은 [docs/API_목록.md](../docs/API_목록.md)에 있습니다. 서버를 켜면 `http://127.0.0.1:8000/api/docs/`에서 직접 호출해 볼 수 있습니다.
+
+## 처음 한 번 준비하기
+
+Ubuntu 24.04 기준입니다. PostgreSQL 16과 PostGIS 3.4에서 확인했습니다.
+
+```sh
+sudo apt install postgresql postgresql-16-postgis-3 python3-venv
+sudo -u postgres psql -d template1 -c "CREATE EXTENSION IF NOT EXISTS postgis" -c "CREATE EXTENSION IF NOT EXISTS btree_gist"
+sudo -u postgres createuser --createdb --pwprompt ieumro
+sudo -u postgres createdb --owner ieumro ieumro
+```
+
+`template1`에 확장 기능을 넣어 두면 시험용 DB에도 자동으로 들어갑니다.
+
+```sh
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+cp .env.example .env
+```
+
+`.env`의 `SECRET_KEY`, `DATABASE_URL`의 비밀번호, `DEMO_PASSWORD`를 바꿉니다. `.env`는 Git에 올리지 않습니다.
+
+```sh
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py seed_demo
+```
+
+## 실행과 시험
+
+```sh
+.venv/bin/python manage.py runserver
+.venv/bin/python -m pytest
+```
+
+시험은 `test_`로 시작하는 별도 DB에서 실행하므로 개발용 데이터를 바꾸지 않습니다.
+
+## 시연 계정
+
+비밀번호는 모두 `.env`의 `DEMO_PASSWORD`입니다.
+
+| 아이디 | 역할 | 확인할 내용 |
+| --- | --- | --- |
+| `shipper` | 화주 | 요청 1041~1043의 주인 |
+| `d3` | 기사 | 1041을 받을 수 있음 |
+| `d1` | 기사 | 1041에서 적재 한도 초과로 거절됨 |
+| `a`, `b`, `c`, `d`, `e`, `f` | 기사 | 1042, 1043에서 사용할 기사 |
+
+시연일은 2026-12-24입니다. 상차 시각이 지나면 콜을 받을 수 없으므로 다시 연습할 때는 날짜를 바꿔 넣습니다.
+
+```sh
+.venv/bin/python manage.py seed_demo --reset --date 2027-01-07
+```
+
+**`--reset`은 요청, 배차, 계약, 화주·기사 계정을 모두 지웁니다.** `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
+
+## 구조
+
+| 파일 | 하는 일 |
+| --- | --- |
+| `dispatch/sql/` | 팀 DB 스키마. 마이그레이션이 그대로 실행 |
+| `dispatch/models.py` | 스키마의 테이블에 연결. Django가 테이블을 만들거나 바꾸지 않음 |
+| `dispatch/services.py` | 등록, 수락, 서명, 상태 변경의 처리 순서 |
+| `dispatch/eligibility.py` | 기사 한 명의 조건 검사 |
+| `dispatch/lanes.py` | 시연 구간 3개의 거리와 주행 시간 |
+| `dispatch/views.py`, `serializers.py` | API 입력과 출력 |
+
+- 선착순 확정, 중복 배차 차단, 계약서 생성은 SQL의 함수와 트리거가 맡습니다. `offers`를 직접 고치지 말고 `services.py`를 거칩니다.
+- 테이블을 바꿀 때는 `dispatch/sql/`의 기존 파일을 고치지 말고 새 SQL과 마이그레이션을 추가합니다. `docs/`의 SQL도 함께 고칩니다.

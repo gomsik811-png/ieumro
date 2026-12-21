@@ -1,0 +1,309 @@
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.db import IntegrityError, connection, transaction
+from django.db.models import F
+from drf_spectacular.utils import extend_schema
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from . import eligibility, services
+from . import serializers as s
+from .errors import Conflict
+from .models import Assignment, Availability, Contract, Driver, Hub, RequestRevision, Shipper, Vehicle
+from .permissions import IsDriver, IsMember, IsShipper, account_id, member
+
+
+def parse(serializer_class, request):
+    serializer = serializer_class(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    return serializer.validated_data
+
+
+def me_data(user):
+    role, person = member(user)
+    data = {"username": user.username, "role": role, "display_name": person and person.display_name}
+    if role == "DRIVER":
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT status FROM v_driver_status WHERE driver_id=%s", [person.driver_id])
+            data.update(accepting_calls=person.accepting_calls, driver_status=cursor.fetchone()[0])
+    return data
+
+
+def check_hubs(data):
+    ids = {data["origin_hub_id"], data["destination_hub_id"]}
+    if len(ids) < 2 or Hub.objects.filter(hub_id__in=ids).count() < 2:
+        raise Conflict("INVALID_HUB", "상차지와 하차지를 확인해 주세요.", status=400)
+
+
+class SignupView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    @extend_schema(tags=["회원"], summary="가입", request=s.SignupSerializer, responses={201: s.MeSerializer})
+    def post(self, request):
+        data = parse(s.SignupSerializer, request)
+        try:
+            with transaction.atomic():
+                user = User.objects.create_user(data["username"], password=data["password"])
+                common = {
+                    "display_name": data["display_name"],
+                    "contact_phone": data.get("phone"),
+                    "account_id": account_id(user),
+                }
+                if data["role"] == "SHIPPER":
+                    Shipper.objects.create(shipper_id=services.new_id("shipper"), **common)
+                else:
+                    # 승인 절차를 정하지 않아 시연에서만 바로 승인한다.
+                    demo = settings.DATA_MODE == "DEMO"
+                    Driver.objects.create(
+                        driver_id=services.new_id("driver"),
+                        approval_status="APPROVED" if demo else "PENDING",
+                        data_mode=settings.DATA_MODE,
+                        **common,
+                    )
+        except IntegrityError as exc:
+            if User.objects.filter(username=data["username"]).exists():
+                raise Conflict("USERNAME_TAKEN", "이미 사용 중인 아이디입니다.") from exc
+            raise
+        return Response(me_data(user), status=201)
+
+
+class LogoutView(APIView):
+    @extend_schema(tags=["회원"], summary="로그아웃", request=s.LogoutSerializer, responses={204: None})
+    def post(self, request):
+        try:
+            token = RefreshToken(parse(s.LogoutSerializer, request)["refresh"])
+        except TokenError as exc:
+            raise Conflict("INVALID_TOKEN", "이미 만료되었거나 잘못된 토큰입니다.", status=400) from exc
+        if str(token.get("user_id")) != account_id(request.user):
+            raise Conflict("INVALID_TOKEN", "이미 만료되었거나 잘못된 토큰입니다.", status=400)
+        token.blacklist()
+        return Response(status=204)
+
+
+class MeView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(tags=["회원"], summary="내 정보", responses=s.MeSerializer)
+    def get(self, request):
+        return Response(me_data(request.user))
+
+
+class HubListView(APIView):
+    @extend_schema(tags=["거점"], summary="거점 목록", responses=s.HubSerializer(many=True))
+    def get(self, request):
+        return Response(s.HubSerializer(Hub.objects.order_by("hub_id"), many=True).data)
+
+
+class RequestListView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="내 요청 목록", responses=s.RequestSerializer(many=True))
+    def get(self, request):
+        rows = (
+            RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+            .filter(request__shipper=request.member, revision=F("request__current_revision"))
+            .order_by("-request__created_at", "-request_id")
+        )
+        return Response(s.RequestSerializer(rows, many=True).data)
+
+    @extend_schema(tags=["화주"], summary="화물 등록", request=s.RequestCreateSerializer, responses={201: s.RequestSerializer})
+    def post(self, request):
+        data = parse(s.RequestCreateSerializer, request)
+        check_hubs(data)
+        created = services.create_request(request.member, data)
+        return Response(s.RequestSerializer(services.current_revision(created)).data, status=201)
+
+
+class RequestDetailView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="요청 상세", responses=s.RequestSerializer)
+    def get(self, request, request_id):
+        row = (
+            RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+            .filter(request_id=request_id, request__shipper=request.member, revision=F("request__current_revision"))
+            .first()
+        )
+        if row is None:
+            raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+        return Response(s.RequestSerializer(row).data)
+
+
+class RequestCancelView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="확정 전 취소", request=None, responses=s.RequestSerializer)
+    def post(self, request, request_id):
+        row = services.cancel_request(request_id, request.member)
+        return Response(s.RequestSerializer(services.current_revision(row)).data)
+
+
+class DriverMeView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(tags=["기사"], summary="콜 받기 켜기·끄기", request=s.DriverUpdateSerializer, responses=s.MeSerializer)
+    def patch(self, request):
+        data = parse(s.DriverUpdateSerializer, request)
+        Driver.objects.filter(pk=request.member.pk).update(**data)
+        return Response(me_data(request.user))
+
+
+class AvailabilityView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(tags=["기사"], summary="내 운행 정보", responses=s.AvailabilitySerializer(many=True))
+    def get(self, request):
+        rows = request.member.availabilities.select_related("vehicle").order_by("available_from", "availability_id")
+        return Response(s.AvailabilitySerializer(rows, many=True).data)
+
+    @extend_schema(
+        tags=["기사"], summary="운행 정보 등록", request=s.AvailabilitySerializer, responses={201: s.AvailabilitySerializer}
+    )
+    def post(self, request):
+        data = parse(s.AvailabilitySerializer, request)
+        check_hubs(data)
+        with transaction.atomic():
+            row = Availability.objects.create(
+                availability_id=services.new_id("av"),
+                driver=request.member,
+                vehicle=self.vehicle(request.member, data.pop("vehicle")),
+                data_mode=request.member.data_mode,
+                **data,
+            )
+        return Response(s.AvailabilitySerializer(row).data, status=201)
+
+    @staticmethod
+    def vehicle(driver, data):
+        vehicle, created = Vehicle.objects.get_or_create(
+            plate_no=data["plate_no"], defaults={"vehicle_id": services.new_id("vehicle"), **data}
+        )
+        if created:
+            return vehicle
+        others = Availability.objects.filter(vehicle=vehicle).exclude(driver=driver).exists()
+        if others or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"]):
+            raise Conflict("VEHICLE_MISMATCH", "이미 다른 정보로 등록된 차량번호입니다.")
+        return vehicle
+
+
+class CallListView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="콜 목록",
+        description="직접 배차로 모집 중인 요청입니다. 받을 수 없는 콜은 can_accept가 false이고 사유가 붙습니다.",
+        responses=s.CallSerializer(many=True),
+    )
+    def get(self, request):
+        rows = []
+        for revision, result in services.list_calls(request.member):
+            revision.can_accept = result.ok
+            revision.reasons = eligibility.describe(result.reasons)
+            rows.append(revision)
+        return Response(s.CallSerializer(rows, many=True).data)
+
+
+def assignment_data(assignment):
+    assignment.revision = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").get(
+        request_id=assignment.request_id, revision=assignment.request_revision
+    )
+    return s.AssignmentSerializer(assignment).data
+
+
+class CallAcceptView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="콜 수락",
+        description="먼저 처리된 1명만 확정됩니다. 같은 기사가 다시 보내면 200과 기존 배차를 돌려줍니다.",
+        request=None,
+        responses={
+            201: s.AssignmentSerializer,
+            200: s.AssignmentSerializer,
+            409: s.ErrorSerializer,
+            422: s.NotEligibleSerializer,
+        },
+    )
+    def post(self, request, request_id):
+        assignment, created = services.accept_call(request_id, request.member)
+        assignment = find_assignment(request, assignment.assignment_id)
+        return Response(assignment_data(assignment), status=201 if created else 200)
+
+
+def my_assignments(request):
+    rows = Assignment.objects.select_related("request", "driver", "vehicle")
+    if request.role == "DRIVER":
+        return rows.filter(driver=request.member)
+    return rows.filter(request__shipper=request.member)
+
+
+def find_assignment(request, assignment_id):
+    row = my_assignments(request).filter(assignment_id=assignment_id).first()
+    if row is None:
+        raise Conflict("ASSIGNMENT_NOT_FOUND", "배차를 찾을 수 없습니다.", status=404)
+    return row
+
+
+class AssignmentListView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(
+        tags=["배차"], summary="내 배차 목록", description="화주는 자기 요청의 배차, 기사는 자기 운송", responses=s.AssignmentSerializer(many=True)
+    )
+    def get(self, request):
+        return Response([assignment_data(a) for a in my_assignments(request).order_by("-assigned_at")])
+
+
+class AssignmentDetailView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(tags=["배차"], summary="배차 상세", responses=s.AssignmentSerializer)
+    def get(self, request, assignment_id):
+        return Response(assignment_data(find_assignment(request, assignment_id)))
+
+
+class AssignmentStatusView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["배차"],
+        summary="운송 상태 변경",
+        description="LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다.",
+        request=s.StatusSerializer,
+        responses={200: s.AssignmentSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, assignment_id):
+        status = parse(s.StatusSerializer, request)["status"]
+        services.change_status(find_assignment(request, assignment_id), status)
+        return Response(assignment_data(find_assignment(request, assignment_id)))
+
+
+class ContractView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(tags=["계약"], summary="계약서 보기", responses=s.ContractSerializer)
+    def get(self, request, assignment_id):
+        assignment = find_assignment(request, assignment_id)
+        contract = Contract.objects.filter(assignment=assignment).exclude(status="SUPERSEDED").get()
+        return Response(s.ContractSerializer(contract).data)
+
+
+class ContractSignView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(
+        tags=["계약"],
+        summary="계약서 서명",
+        request=s.SignSerializer,
+        responses={200: s.ContractSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, assignment_id):
+        sha = parse(s.SignSerializer, request)["content_sha256"]
+        assignment = find_assignment(request, assignment_id)
+        contract = services.sign_contract(assignment, request.role, account_id(request.user), sha)
+        return Response(s.ContractSerializer(contract).data)
