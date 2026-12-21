@@ -128,6 +128,7 @@ ieumro/
 | [추천 입출력 규격 v1 검토안](docs/추천_입출력_규격.md) | 서버와 추천 함수가 주고받는 값, [1042번 검증과 실행 방법](model/IO_CHECKS.md) |
 | [기사 조건 검사와 시간대 비교](docs/기사_조건_시간대_비교.md) | 3개 요청·7개 시각·56건의 판정 근거와 [비교 화면](model/fixtures/slots/시간대비교.html), [화주 응답 예시](model/fixtures/slots/shipper.json) |
 | [기사 등급별 공개와 재매칭](docs/등급별_공개_재매칭.md) | 1042번의 [단계별 재생 화면](model/fixtures/dispatch/등급별공개.html), 동시 수락 8개 사례와 서버 연동 방법 |
+| [혼적 검사와 수락 후 재계산](docs/혼적_검사_계산.md) | 시나리오 6의 [수락 전후 비교 화면](model/fixtures/consolidation/혼적검사.html), [중량·시간 검사표](model/fixtures/consolidation/limits.svg), 수락 경합 5건 |
 | [거점 데이터 분석](docs/거점데이터_컬럼_결측치_분석.md) | 공개 거점 자료의 컬럼과 결측치 |
 
 백엔드 실행 방법은 [backend/README.md](backend/README.md)에 있습니다. 화면 실행 방법은 첫 코드가 올라올 때 추가합니다.
