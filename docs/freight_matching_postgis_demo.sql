@@ -1,4 +1,4 @@
--- 화물 등급별 공개 매칭 v0.4 시연 / 먼저 freight_matching_postgis.sql(v0.4)을 설치한다.
+-- 이음로 DB v0.5 시연. 신규 설치 또는 v0.4 이관 후 실행한다.
 -- PostgreSQL에서 전체 실행. 마지막에 ROLLBACK 하므로 시연용 주문과 차량은 남지 않는다.
 -- 시간·거리·운임·부피는 시연을 위해 가정했다. 실제 지도 또는 외부 API를 호출하지 않는다.
 -- SQL 도구에서 오류로 중단되면 같은 연결에서 ROLLBACK 후 오류를 확인한다.
@@ -279,21 +279,76 @@ INSERT INTO match_runs(run_id,request_id,revision,pickup_at,evaluated_at,match_m
 SELECT v.run,v.req,1,r.selected_pickup_at,'2026-12-24 09:00+09','INITIAL','SCORE','score-v1.1',v.cnt,'DEMO'
 FROM (VALUES ('ex-cr1','ex-c1',3),('ex-cr2','ex-c2',1),('ex-cr3','ex-c3',2),('ex-cr4','ex-c4',1)) v(run,req,cnt)
 JOIN request_revisions r ON r.request_id=v.req AND r.revision=1;
+-- 기사 근무에 등록된 선호값을 평가 당시 값으로 복사한다. 0분과 미확인을 구분한다.
+WITH evaluated(run_id,driver_id,availability_id,eligible,codes,rank,state,score,grade,parts,reasons,remaining,slack) AS (
+    VALUES
+    ('ex-cr1','ex-B','ex-avB',true,'{}'::text[],1,'EMPTY',91.5,'A',
+     '{"state":40,"distance":17.5,"slack":20,"load":4,"preference":10}'::jsonb,ARRAY['빈 차','운송 후 여유 150분'],150,150),
+    ('ex-cr1','ex-A','ex-avA',true,'{}',2,'EMPTY',67.3,'B',
+     '{"state":40,"distance":21.6667,"slack":1.6667,"load":4,"preference":0}',ARRAY['빈 차','상차지까지 4km'],10,10),
+    ('ex-cr1','ex-H','ex-avH',true,'{}',3,'DRIVING',29.8,'C',
+     '{"state":10,"distance":3.3333,"slack":7.5,"load":4,"preference":5}',ARRAY['적재율 80%'],45,45),
+    ('ex-cr1','ex-far-d','ex-avF',false,ARRAY['DISTANCE_LIMIT'],NULL,'EMPTY',NULL,NULL,NULL,'{}',180,180),
+    ('ex-cr2','ex-A','ex-avA',true,'{}',1,'EMPTY',77.3,'A',
+     '{"state":40,"distance":21.6667,"slack":11.6667,"load":4,"preference":0}',ARRAY['빈 차','상차지까지 4km'],70,70),
+    ('ex-cr3','ex-B','ex-avB',true,'{}',1,'EMPTY',76.5,'A',
+     '{"state":40,"distance":17.5,"slack":5,"load":4,"preference":10}',ARRAY['빈 차','선호 도착지'],30,30),
+    ('ex-cr4','ex-B','ex-avB',true,'{}',1,'EMPTY',76.5,'A',
+     '{"state":40,"distance":17.5,"slack":5,"load":4,"preference":10}',ARRAY['빈 차','선호 도착지'],30,30)
+)
 INSERT INTO match_candidates(run_id,driver_id,availability_id,vehicle_id,eligible,reason_codes,feature_snapshot,rank,
-                             driver_state,model_score,grade,score_parts,recommend_reasons,deadhead_km,approach_min,remaining_min,load_ratio) VALUES
- ('ex-cr1','ex-B','ex-avB','ex-vB',true,'{}','{}',1,'EMPTY',91.5,'A',
-  '{"state":40,"distance":17.5,"slack":20,"load":4,"preference":10}',ARRAY['빈 차','운송 후 여유 150분'],9,20,150,0.8),
- ('ex-cr1','ex-A','ex-avA','ex-vA',true,'{}','{}',2,'EMPTY',67.3,'B',
-  '{"state":40,"distance":21.6667,"slack":1.6667,"load":4,"preference":0}',ARRAY['빈 차','상차지까지 4km'],4,10,10,0.8),
- ('ex-cr1','ex-H','ex-avH','ex-vH',true,'{}','{}',3,'DRIVING',29.8,'C',
-  '{"state":10,"distance":3.3333,"slack":7.5,"load":4,"preference":5}',ARRAY['적재율 80%'],26,35,45,0.8),
- ('ex-cr1','ex-far-d','ex-avF','ex-vF',false,ARRAY['DISTANCE_LIMIT'],'{}',NULL,NULL,NULL,NULL,NULL,'{}',40,60,NULL,0.8),
- ('ex-cr2','ex-A','ex-avA','ex-vA',true,'{}','{}',1,'EMPTY',77.3,'A',
-  '{"state":40,"distance":21.6667,"slack":11.6667,"load":4,"preference":0}','{}',4,10,70,0.8),
- ('ex-cr3','ex-B','ex-avB','ex-vB',true,'{}','{}',1,'EMPTY',76.5,'A',
-  '{"state":40,"distance":17.5,"slack":5,"load":4,"preference":10}','{}',9,20,30,0.8),
- ('ex-cr4','ex-B','ex-avB','ex-vB',true,'{}','{}',1,'EMPTY',76.5,'A',
-  '{"state":40,"distance":17.5,"slack":5,"load":4,"preference":10}','{}',9,20,30,0.8);
+          driver_state,model_score,grade,score_parts,recommend_reasons,deadhead_km,approach_min,remaining_min,load_ratio,prefers_destination)
+SELECT e.run_id,e.driver_id,e.availability_id,a.vehicle_id,e.eligible,e.codes,
+       jsonb_build_object('schema_version','recommendation.v1','purpose','SELECTED',
+            'weight_kg',r.weight_kg,'capacity_kg',v.capacity_kg,'slack_min',e.slack,
+            'by_availability',jsonb_build_object(a.availability_id,e.codes),
+            'available_from',a.available_from,'available_to',a.available_to,'delivery_deadline_at',r.delivery_deadline_at,
+            'expected_unload_at',m.pickup_at+make_interval(mins=>r.load_min+r.drive_min+r.unload_min),
+            'next_pickup_at',NULL,'transfer_min',NULL,'has_overlap',false),
+       e.rank,e.state,e.score,e.grade,e.parts,e.reasons,a.deadhead_km,a.approach_min,e.remaining,
+       r.weight_kg::numeric/v.capacity_kg,a.prefers_destination
+FROM evaluated e JOIN driver_availability a USING(availability_id,driver_id)
+JOIN vehicles v USING(vehicle_id) JOIN match_runs m USING(run_id)
+JOIN request_revisions r ON (r.request_id,r.revision)=(m.request_id,m.revision);
+
+-- 4-0. 11시 상차의 별도 미리보기. 배송 후 근무 150분, 다음 예약까지 이동을 빼면 10분.
+INSERT INTO match_runs(run_id,request_id,revision,pickup_at,evaluated_at,match_mode,policy,model_version,eligible_count,data_mode)
+SELECT 'ex-preview',request_id,revision,pickup_at,evaluated_at,match_mode,policy,model_version,1,data_mode
+  FROM match_runs WHERE run_id='ex-cr1';
+INSERT INTO match_candidates(run_id,driver_id,availability_id,vehicle_id,eligible,feature_snapshot,rank,
+                             driver_state,model_score,grade,score_parts,recommend_reasons,deadhead_km,approach_min,
+                             remaining_min,load_ratio,prefers_destination)
+SELECT 'ex-preview',driver_id,availability_id,vehicle_id,true,
+       feature_snapshot || jsonb_build_object('purpose','PREVIEW','slack_min',10,
+               'next_pickup_at','2026-12-24T15:30:00+09:00','transfer_min',20),
+       1,'RESERVED',58.2,'B','{"state":25,"distance":17.5,"slack":1.6666667,"load":4,"preference":10}',
+       ARRAY['선호 도착지','적재율 80%'],deadhead_km,approach_min,remaining_min,load_ratio,prefers_destination
+  FROM match_candidates WHERE run_id='ex-cr1' AND driver_id='ex-B';
+
+DO $snapshot$
+BEGIN
+    IF (SELECT (remaining_min,snapshot_slack_min(feature_snapshot),model_score,grade) FROM match_candidates
+         WHERE run_id='ex-preview') IS DISTINCT FROM (150,10::bigint,58.2,'B'::text)
+       OR (SELECT array_agg(prefers_destination ORDER BY rank) FROM match_candidates WHERE run_id='ex-cr1' AND eligible)
+          IS DISTINCT FROM ARRAY[true,false,NULL] THEN RAISE EXCEPTION '여유 또는 선호 구분 오류'; END IF;
+    BEGIN
+        PERFORM send_offers('ex-preview','2026-12-24 09:15+09','2026-12-24 09:05+09');
+        RAISE EXCEPTION '미리보기 발송 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'PREVIEW_ONLY%' THEN RAISE; END IF; END;
+    BEGIN
+        UPDATE match_candidates SET feature_snapshot='{}' WHERE run_id='ex-preview';
+        RAISE EXCEPTION '빈 평가 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'INVALID_SNAPSHOT%' THEN RAISE; END IF; END;
+    BEGIN
+        UPDATE match_candidates SET score_parts=jsonb_set(score_parts,'{slack}','null') WHERE run_id='ex-preview';
+        RAISE EXCEPTION '항목 점수 null 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'INVALID_SCORE_PART%' THEN RAISE; END IF; END;
+    BEGIN
+        UPDATE match_candidates SET model_score=90 WHERE run_id='ex-cr1' AND NOT eligible;
+        RAISE EXCEPTION '탈락 후보 점수 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'REJECTED_CANDIDATE%' THEN RAISE; END IF; END;
+    RAISE NOTICE 'PASS 150분과 10분 분리, 선호 3상태, 미리보기 발송·빈 입력·무효 점수 차단';
+END $snapshot$;
 
 DO $broadcast$
 DECLARE
@@ -306,7 +361,7 @@ BEGIN
     -- 4-1. 거리 기준과 콜 받기
     BEGIN
         UPDATE match_candidates SET eligible=true,reason_codes='{}',rank=4,driver_state='EMPTY',model_score=69.0,grade='B',
-               score_parts='{"state":40,"distance":0,"slack":20,"load":4,"preference":5}' WHERE run_id='ex-cr1' AND driver_id='ex-far-d';
+               feature_snapshot=jsonb_set(feature_snapshot,'{by_availability,ex-avF}','[]'), score_parts='{"state":40,"distance":0,"slack":20,"load":4,"preference":5}' WHERE run_id='ex-cr1' AND driver_id='ex-far-d';
         PERFORM send_offers('ex-cr1',due,sent);
         RAISE EXCEPTION '거리 기준을 넘은 기사에게 제안함';
     EXCEPTION WHEN raise_exception THEN
@@ -384,8 +439,8 @@ BEGIN
     RAISE NOTICE 'PASS 공개 전에 콜 받기를 끈 기사 제외';
 
     BEGIN
-        UPDATE match_runs SET policy='DISTANCE',fallback_reason='점수 계산 실패' WHERE run_id='ex-cr1';
-        UPDATE match_candidates SET grade=NULL,model_score=NULL,score_parts=NULL WHERE run_id='ex-cr1';
+        UPDATE match_runs SET policy='DISTANCE',model_version=NULL,fallback_reason='SCORE_UNAVAILABLE' WHERE run_id='ex-cr1';
+        UPDATE match_candidates SET grade=NULL,model_score=NULL,score_parts=NULL,recommend_reasons='{}' WHERE run_id='ex-cr1';
         PERFORM send_offers('ex-cr1',due,sent);
         IF (SELECT count(*) FROM offers WHERE run_id='ex-cr1' AND open_at=sent)<>3 THEN RAISE EXCEPTION '거리순 전환 오류'; END IF;
         RAISE EXCEPTION 'UNDO_CASE';
@@ -394,7 +449,7 @@ BEGIN
 
     -- 4-3. 등급 순서대로 공개한다. A는 다른 요청 c2에서는 A등급이라 바로 제안을 받는다.
     n:=send_offers('ex-cr1',due,sent);
-    IF n<>3 OR (SELECT count(*) FROM offers WHERE request_id='ex-c1' AND response='PENDING')<>3
+    IF EXISTS (SELECT FROM offer_training_examples WHERE run_id='ex-cr1') OR n<>3 OR (SELECT count(*) FROM offers WHERE request_id='ex-c1' AND response='PENDING')<>3
        OR (SELECT count(DISTINCT (offered_at,expires_at)) FROM offers WHERE run_id='ex-cr1')<>1
        OR (SELECT status FROM requests WHERE request_id='ex-c1')<>'OFFERING' THEN RAISE EXCEPTION '제안 저장 오류'; END IF;
     PERFORM send_offers('ex-cr2',due,sent);
@@ -448,10 +503,16 @@ BEGIN
 
     -- 4-5. 거절해도 나머지 제안은 유지하고, 공개된 기사가 모두 거절했으므로 다음 등급을 바로 연다. 모두 끝나면 보류한다.
     UPDATE driver_availability SET deadhead_km=20 WHERE availability_id='ex-avF';
-    INSERT INTO match_candidates(run_id,driver_id,availability_id,vehicle_id,eligible,feature_snapshot,rank,driver_state,model_score,grade,
-                                 score_parts,deadhead_km,approach_min,remaining_min,load_ratio)
-    VALUES ('ex-cr3','ex-far-d','ex-avF','ex-vF',true,'{}',2,'EMPTY',67.3,'B',
-            '{"state":40,"distance":8.3333,"slack":10,"load":4,"preference":5}',20,30,60,0.8);
+    INSERT INTO match_candidates(run_id,driver_id,availability_id,vehicle_id,eligible,feature_snapshot,rank,driver_state,
+                                 model_score,grade,score_parts,recommend_reasons,deadhead_km,approach_min,remaining_min,load_ratio,prefers_destination)
+    SELECT 'ex-cr3',driver_id,availability_id,vehicle_id,true,
+           jsonb_build_object('schema_version','recommendation.v1','purpose','SELECTED','weight_kg',800,
+               'capacity_kg',1000,'slack_min',60,'by_availability',jsonb_build_object(availability_id,'[]'::jsonb),
+               'available_from',available_from,'available_to',available_to,'expected_unload_at','2026-12-24T17:00:00+09:00',
+               'delivery_deadline_at',NULL,'next_pickup_at',NULL,'transfer_min',NULL,'has_overlap',false),
+           2,'EMPTY',67.3,'B','{"state":40,"distance":8.3333,"slack":10,"load":4,"preference":5}',
+           ARRAY['빈 차','적재율 80%'],deadhead_km,approach_min,60,0.8,prefers_destination
+      FROM driver_availability WHERE availability_id='ex-avF';
     PERFORM send_offers('ex-cr3',due,sent);
     SELECT result_code INTO code FROM respond_offer('ex-cr3:ex-B','ex-B','REJECTED',sent+interval '20 seconds');
     IF code<>'REJECTED' OR (SELECT response FROM offers WHERE offer_id='ex-cr3:ex-far-d')<>'PENDING'
@@ -523,4 +584,32 @@ SET CONSTRAINTS ALL IMMEDIATE;
 SELECT driver_id AS "기사",response AS "응답",cancel_reason AS "마감_사유",
        c.model_score AS "점수",c.grade AS "등급",open_at AS "공개",closed_at AS "마감"
   FROM offers JOIN match_candidates c USING(run_id,driver_id) WHERE request_id='ex-c1' ORDER BY c.rank;
+DO $history$
+BEGIN
+    IF (SELECT count(*) FROM offer_training_examples WHERE request_id IN ('ex-c1','ex-c2','ex-c3','ex-c4'))<>2
+       OR NOT EXISTS (SELECT FROM offer_training_examples WHERE offer_id='ex-cr1:ex-A' AND label=1 AND response_sec=20
+                      AND prefers_destination IS FALSE AND slack_min=10 AND remaining_min=10 AND dispatch_mode='AUTO')
+       OR NOT EXISTS (SELECT FROM offer_training_examples WHERE offer_id='ex-cr3:ex-B' AND label=0 AND prefers_destination)
+       OR EXISTS (SELECT FROM auto_training_examples WHERE run_id IN ('ex-cr1','ex-cr3')) THEN
+        RAISE EXCEPTION '학습 행 또는 실측 분리 오류';
+    END IF;
+    BEGIN
+        UPDATE match_candidates SET prefers_destination=true WHERE run_id='ex-cr1' AND driver_id='ex-A';
+        RAISE EXCEPTION '확정 평가 수정 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'EVALUATION_LOCKED%' THEN RAISE; END IF; END;
+    BEGIN
+        UPDATE match_runs SET model_version='changed' WHERE run_id='ex-cr1';
+        RAISE EXCEPTION '확정 버전 수정 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'EVALUATION_LOCKED%' THEN RAISE; END IF; END;
+    BEGIN
+        DELETE FROM offers WHERE offer_id='ex-cr3:ex-B';
+        RAISE EXCEPTION '거절 이력 삭제 허용';
+    EXCEPTION WHEN check_violation THEN IF SQLERRM NOT LIKE 'PUBLICATION_LOCKED%' THEN RAISE; END IF; END;
+    RAISE NOTICE 'PASS 수락 1·거절 0, 취소·만료 제외, 평가 당시 값과 버전 보존';
+END $history$;
+
+SELECT driver_id,remaining_min,snapshot_slack_min(feature_snapshot) AS slack_min,model_score,grade
+FROM match_candidates WHERE run_id='ex-preview';
+SELECT offer_id,run_id,dispatch_mode,label,prefers_destination,remaining_min,slack_min,response_sec
+FROM offer_training_examples WHERE request_id IN ('ex-c1','ex-c2','ex-c3','ex-c4') ORDER BY offer_id;
 ROLLBACK;

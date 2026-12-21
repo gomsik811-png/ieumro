@@ -120,7 +120,8 @@ ieumro/
 | [기술스택](docs/기술스택.md) | 선정한 기술과 이유, 다른 방안, 구성도, 만드는 순서 |
 | [공통 데이터 명세서](docs/공통_데이터_명세서.md) | 테이블과 컬럼, 상태와 사유 코드 |
 | [논리 테이블](docs/화물매칭_논리테이블.md) | 테이블 구성과 관계 |
-| [DB 스키마 초안](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
+| [DB 설치와 이관](docs/DB_설치와_이관.md) | v0.5 신규 설치, v0.4 이관, 시연 실행 방법 |
+| [DB 스키마 v0.5](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
 | [시연 데이터](docs/freight_matching_postgis_demo.sql) | 스키마 설치 후 실행하는 가상 시연. 끝나면 데이터를 되돌림 |
 | [기사 점수 알고리즘 설계](docs/기사점수_알고리즘_설계.md) | 점수 계산 절차와 경계값 |
 | [거점 데이터 분석](docs/거점데이터_컬럼_결측치_분석.md) | 공개 거점 자료의 컬럼과 결측치 |
