@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, connection, transaction
-from django.db.models import F
+from django.db.models import F, Prefetch
 from drf_spectacular.utils import extend_schema
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -12,7 +12,16 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import eligibility, services
 from . import serializers as s
 from .errors import Conflict
-from .models import Assignment, Availability, Contract, Driver, Hub, RequestRevision, Shipper, Vehicle
+from .models import (
+    Assignment,
+    Availability,
+    Contract,
+    Driver,
+    Hub,
+    RequestRevision,
+    Shipper,
+    Vehicle,
+)
 from .permissions import IsDriver, IsMember, IsShipper, account_id, member
 
 
@@ -30,6 +39,43 @@ def me_data(user):
             cursor.execute("SELECT status FROM v_driver_status WHERE driver_id=%s", [person.driver_id])
             data.update(accepting_calls=person.accepting_calls, driver_status=cursor.fetchone()[0])
     return data
+
+
+def with_signing(rows):
+    """배차마다 지금 유효한 계약의 상태와 서명한 쪽을 붙인다."""
+    current = Contract.objects.exclude(status="SUPERSEDED").prefetch_related("signatures")
+    return rows.prefetch_related(Prefetch("contracts", current, to_attr="current_contracts"))
+
+
+def add_signing(assignment):
+    contract = assignment.current_contracts[0]
+    assignment.contract_status = contract.status
+    assignment.signed_roles = sorted(x.signer_role for x in contract.signatures.all())
+    return assignment
+
+
+def request_data(request, request_id=None):
+    """화주의 요청들. 배차된 요청에는 배차 번호와 서명 상태를 붙인다."""
+    rows = (
+        RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+        .filter(request__shipper=request.member, revision=F("request__current_revision"))
+        .order_by("-request__created_at", "-request_id")
+    )
+    if request_id is not None:
+        rows = rows.filter(request_id=request_id)
+    rows = list(rows)
+    found = with_signing(Assignment.objects.filter(request_id__in=[r.request_id for r in rows]))
+    assignments = {a.request_id: add_signing(a) for a in found}
+    for row in rows:
+        row.assignment = assignments.get(row.request_id)
+    return s.RequestSerializer(rows, many=True).data
+
+
+def one_request(request, request_id):
+    rows = request_data(request, request_id)
+    if not rows:
+        raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+    return rows[0]
 
 
 def check_hubs(data):
@@ -103,19 +149,20 @@ class RequestListView(APIView):
 
     @extend_schema(tags=["화주"], summary="내 요청 목록", responses=s.RequestSerializer(many=True))
     def get(self, request):
-        rows = (
-            RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
-            .filter(request__shipper=request.member, revision=F("request__current_revision"))
-            .order_by("-request__created_at", "-request_id")
-        )
-        return Response(s.RequestSerializer(rows, many=True).data)
+        return Response(request_data(request))
 
-    @extend_schema(tags=["화주"], summary="화물 등록", request=s.RequestCreateSerializer, responses={201: s.RequestSerializer})
+    @extend_schema(
+        tags=["화주"],
+        summary="화물 등록",
+        description="같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다.",
+        request=s.RequestCreateSerializer,
+        responses={201: s.RequestSerializer, 200: s.RequestSerializer},
+    )
     def post(self, request):
         data = parse(s.RequestCreateSerializer, request)
         check_hubs(data)
-        created = services.create_request(request.member, data)
-        return Response(s.RequestSerializer(services.current_revision(created)).data, status=201)
+        row, created = services.create_request(request.member, data)
+        return Response(one_request(request, row.request_id), status=201 if created else 200)
 
 
 class RequestDetailView(APIView):
@@ -123,14 +170,7 @@ class RequestDetailView(APIView):
 
     @extend_schema(tags=["화주"], summary="요청 상세", responses=s.RequestSerializer)
     def get(self, request, request_id):
-        row = (
-            RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
-            .filter(request_id=request_id, request__shipper=request.member, revision=F("request__current_revision"))
-            .first()
-        )
-        if row is None:
-            raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
-        return Response(s.RequestSerializer(row).data)
+        return Response(one_request(request, request_id))
 
 
 class RequestCancelView(APIView):
@@ -138,8 +178,8 @@ class RequestCancelView(APIView):
 
     @extend_schema(tags=["화주"], summary="확정 전 취소", request=None, responses=s.RequestSerializer)
     def post(self, request, request_id):
-        row = services.cancel_request(request_id, request.member)
-        return Response(s.RequestSerializer(services.current_revision(row)).data)
+        services.cancel_request(request_id, request.member)
+        return Response(one_request(request, request_id))
 
 
 class DriverMeView(APIView):
@@ -203,15 +243,24 @@ class CallListView(APIView):
         for revision, result in services.list_calls(request.member):
             revision.can_accept = result.ok
             revision.reasons = eligibility.describe(result.reasons)
+            revision.fit = result.fit(revision)
             rows.append(revision)
         return Response(s.CallSerializer(rows, many=True).data)
 
 
-def assignment_data(assignment):
-    assignment.revision = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").get(
-        request_id=assignment.request_id, revision=assignment.request_revision
+def assignment_data(assignments):
+    found = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").filter(
+        request_id__in=[a.request_id for a in assignments]
     )
-    return s.AssignmentSerializer(assignment).data
+    revisions = {(r.request_id, r.revision): r for r in found}
+    for assignment in assignments:
+        add_signing(assignment)
+        assignment.revision = revisions[assignment.request_id, assignment.request_revision]
+    return s.AssignmentSerializer(assignments, many=True).data
+
+
+def one_assignment(request, assignment_id):
+    return assignment_data([find_assignment(request, assignment_id)])[0]
 
 
 class CallAcceptView(APIView):
@@ -231,12 +280,11 @@ class CallAcceptView(APIView):
     )
     def post(self, request, request_id):
         assignment, created = services.accept_call(request_id, request.member)
-        assignment = find_assignment(request, assignment.assignment_id)
-        return Response(assignment_data(assignment), status=201 if created else 200)
+        return Response(one_assignment(request, assignment.assignment_id), status=201 if created else 200)
 
 
 def my_assignments(request):
-    rows = Assignment.objects.select_related("request", "driver", "vehicle")
+    rows = with_signing(Assignment.objects.select_related("request", "driver", "vehicle"))
     if request.role == "DRIVER":
         return rows.filter(driver=request.member)
     return rows.filter(request__shipper=request.member)
@@ -256,7 +304,7 @@ class AssignmentListView(APIView):
         tags=["배차"], summary="내 배차 목록", description="화주는 자기 요청의 배차, 기사는 자기 운송", responses=s.AssignmentSerializer(many=True)
     )
     def get(self, request):
-        return Response([assignment_data(a) for a in my_assignments(request).order_by("-assigned_at")])
+        return Response(assignment_data(list(my_assignments(request).order_by("-assigned_at"))))
 
 
 class AssignmentDetailView(APIView):
@@ -264,7 +312,7 @@ class AssignmentDetailView(APIView):
 
     @extend_schema(tags=["배차"], summary="배차 상세", responses=s.AssignmentSerializer)
     def get(self, request, assignment_id):
-        return Response(assignment_data(find_assignment(request, assignment_id)))
+        return Response(one_assignment(request, assignment_id))
 
 
 class AssignmentStatusView(APIView):
@@ -280,7 +328,7 @@ class AssignmentStatusView(APIView):
     def post(self, request, assignment_id):
         status = parse(s.StatusSerializer, request)["status"]
         services.change_status(find_assignment(request, assignment_id), status)
-        return Response(assignment_data(find_assignment(request, assignment_id)))
+        return Response(one_assignment(request, assignment_id))
 
 
 class ContractView(APIView):

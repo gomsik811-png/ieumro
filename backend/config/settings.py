@@ -11,6 +11,8 @@ SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])
 CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
+# 화면이 휴대폰 시계 대신 서버 시각으로 남은 시간을 계산한다.
+CORS_EXPOSE_HEADERS = ["Date"]
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -64,7 +66,10 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "기본 배차콜 API. 주문, 기사, 운임은 모두 시연용 가상 값입니다.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
-    "ENUM_NAME_OVERRIDES": {"VehicleTypeEnum": "dispatch.serializers.VEHICLE_TYPES"},
+    "ENUM_NAME_OVERRIDES": {
+        "VehicleTypeEnum": "dispatch.serializers.VEHICLE_TYPES",
+        "RoleEnum": "dispatch.serializers.ROLES",
+    },
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
 }
 

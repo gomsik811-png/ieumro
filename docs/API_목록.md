@@ -5,7 +5,7 @@
 | 작성일 | 2026-12-21 |
 | 담당 | 류현우 |
 | 범위 | 1단계 기본 배차콜. 상차 전에 서명이 필요해 계약서 보기와 서명도 포함 |
-| 상태 | 화면과 맞추기 전 초안. 1~5장의 API는 구현하고 시험함 |
+| 상태 | 이수성의 1단계 화면 요청 6가지를 반영함(2026-12-21). 1~5장의 API는 구현하고 시험함 |
 
 항목의 자세한 형식은 서버를 켠 뒤 `/api/docs/`에서 확인합니다. 실행 방법은 [backend/README.md](../backend/README.md)에 있습니다.
 
@@ -27,6 +27,17 @@
 ```
 
 입력 오류(`INVALID_INPUT`)에는 `reasons` 대신 항목별 오류인 `fields`가 붙습니다.
+
+서버 시각은 응답의 `Date` 헤더에서 읽습니다. 웹과 앱에서 읽을 수 있게 허용해 두었습니다.
+
+### 요청과 콜의 공통 모양
+
+요청(2장), 콜(3장), 배차 안의 `request`(4장)는 아래 값을 똑같이 씁니다.
+
+- `request_id`, `revision`, `status`, `dispatch_mode`, `origin`, `destination`
+- `required_type`, `cargo_category`, `weight_kg`, `volume_m3`, `allow_consolidation`
+- `preferred_at`, `latest_at`, `pickup_at`(지금 적용된 상차 시각), `delivery_deadline_at`
+- `load_min`, `drive_min`, `unload_min`, `total_min`, `route_km`, `fare_krw`, `fare_per_km`(소수 첫째 자리까지)
 
 ## 1. 회원
 
@@ -62,8 +73,17 @@
   "load_min": 20,
   "unload_min": 20,
   "fare_krw": 110000,
-  "dispatch_mode": "DIRECT"
+  "dispatch_mode": "DIRECT",
+  "submission_id": "6f1c0f5e-2d0b-4b8e-9a53-1f0f4c0b7a11"
 }
+```
+
+`submission_id`는 등록 화면을 열 때 한 번 만들고, 응답이 없어 다시 보낼 때도 같은 값을 씁니다. 처음이면 201, 같은 번호가 이미 있으면 200과 처음 등록한 요청이 옵니다. 이때 바뀐 입력값은 반영하지 않으므로, 내용을 고쳐 새로 등록할 때는 새 번호를 만듭니다. 번호를 보내지 않으면 매번 새로 등록됩니다.
+
+목록, 상세, 등록, 취소의 응답에는 공통 모양에 `assignment`가 더 붙습니다. 배차 전이면 `null`입니다.
+
+```json
+{"assignment": {"assignment_id": "asg-…", "contract_status": "PENDING_SIGN", "signed_roles": ["DRIVER"]}}
 ```
 
 거리와 주행 시간은 서버가 정해 둔 시연 값으로 채웁니다. 지금은 용인 → 화성, 대전 → 부산, 광주 북구 → 강릉만 등록할 수 있습니다.
@@ -77,6 +97,26 @@
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
 | POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
+
+콜 목록에는 공통 모양에 `can_accept`, `reasons`, `fit`이 더 붙습니다. `fit`은 이 콜을 받았을 때의 시각과 여유입니다.
+
+```json
+{
+  "can_accept": true,
+  "reasons": [],
+  "fit": {
+    "depart_at": "2026-12-24T08:45:00+09:00",
+    "expected_unload_at": "2026-12-24T11:00:00+09:00",
+    "work_ends_at": "2026-12-24T12:00:00+09:00",
+    "remaining_min": 60,
+    "deadhead_km": 6.0,
+    "capacity_kg": 3000
+  }
+}
+```
+
+- 받을 수 없는 콜에도 `fit`이 옵니다. 근무 종료를 넘기면 `remaining_min`이 음수입니다.
+- 이 구간의 운행 정보를 등록하지 않은 기사에게는 상차지까지의 거리를 알 수 없어 `fit`이 `null`입니다.
 
 수락 결과는 다음과 같습니다.
 
@@ -104,6 +144,8 @@
 | GET | `/api/assignments/{배차 번호}/` | 회원 | 배차 상세 |
 | POST | `/api/assignments/{배차 번호}/status/` | 기사 | `LOADED` → `IN_TRANSIT` → `COMPLETED` |
 
+배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 수락 응답도 같은 모양입니다.
+
 순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
 
 ## 5. 계약
@@ -124,7 +166,7 @@
 
 ## 7. 함께 정할 것
 
-- [ ] **이수성:** 화면에 더 필요한 항목이 있나요?
+- [x] **이수성:** 화면에 더 필요한 항목이 있나요? → 6가지 반영 (2026-12-21)
 - [ ] **김승민:** SQL 초안을 Django 마이그레이션으로 그대로 실행하는 방식으로 확정하나요?
 - [ ] **김승민:** 구간별 거리와 주행 시간을 저장할 테이블이 없습니다. 지금은 코드에 적어 두었습니다. 테이블을 추가하나요?
 - [ ] **김명현:** 직접 수락 때 쓰는 기사 한 명의 조건 검사를 추천 모듈의 함수로 바꿔도 되나요?

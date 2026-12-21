@@ -4,6 +4,8 @@
 제안 발송, 수락, 만료는 이 모델로 직접 고치지 않고 services.py에서 SQL 함수를 호출한다.
 """
 
+from datetime import timedelta
+
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.db.models.functions import Now
@@ -134,6 +136,7 @@ class RequestRevision(models.Model):
     route_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
     fare_krw = models.BigIntegerField(null=True)
     dispatch_mode = models.TextField(default="AUTO")
+    submission_id = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     class Meta:
@@ -143,6 +146,14 @@ class RequestRevision(models.Model):
     @property
     def total_min(self):
         return self.load_min + self.drive_min + self.unload_min
+
+    @property
+    def expected_unload_at(self):
+        return self.selected_pickup_at + timedelta(minutes=self.total_min)
+
+    @property
+    def fare_per_km(self):
+        return round(self.fare_krw / self.route_km, 1) if self.route_km and self.fare_krw is not None else None
 
 
 class CargoItem(models.Model):

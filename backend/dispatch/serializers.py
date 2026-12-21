@@ -67,6 +67,11 @@ class RequestCreateSerializer(serializers.Serializer):
     fare_krw = serializers.IntegerField(min_value=0, max_value=1_000_000_000)
     dispatch_mode = serializers.ChoiceField(DISPATCH_MODES)
     allow_consolidation = serializers.BooleanField(default=False)
+    submission_id = serializers.CharField(
+        max_length=100,
+        required=False,
+        help_text="등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다",
+    )
 
     def validate(self, data):
         if data["preferred_at"] <= timezone.now():
@@ -78,8 +83,8 @@ class RequestCreateSerializer(serializers.Serializer):
         return data
 
 
-class RequestSerializer(serializers.Serializer):
-    """RequestRevision 한 건을 화면에 필요한 모양으로 바꾼다."""
+class OrderSerializer(serializers.Serializer):
+    """RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다."""
 
     request_id = serializers.CharField()
     revision = serializers.IntegerField()
@@ -95,10 +100,24 @@ class RequestSerializer(serializers.Serializer):
     latest_at = serializers.DateTimeField()
     pickup_at = serializers.DateTimeField(source="selected_pickup_at", help_text="지금 적용된 상차 시각")
     delivery_deadline_at = serializers.DateTimeField(allow_null=True)
+    load_min = serializers.IntegerField()
+    drive_min = serializers.IntegerField()
+    unload_min = serializers.IntegerField()
     total_min = serializers.IntegerField(help_text="상차 + 주행 + 하차")
-    route_km = serializers.FloatField()
+    route_km = serializers.FloatField(allow_null=True)
     fare_krw = serializers.IntegerField()
+    fare_per_km = serializers.FloatField(allow_null=True, help_text="운임 ÷ 거리. 소수 첫째 자리까지")
     allow_consolidation = serializers.BooleanField()
+
+
+class SigningSerializer(serializers.Serializer):
+    assignment_id = serializers.CharField()
+    contract_status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
+    signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
+
+
+class RequestSerializer(OrderSerializer):
+    assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -110,9 +129,19 @@ class NotEligibleSerializer(ErrorSerializer):
     reasons = ReasonSerializer(many=True)
 
 
-class CallSerializer(RequestSerializer):
+class FitSerializer(serializers.Serializer):
+    depart_at = serializers.DateTimeField(allow_null=True, help_text="상차지로 출발해야 하는 시각")
+    expected_unload_at = serializers.DateTimeField(help_text="예상 하차 완료 시각")
+    work_ends_at = serializers.DateTimeField()
+    remaining_min = serializers.IntegerField(help_text="근무 종료 - 예상 하차 완료. 늦으면 음수")
+    deadhead_km = serializers.FloatField(allow_null=True, help_text="상차지까지의 거리")
+    capacity_kg = serializers.IntegerField()
+
+
+class CallSerializer(OrderSerializer):
     can_accept = serializers.BooleanField()
     reasons = ReasonSerializer(many=True)
+    fit = FitSerializer(allow_null=True, help_text="이 구간의 운행 정보가 없으면 null")
 
 
 class VehicleSerializer(serializers.ModelSerializer):
@@ -158,15 +187,17 @@ class DriverUpdateSerializer(serializers.Serializer):
     accepting_calls = serializers.BooleanField()
 
 
-class AssignmentSerializer(serializers.Serializer):
-    assignment_id = serializers.CharField()
+class AssignmentSerializer(SigningSerializer):
+    trip_id = serializers.CharField()
     request_id = serializers.CharField()
     status = serializers.CharField(source="request.status")
     driver_name = serializers.CharField(source="driver.display_name")
     plate_no = serializers.CharField(source="vehicle.plate_no", allow_null=True)
     assigned_at = serializers.DateTimeField()
     completed_at = serializers.DateTimeField(allow_null=True)
-    request = RequestSerializer(source="revision")
+    depart_at = serializers.DateTimeField(source="reserved_from", help_text="상차지로 출발해야 하는 시각")
+    expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="예상 하차 완료 시각")
+    request = OrderSerializer(source="revision")
 
 
 class StatusSerializer(serializers.Serializer):

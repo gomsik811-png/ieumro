@@ -36,6 +36,21 @@ class Result:
     def ok(self):
         return not self.reasons
 
+    def fit(self, revision):
+        """이 콜을 받았을 때의 시각과 여유. 이 구간의 운행 정보가 없으면 상차지까지의 거리를 몰라 None이다."""
+        a = self.availability
+        if a is None or "ROUTE" in self.reasons:
+            return None
+        pickup = revision.selected_pickup_at
+        return {
+            "depart_at": None if a.approach_min is None else pickup - timedelta(minutes=a.approach_min),
+            "expected_unload_at": revision.expected_unload_at,
+            "work_ends_at": a.available_to,
+            "remaining_min": self.remaining_min,
+            "deadhead_km": a.deadhead_km,
+            "capacity_kg": a.vehicle.capacity_kg,
+        }
+
 
 def describe(codes):
     return [{"code": code, "message": REASONS[code]} for code in codes]
@@ -72,7 +87,7 @@ def _check_one(revision, driver, a, now, trips):
     reasons = []
     vehicle = a.vehicle
     pickup = revision.selected_pickup_at
-    finish = pickup + timedelta(minutes=revision.total_min)
+    finish = revision.expected_unload_at
 
     if driver.approval_status != "APPROVED":
         reasons.append("NOT_APPROVED")

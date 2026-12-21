@@ -47,6 +47,18 @@ def current_revision(request):
 
 @transaction.atomic
 def create_request(shipper, data):
+    """(요청, 새로 만들었는지)를 돌려준다.
+
+    submission_id가 같으면 처음 만든 요청을 돌려준다. DB의 고유 제약은 요청 하나 안에서만
+    걸려 있으므로, 화주 행을 잠가 같은 화주의 등록을 차례로 처리한다.
+    """
+    if submission_id := data.get("submission_id"):
+        type(shipper).objects.select_for_update(no_key=True).get(pk=shipper.pk)
+        first = Request.objects.filter(
+            shipper=shipper, revisions__revision=1, revisions__submission_id=submission_id
+        ).first()
+        if first is not None:
+            return first, False
     lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
@@ -70,7 +82,7 @@ def create_request(shipper, data):
         weight_kg=data["weight_kg"],
         volume_m3=data.get("volume_m3"),
     )
-    return request
+    return request, True
 
 
 @transaction.atomic
@@ -177,7 +189,7 @@ def _save_evaluation(revision, driver, result, now):
 def _confirm(revision, driver, availability, offer_id):
     """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다."""
     pickup = revision.selected_pickup_at
-    finish = pickup + timedelta(minutes=revision.total_min)
+    finish = revision.expected_unload_at
     trip = Trip.objects.create(
         trip_id=new_id("trip"),
         driver=driver,

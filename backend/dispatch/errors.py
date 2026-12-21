@@ -24,6 +24,11 @@ MESSAGES = {
     "STALE_REQUEST": "이미 배차되었거나 조건이 바뀐 요청입니다.",
     "OVERLAP": "이미 확정된 다른 운행과 시간이 겹칩니다.",
 }
+# 로그인 라이브러리가 영어로만 보내는 문구
+KOREAN = {
+    "NO_ACTIVE_ACCOUNT": "아이디나 비밀번호가 맞지 않습니다.",
+    "TOKEN_NOT_VALID": "로그인이 만료되었습니다. 다시 로그인해 주세요.",
+}
 SQL_CODE = re.compile(r"^([A-Z][A-Z_]+)\s*(.*)$")
 
 
@@ -57,5 +62,6 @@ def exception_handler(exc, context):
     elif isinstance(response.data, dict) and "detail" in response.data:
         detail = response.data["detail"]
         code = response.data.get("code") or getattr(detail, "code", "ERROR")
-        response.data = {"code": str(code).upper(), "message": str(detail)}
+        code = str(code).upper()
+        response.data = {"code": code, "message": KOREAN.get(code, str(detail))}
     return Response(response.data, status=response.status_code, headers=dict(response.headers))
