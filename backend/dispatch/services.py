@@ -1,0 +1,314 @@
+"""배차 처리. 화면(views.py)과 SQL 함수 사이의 순서를 여기에서만 정한다."""
+
+import uuid
+from datetime import timedelta
+
+from django.conf import settings
+from django.db import connection, transaction
+from django.db.models import F
+from django.utils import timezone
+
+from . import eligibility
+from .errors import Conflict
+from .lanes import LANES
+from .models import (
+    Assignment,
+    CargoItem,
+    Contract,
+    ContractSignature,
+    MatchCandidate,
+    MatchRun,
+    Request,
+    RequestRevision,
+    TransportEvent,
+    Trip,
+)
+
+
+def new_id(prefix):
+    return f"{prefix}-{uuid.uuid4().hex}"
+
+
+def _one(sql, params):
+    with connection.cursor() as cursor:
+        cursor.execute(sql, params)
+        return cursor.fetchone()
+
+
+def db_now():
+    return _one("SELECT clock_timestamp()", [])[0]
+
+
+def current_revision(request):
+    return RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").get(
+        request_id=request.request_id, revision=request.current_revision
+    )
+
+
+@transaction.atomic
+def create_request(shipper, data):
+    """(요청, 새로 만들었는지)를 돌려준다.
+
+    submission_id가 같으면 처음 만든 요청을 돌려준다. DB의 고유 제약은 요청 하나 안에서만
+    걸려 있으므로, 화주 행을 잠가 같은 화주의 등록을 차례로 처리한다.
+    """
+    if submission_id := data.get("submission_id"):
+        type(shipper).objects.select_for_update(no_key=True).get(pk=shipper.pk)
+        first = Request.objects.filter(
+            shipper=shipper, revisions__revision=1, revisions__submission_id=submission_id
+        ).first()
+        if first is not None:
+            return first, False
+    lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
+    if lane is None:
+        raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
+    route_km, drive_min = lane
+    number = _one("SELECT nextval('freight.request_number_seq')", [])[0]
+    request = Request.objects.create(request_id=str(number), shipper=shipper, data_mode=settings.DATA_MODE)
+    RequestRevision.objects.create(
+        request=request,
+        revision=1,
+        selected_pickup_at=data["preferred_at"],
+        route_km=route_km,
+        drive_min=drive_min,
+        time_source="DEMO",
+        **data,
+    )
+    CargoItem.objects.create(
+        cargo_item_id=new_id("cargo"),
+        request=request,
+        revision=1,
+        cargo_category=data["cargo_category"],
+        weight_kg=data["weight_kg"],
+        volume_m3=data.get("volume_m3"),
+    )
+    return request, True
+
+
+@transaction.atomic
+def cancel_request(request_id, shipper):
+    request = Request.objects.select_for_update().filter(request_id=request_id, shipper=shipper).first()
+    if request is None:
+        raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+    if request.status == "CANCELLED":
+        return request
+    if request.status not in ("OPEN", "OFFERING", "ON_HOLD"):
+        raise Conflict("REQUEST_LOCKED", "배차가 확정된 요청은 취소할 수 없습니다.")
+    request.status = "CANCELLED"
+    request.save(update_fields=["status"])
+    return request
+
+
+def accept_call(request_id, driver):
+    """직접 배차. (배차, 새로 확정했는지)를 돌려준다.
+
+    조건이 맞지 않으면 사유를 저장한 뒤 422로 알린다. 저장을 되돌리지 않도록
+    트랜잭션을 마치고 나서 예외를 낸다.
+    """
+    assignment, created, reasons = _accept_call(request_id, driver)
+    if reasons:
+        raise Conflict(
+            "NOT_ELIGIBLE",
+            "조건이 맞지 않아 이 콜을 받을 수 없습니다.",
+            status=422,
+            reasons=eligibility.describe(reasons),
+        )
+    return assignment, created
+
+
+@transaction.atomic
+def _accept_call(request_id, driver):
+    # 요청 → 기사 순서로 잠근다. respond_offer()도 같은 순서라 교착이 생기지 않는다.
+    request = Request.objects.select_for_update().filter(request_id=request_id).first()
+    if request is None:
+        raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+    done = Assignment.objects.filter(request=request).first()
+    if done is not None:
+        if done.driver_id == driver.driver_id:
+            return done, False, None
+        raise Conflict("TAKEN", "다른 기사에게 배차되었습니다.")
+    revision = current_revision(request)
+    if revision.dispatch_mode != "DIRECT":
+        raise Conflict("NOT_DIRECT", "콜 목록에서 직접 수락할 수 있는 요청이 아닙니다.")
+    if request.status != "OPEN":
+        raise Conflict("STALE_REQUEST", "지금은 수락할 수 없는 요청입니다.")
+    driver = type(driver).objects.select_for_update(no_key=True).get(pk=driver.pk)
+    if driver.approval_status != "APPROVED":
+        raise Conflict("NOT_APPROVED", "승인된 기사만 콜을 받을 수 있습니다.", status=403)
+
+    now = db_now()
+    result = eligibility.check(revision, driver, now)
+    run = _save_evaluation(revision, driver, result, now)
+    if not result.ok:
+        return None, False, result.reasons
+
+    expires = now + timedelta(minutes=settings.OFFER_EXPIRES_MIN)
+    _one("SELECT send_offers(%s, %s, %s)", [run.run_id, expires, now])
+    offer_id = f"{run.run_id}:{driver.driver_id}"
+    code = _one("SELECT result_code FROM respond_offer(%s, %s, 'ACCEPTED')", [offer_id, driver.driver_id])[0]
+    if code != "ACCEPTED":
+        raise Conflict(code, "지금은 수락할 수 없는 요청입니다.")
+    return _confirm(revision, driver, result.availability, offer_id), True, None
+
+
+def _save_evaluation(revision, driver, result, now):
+    a = result.availability
+    run = MatchRun.objects.create(
+        run_id=new_id("run"),
+        request_id=revision.request_id,
+        revision=revision.revision,
+        pickup_at=revision.selected_pickup_at,
+        evaluated_at=now,
+        policy="DISTANCE",
+        eligible_count=int(result.ok),
+        data_mode=revision.request.data_mode,
+        max_deadhead_km=settings.MAX_DEADHEAD_KM,
+    )
+    MatchCandidate.objects.create(
+        run=run,
+        driver=driver,
+        availability=a,
+        vehicle_id=a and a.vehicle_id,
+        eligible=result.ok,
+        reason_codes=result.reasons,
+        rank=1 if result.ok else None,
+        deadhead_km=a and a.deadhead_km,
+        approach_min=a and a.approach_min,
+        remaining_min=result.remaining_min,
+        feature_snapshot={
+            "dispatch_mode": "DIRECT",
+            "weight_kg": revision.weight_kg,
+            "capacity_kg": a and a.vehicle.capacity_kg,
+            "available_from": a and a.available_from.isoformat(),
+            "available_to": a and a.available_to.isoformat(),
+        },
+    )
+    return run
+
+
+def _confirm(revision, driver, availability, offer_id):
+    """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다."""
+    pickup = revision.selected_pickup_at
+    finish = revision.expected_unload_at
+    trip = Trip.objects.create(
+        trip_id=new_id("trip"),
+        driver=driver,
+        vehicle_id=availability.vehicle_id,
+        reserved_from=pickup - timedelta(minutes=availability.approach_min),
+        reserved_to=finish,
+        data_mode=revision.request.data_mode,
+    )
+    assignment = Assignment.objects.create(
+        assignment_id=new_id("asg"),
+        request_id=revision.request_id,
+        request_revision=revision.revision,
+        offer_id=offer_id,
+        driver=driver,
+        vehicle_id=availability.vehicle_id,
+        trip=trip,
+        joined_revision=1,
+        assigned_at=db_now(),  # 기본값 now()는 트랜잭션 시작 시각이라 수락 시각보다 빠르다.
+        reserved_from=trip.reserved_from,
+        reserved_to=trip.reserved_to,
+    )
+    load_done = pickup + timedelta(minutes=revision.load_min)
+    arrive = load_done + timedelta(minutes=revision.drive_min)
+    stops = [
+        (new_id("stop"), 1, revision.origin_hub_id, pickup, load_done, "PICKUP"),
+        (new_id("stop"), 2, revision.destination_hub_id, arrive, finish, "DROPOFF"),
+    ]
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO trip_orders(trip_id,request_id,request_revision,assignment_id) VALUES (%s,%s,%s,%s)",
+            [trip.trip_id, revision.request_id, revision.revision, assignment.assignment_id],
+        )
+        cursor.execute(
+            "INSERT INTO route_revisions(trip_id,route_revision,route_source,total_km,total_min) VALUES (%s,1,'DEMO',%s,%s)",
+            [trip.trip_id, revision.route_km, revision.total_min],
+        )
+        for stop_id, seq, hub_id, arrival, departure, action in stops:
+            cursor.execute(
+                "INSERT INTO trip_stops(stop_id,trip_id,route_revision,stop_seq,hub_id,planned_arrival_at,planned_departure_at)"
+                " VALUES (%s,%s,1,%s,%s,%s,%s)",
+                [stop_id, trip.trip_id, seq, hub_id, arrival, departure],
+            )
+            cursor.execute(
+                "INSERT INTO trip_stop_actions(stop_id,action_seq,trip_id,route_revision,request_id,action_type)"
+                " VALUES (%s,1,%s,1,%s,%s)",
+                [stop_id, trip.trip_id, revision.request_id, action],
+            )
+        # 구간 적재량은 SQL 트리거가 계산한다.
+        cursor.execute(
+            "INSERT INTO trip_segments(trip_id,route_revision,segment_seq,from_stop_id,to_stop_id,segment_km,segment_min)"
+            " VALUES (%s,1,1,%s,%s,%s,%s)",
+            [trip.trip_id, stops[0][0], stops[1][0], revision.route_km, revision.drive_min],
+        )
+        cursor.execute("UPDATE route_revisions SET confirmed=true WHERE trip_id=%s AND route_revision=1", [trip.trip_id])
+    return assignment
+
+
+@transaction.atomic
+def sign_contract(assignment, role, account_id, content_sha256):
+    contract = (
+        Contract.objects.select_for_update().filter(assignment=assignment).exclude(status="SUPERSEDED").get()
+    )
+    if contract.content_sha256 != content_sha256:
+        raise Conflict("STALE_CONTRACT", "계약서가 바뀌었습니다. 최신 내용을 확인한 뒤 서명해 주세요.")
+    if not ContractSignature.objects.filter(contract=contract, signer_role=role).exists():
+        ContractSignature.objects.create(
+            signature_id=new_id("sign"),
+            contract=contract,
+            content_sha256=content_sha256,
+            signer_role=role,
+            signer_account_id=account_id,
+        )
+        contract.refresh_from_db()
+    return contract
+
+
+NEXT_STATUS = {"ASSIGNED": "LOADED", "LOADED": "IN_TRANSIT", "IN_TRANSIT": "COMPLETED"}
+
+
+@transaction.atomic
+def change_status(assignment, status):
+    """상차 완료 → 운송 시작 → 하차 완료. 서명 전 상차는 SQL 트리거가 막는다."""
+    request = Request.objects.select_for_update().get(pk=assignment.request_id)
+    if request.status == status:
+        return request
+    if NEXT_STATUS.get(request.status) != status:
+        raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
+    now = db_now()
+    TransportEvent.objects.create(
+        event_id=new_id("event"),
+        assignment=assignment,
+        event_type=status,
+        occurred_at=now,
+        data_mode=request.data_mode,
+    )
+    request.status = status
+    request.save(update_fields=["status"])
+    if status == "IN_TRANSIT":
+        Trip.objects.filter(pk=assignment.trip_id).update(status="IN_TRANSIT")
+    elif status == "COMPLETED":
+        Assignment.objects.filter(pk=assignment.pk).update(completed_at=now)
+        Trip.objects.filter(pk=assignment.trip_id).update(status="COMPLETED")
+    return request
+
+
+def list_calls(driver):
+    """직접 배차로 모집 중인 요청과, 이 기사가 받을 수 있는지를 함께 돌려준다."""
+    now = timezone.now()
+    availabilities = list(driver.availabilities.select_related("vehicle"))
+    trips = eligibility.reserved_trips(driver)
+    revisions = (
+        RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+        .filter(
+            request__status="OPEN",
+            request__data_mode=settings.DATA_MODE,
+            revision=F("request__current_revision"),
+            dispatch_mode="DIRECT",
+            selected_pickup_at__gt=now,
+        )
+        .order_by("selected_pickup_at", "request_id")
+    )
+    return [(r, eligibility.check(r, driver, now, availabilities, trips)) for r in revisions]
