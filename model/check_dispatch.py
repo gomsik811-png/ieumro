@@ -340,8 +340,45 @@ def late_recheck(d):
     assert d.respond("A", 602)["result"] == "ACCEPTED"
 
 
+def stored_inputs(d):
+    # 기사 A에게 일찍 끝나는 근무를 하나 더 준다. 탈락한 근무의 입력도 발송 기록에 남아야 한다.
+    short = dict(d.drivers["A"], availability_id="short", available_to=PICKUP.replace(hour=14).isoformat())
+    sent = [*d.lookup(PICKUP, PICKUP + timedelta(hours=4)), short]
+    expected = {}
+    for row in json.loads(json.dumps(sent)):
+        expected.setdefault(row["driver_id"], {})[row["availability_id"]] = row
+    assert d.send(lookup=lambda *_: sent)["sent"] == 3
+    d.drivers["A"].update(prefers_destination=True, deadhead_km=1)
+    assert d.respond("A", 60)["result"] == "ACCEPTED"
+    saved = dict(d.conn.execute("SELECT driver_id,feature_snapshot FROM match_candidates").fetchall())
+    assert saved.keys() == expected.keys() and len(saved) == 6
+    for driver, snapshot in saved.items():
+        inputs = snapshot["inputs_by_availability"]
+        assert inputs.keys() == snapshot["by_availability"].keys() == expected[driver].keys()
+        for shift, values in inputs.items():
+            assert not {"driver_id", "availability_id", "data_mode", "approval_status"} & values.keys()
+            assert values.items() <= expected[driver][shift].items() and len(values) == len(short) - 4
+    assert saved["A"]["by_availability"]["short"] == ["TOO_LATE"]
+    assert saved["A"]["inputs_by_availability"]["av-A"]["prefers_destination"] is False
+
+
+def training_slack(d):
+    # 기사 B는 15시에 하차하고 17시 30분에 근무를 마치지만, 15시 30분 예약지까지 20분을 이동해야 한다.
+    d.drivers["B"].update(driver_state="RESERVED", next_pickup_at="2026-12-24T15:30:00+09:00", transfer_min=20)
+    d.send()
+    assert d.respond("B", 0)["result"] == "ACCEPTED"
+    assert d.conn.execute("SELECT count(*) FROM auto_training_examples").fetchone() == (0,)
+    # 시연 기록은 학습 뷰에 나오지 않는다. 뷰의 값만 보려고 잠깐 실측으로 바꾼다.
+    with d.conn.transaction(force_rollback=True):
+        d.conn.execute("SET LOCAL session_replication_role=replica")
+        d.conn.execute("UPDATE offers SET data_mode='REAL'")
+        assert d.conn.execute(
+            "SELECT remaining_min,slack_min,label FROM auto_training_examples").fetchall() == [(150, 10, 1)]
+
+
 CHECKS = [revision_and_retry, atomic_failure, validation, fresh_conditions, changed_vehicle,
-          expiry_before_change, renew, fallback, preview_collision, same_grade, cancelled, empty, late_recheck]
+          expiry_before_change, renew, fallback, preview_collision, same_grade, cancelled, empty, late_recheck,
+          stored_inputs, training_slack]
 
 
 def exercise(conn, case):

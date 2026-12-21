@@ -9,7 +9,7 @@ import subprocess
 import psycopg
 from psycopg import sql
 
-from .check_offer_race import ROOT, blocked_by, temporary_postgres
+from .check_offer_race import ROOT, blocked_by, schema_without_gis, temporary_postgres
 
 
 def execute(conn, commands):
@@ -84,15 +84,12 @@ def main(pg_bin):
         raise RuntimeError("검증을 위해 Python 최적화 옵션을 끄세요.")
     plan = json.loads(subprocess.check_output(
         ["node", "model/check_consolidation_db.mjs", "--race-plan"], cwd=ROOT))
-    schema = (ROOT / "docs/freight_matching_postgis.sql").read_text(encoding="utf-8")
-    base, marker, _ = schema.partition("-- L. PostGIS")
-    assert marker
     with temporary_postgres(pg_bin) as connect:
         with connect("postgres") as admin:
-            print("PostgreSQL", admin.execute("SHOW server_version").fetchone()[0], "A-K (no GIS)")
+            print("PostgreSQL", admin.execute("SHOW server_version").fetchone()[0], "without L (no GIS)")
             admin.execute("CREATE DATABASE seed")
         with connect("seed") as conn:
-            conn.execute(base + "\nCOMMIT;")
+            conn.execute(schema_without_gis())
             conn.execute((ROOT / "model/consolidation.sql").read_text(encoding="utf-8"))
             assert execute(conn, plan["setup"])[0] == "ACCEPTED"
             assert conn.execute("SELECT close_stale_add_ons('T6')").fetchone() == (0,)
