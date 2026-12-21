@@ -47,6 +47,17 @@ def _evaluate(order, mode, run_id, at, lookup):
     return result, rows
 
 
+def _keep_inputs(result, rows):
+    """발송 근거로 근무별 입력을 함께 남긴다. 입력 규격이 정한 항목뿐이라 연락처와 인증 정보는 없다."""
+    known = ("driver_id", "availability_id", "data_mode", "approval_status")  # 후보 행과 실행 이력에서 확인할 수 있는 값
+    shifts = {}
+    for row in rows:
+        shifts.setdefault(row["driver_id"], {})[row["availability_id"]] = {
+            k: v for k, v in row.items() if k not in known}
+    for candidate in result["candidates"]:
+        candidate["feature_snapshot"]["inputs_by_availability"] = shifts[candidate["driver_id"]]
+
+
 def _store(conn, result):
     run, candidates = to_db_rows(result)
     for table, rows in (("match_runs", [run]), ("match_candidates", candidates)):
@@ -118,7 +129,8 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
         order = _request(conn, request_id, target)
         if datetime.fromisoformat(order["selected_pickup_at"]) < at:
             raise ContractError("INVALID_PICKUP", ["pickup_at"])
-        result, _ = _evaluate(order, mode, run_id, at, lookup)
+        result, rows = _evaluate(order, mode, run_id, at, lookup)
+        _keep_inputs(result, rows)
         grades = [r["grade"] for r in result["candidates"] if r["eligible"]]
         last = max(opening_offsets(grades).values(), default=0)
         if ttl_seconds <= last:

@@ -340,8 +340,31 @@ def late_recheck(d):
     assert d.respond("A", 602)["result"] == "ACCEPTED"
 
 
+def stored_inputs(d):
+    # 기사 A에게 일찍 끝나는 근무를 하나 더 준다. 탈락한 근무의 입력도 발송 기록에 남아야 한다.
+    short = dict(d.drivers["A"], availability_id="short", available_to=PICKUP.replace(hour=14).isoformat())
+    sent = [*d.lookup(PICKUP, PICKUP + timedelta(hours=4)), short]
+    expected = {}
+    for row in json.loads(json.dumps(sent)):
+        expected.setdefault(row["driver_id"], {})[row["availability_id"]] = row
+    assert d.send(lookup=lambda *_: sent)["sent"] == 3
+    d.drivers["A"].update(prefers_destination=True, deadhead_km=1)
+    assert d.respond("A", 60)["result"] == "ACCEPTED"
+    saved = dict(d.conn.execute("SELECT driver_id,feature_snapshot FROM match_candidates").fetchall())
+    assert saved.keys() == expected.keys() and len(saved) == 6
+    for driver, snapshot in saved.items():
+        inputs = snapshot["inputs_by_availability"]
+        assert inputs.keys() == snapshot["by_availability"].keys() == expected[driver].keys()
+        for shift, values in inputs.items():
+            assert not {"driver_id", "availability_id", "data_mode", "approval_status"} & values.keys()
+            assert values.items() <= expected[driver][shift].items() and len(values) == len(short) - 4
+    assert saved["A"]["by_availability"]["short"] == ["TOO_LATE"]
+    assert saved["A"]["inputs_by_availability"]["av-A"]["prefers_destination"] is False
+
+
 CHECKS = [revision_and_retry, atomic_failure, validation, fresh_conditions, changed_vehicle,
-          expiry_before_change, renew, fallback, preview_collision, same_grade, cancelled, empty, late_recheck]
+          expiry_before_change, renew, fallback, preview_collision, same_grade, cancelled, empty, late_recheck,
+          stored_inputs]
 
 
 def exercise(conn, case):

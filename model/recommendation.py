@@ -189,7 +189,7 @@ def recommend(payload: dict) -> dict:
 
 
 def to_db_rows(result: dict):
-    """recommend 결과에서 SQL v0.4의 match_runs, match_candidates 열만 복사한다."""
+    """recommend 결과에서 SQL v0.5의 match_runs, match_candidates 열만 복사한다."""
     rows = []
     for item in result["candidates"]:
         row = item.copy()

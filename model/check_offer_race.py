@@ -1,7 +1,7 @@
 """실제 PostgreSQL 세션 두 개로 1042번 수락과 시각 변경의 동시 처리를 검증한다.
 
 uv run --python 3.12 --with "psycopg[binary]==3.3.10" python model/check_offer_race.py --pg-bin <bin 경로>
-기존 DB에는 연결하지 않는다. 임시 클러스터에서 원본 SQL A~K절과 dispatch.sql만 실행한다.
+기존 DB에는 연결하지 않는다. 임시 클러스터에서 공간 검색(L절)을 뺀 원본 SQL과 dispatch.sql만 실행한다.
 """
 
 import argparse
@@ -60,12 +60,18 @@ def temporary_postgres(pg_bin):
             run("pg_ctl", "-m", "fast", "-w", "stop")
 
 
-def prepare(conn, *, published=True):
+def schema_without_gis():
+    """PostGIS가 없는 서버에서도 시험하도록 L절만 뺀다. 평가 검증과 학습 뷰는 그 뒤 M~O절에 있다."""
     schema = (ROOT / "docs/freight_matching_postgis.sql").read_text(encoding="utf-8")
+    base, found_l, rest = schema.partition("-- L. PostGIS")
+    _, found_m, tail = rest.partition("\n-- M. ")
+    assert found_l and found_m
+    return base + "-- M. " + tail
+
+
+def prepare(conn, *, published=True):
     # 공간 검색이 없는 전용 시험. 잠금, 배차, 운행, 계약 관련 함수와 제약은 전부 원본이다.
-    base, marker, _ = schema.partition("-- L. PostGIS")
-    assert marker
-    conn.execute(base + "\nCOMMIT;")
+    conn.execute(schema_without_gis())
 
     def insert(table, row, keys=None):
         cols = sql.SQL(",").join(map(sql.Identifier, keys.split() if keys else row))
@@ -183,9 +189,11 @@ def cross_request(connect, name, other_driver):
             a.execute("""INSERT INTO match_runs
                          SELECT (jsonb_populate_record(m,'{"request_id":"1044","revision":1,
                                  "eligible_count":1,"run_id":"second"}')).* FROM match_runs m""")
+            snapshot, = a.execute("SELECT feature_snapshot FROM match_candidates WHERE driver_id='A'").fetchone()
             a.execute("""INSERT INTO match_candidates
                          SELECT (jsonb_populate_record(c,%s)).* FROM match_candidates c WHERE driver_id='A'""",
-                      (Jsonb(dict(run_id="second", driver_id=other_driver, availability_id=av, rank=1)),))
+                      (Jsonb(dict(run_id="second", driver_id=other_driver, availability_id=av, rank=1,
+                                  feature_snapshot=dict(snapshot, by_availability={av: []}))),))
             a.execute("SELECT send_offers('second','2026-12-24 10:25:01+09','2026-12-24 10:15:01+09')")
 
         def compete():
@@ -212,7 +220,7 @@ def main(pg_bin):
         raise RuntimeError("검증을 위해 Python 최적화 옵션을 끄세요.")
     with temporary_postgres(pg_bin) as connect:
         with connect("postgres") as admin:
-            print("PostgreSQL", admin.execute("SHOW server_version").fetchone()[0], "A-K (no GIS)")
+            print("PostgreSQL", admin.execute("SHOW server_version").fetchone()[0], "without L (no GIS)")
             admin.execute("CREATE DATABASE seed")
         with connect("seed") as conn:
             prepare(conn)

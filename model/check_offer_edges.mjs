@@ -179,8 +179,8 @@ try {
   });
 
   await test("점수식의 등급 누락과 점수 역전 차단", async () => {
-    await db.exec("UPDATE match_candidates SET grade=NULL WHERE driver_id='H'");
-    await rejected(() => send(), /GRADE_MISMATCH/);
+    // v0.5는 등급이 빠진 평가를 발송 전에 저장 단계에서 막는다.
+    await rejected(() => db.exec("UPDATE match_candidates SET grade=NULL WHERE driver_id='H'"), /GRADE_MISMATCH/);
     await db.exec("UPDATE match_candidates SET grade='A' WHERE driver_id='H'");
     await rejected(() => send(), /GRADE_ORDER/);
     assert.equal(await status(), "OPEN");
