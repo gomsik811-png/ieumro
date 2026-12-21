@@ -1,0 +1,2329 @@
+{
+  "input": {
+    "batch_id": "demo6-r3",
+    "evaluated_at": "2026-12-29T07:00:00+09:00",
+    "trip": {
+      "trip_id": "T6",
+      "driver_id": "G",
+      "vehicle_id": "G-5T",
+      "current_route_revision": 3,
+      "status": "PLANNED",
+      "has_loaded_event": false,
+      "approval_status": "APPROVED",
+      "accepting_calls": true,
+      "data_mode": "DEMO",
+      "route_source": "DEMO",
+      "vehicle_type": "DRY",
+      "capacity_kg": 5000,
+      "capacity_volume_m3": 30,
+      "cargo_bay_length_m": 7,
+      "cargo_bay_width_m": 2.3,
+      "cargo_bay_height_m": 2.3,
+      "door_width_m": 2.2,
+      "door_height_m": 2.1,
+      "available_from": "2026-12-29T07:00:00+09:00",
+      "available_to": "2026-12-29T18:00:00+09:00",
+      "start_at": "2026-12-29T08:00:00+09:00",
+      "next_pickup_at": null,
+      "transfer_min": null,
+      "has_overlap": false,
+      "stops": [
+        {
+          "hub_id": "서울"
+        },
+        {
+          "hub_id": "천안"
+        },
+        {
+          "hub_id": "대전"
+        },
+        {
+          "hub_id": "대구"
+        },
+        {
+          "hub_id": "부산"
+        }
+      ],
+      "segments": [
+        {
+          "segment_min": 80,
+          "segment_km": 90
+        },
+        {
+          "segment_min": 60,
+          "segment_km": 75
+        },
+        {
+          "segment_min": 120,
+          "segment_km": 150
+        },
+        {
+          "segment_min": 90,
+          "segment_km": 110
+        }
+      ],
+      "orders": [
+        {
+          "request_id": "1051",
+          "revision": 1,
+          "current_revision": 1,
+          "data_mode": "DEMO",
+          "status": "ASSIGNED",
+          "origin_hub_id": "서울",
+          "destination_hub_id": "부산",
+          "required_type": "DRY",
+          "allow_consolidation": true,
+          "weight_kg": 2000,
+          "volume_m3": 10,
+          "items": [
+            {
+              "cargo_category": "식품",
+              "quantity": 20,
+              "weight_kg": 2000,
+              "volume_m3": 10,
+              "length_m": 1.0,
+              "width_m": 1.0,
+              "height_m": 0.5
+            }
+          ],
+          "preferred_at": "2026-12-29T08:00:00+09:00",
+          "selected_pickup_at": "2026-12-29T08:00:00+09:00",
+          "latest_at": "2026-12-29T08:30:00+09:00",
+          "delivery_deadline_at": "2026-12-29T16:00:00+09:00",
+          "load_min": 15,
+          "unload_min": 15,
+          "fare_krw": 230000
+        },
+        {
+          "request_id": "1052",
+          "revision": 1,
+          "current_revision": 1,
+          "data_mode": "DEMO",
+          "status": "ASSIGNED",
+          "origin_hub_id": "천안",
+          "destination_hub_id": "대구",
+          "required_type": "DRY",
+          "allow_consolidation": true,
+          "weight_kg": 1000,
+          "volume_m3": 5,
+          "items": [
+            {
+              "cargo_category": "식품",
+              "quantity": 10,
+              "weight_kg": 1000,
+              "volume_m3": 5,
+              "length_m": 1.0,
+              "width_m": 1.0,
+              "height_m": 0.5
+            }
+          ],
+          "preferred_at": "2026-12-29T09:30:00+09:00",
+          "selected_pickup_at": "2026-12-29T09:30:00+09:00",
+          "latest_at": "2026-12-29T10:30:00+09:00",
+          "delivery_deadline_at": "2026-12-29T14:30:00+09:00",
+          "load_min": 15,
+          "unload_min": 15,
+          "fare_krw": 130000
+        },
+        {
+          "request_id": "1053",
+          "revision": 1,
+          "current_revision": 1,
+          "data_mode": "DEMO",
+          "status": "ASSIGNED",
+          "origin_hub_id": "대전",
+          "destination_hub_id": "부산",
+          "required_type": "DRY",
+          "allow_consolidation": true,
+          "weight_kg": 1500,
+          "volume_m3": 7.5,
+          "items": [
+            {
+              "cargo_category": "식품",
+              "quantity": 15,
+              "weight_kg": 1500,
+              "volume_m3": 7.5,
+              "length_m": 1.0,
+              "width_m": 1.0,
+              "height_m": 0.5
+            }
+          ],
+          "preferred_at": "2026-12-29T10:30:00+09:00",
+          "selected_pickup_at": "2026-12-29T10:30:00+09:00",
+          "latest_at": "2026-12-29T11:30:00+09:00",
+          "delivery_deadline_at": "2026-12-29T16:00:00+09:00",
+          "load_min": 15,
+          "unload_min": 15,
+          "fare_krw": 150000
+        }
+      ]
+    },
+    "requests": [
+      {
+        "request_id": "1061",
+        "revision": 1,
+        "current_revision": 1,
+        "data_mode": "DEMO",
+        "status": "OPEN",
+        "origin_hub_id": "천안",
+        "destination_hub_id": "대구",
+        "required_type": "DRY",
+        "allow_consolidation": true,
+        "weight_kg": 500,
+        "volume_m3": 2.5,
+        "items": [
+          {
+            "cargo_category": "식품",
+            "quantity": 5,
+            "weight_kg": 500,
+            "volume_m3": 2.5,
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "height_m": 0.5
+          }
+        ],
+        "preferred_at": "2026-12-29T09:00:00+09:00",
+        "selected_pickup_at": "2026-12-29T09:00:00+09:00",
+        "latest_at": "2026-12-29T12:00:00+09:00",
+        "delivery_deadline_at": "2026-12-29T18:00:00+09:00",
+        "load_min": 15,
+        "unload_min": 15,
+        "fare_krw": 80000,
+        "additional_cost_krw": 5000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00"
+      },
+      {
+        "request_id": "1062",
+        "revision": 1,
+        "current_revision": 1,
+        "data_mode": "DEMO",
+        "status": "OPEN",
+        "origin_hub_id": "대구",
+        "destination_hub_id": "부산",
+        "required_type": "DRY",
+        "allow_consolidation": true,
+        "weight_kg": 1000,
+        "volume_m3": 5,
+        "items": [
+          {
+            "cargo_category": "식품",
+            "quantity": 10,
+            "weight_kg": 1000,
+            "volume_m3": 5,
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "height_m": 0.5
+          }
+        ],
+        "preferred_at": "2026-12-29T12:00:00+09:00",
+        "selected_pickup_at": "2026-12-29T12:00:00+09:00",
+        "latest_at": "2026-12-29T15:00:00+09:00",
+        "delivery_deadline_at": "2026-12-29T18:00:00+09:00",
+        "load_min": 15,
+        "unload_min": 15,
+        "fare_krw": 60000,
+        "additional_cost_krw": 3000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00"
+      },
+      {
+        "request_id": "1063",
+        "revision": 1,
+        "current_revision": 1,
+        "data_mode": "DEMO",
+        "status": "OPEN",
+        "origin_hub_id": "천안",
+        "destination_hub_id": "대구",
+        "required_type": "DRY",
+        "allow_consolidation": true,
+        "weight_kg": 501,
+        "volume_m3": 2.5,
+        "items": [
+          {
+            "cargo_category": "식품",
+            "quantity": 5,
+            "weight_kg": 501,
+            "volume_m3": 2.5,
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "height_m": 0.5
+          }
+        ],
+        "preferred_at": "2026-12-29T09:00:00+09:00",
+        "selected_pickup_at": "2026-12-29T09:00:00+09:00",
+        "latest_at": "2026-12-29T12:00:00+09:00",
+        "delivery_deadline_at": "2026-12-29T18:00:00+09:00",
+        "load_min": 15,
+        "unload_min": 15,
+        "fare_krw": 82000,
+        "additional_cost_krw": 5000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00"
+      },
+      {
+        "request_id": "1064",
+        "revision": 1,
+        "current_revision": 1,
+        "data_mode": "DEMO",
+        "status": "OPEN",
+        "origin_hub_id": "대구",
+        "destination_hub_id": "대전",
+        "required_type": "DRY",
+        "allow_consolidation": true,
+        "weight_kg": 300,
+        "volume_m3": 1.5,
+        "items": [
+          {
+            "cargo_category": "식품",
+            "quantity": 3,
+            "weight_kg": 300,
+            "volume_m3": 1.5,
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "height_m": 0.5
+          }
+        ],
+        "preferred_at": "2026-12-29T12:00:00+09:00",
+        "selected_pickup_at": "2026-12-29T12:00:00+09:00",
+        "latest_at": "2026-12-29T15:00:00+09:00",
+        "delivery_deadline_at": "2026-12-29T18:00:00+09:00",
+        "load_min": 15,
+        "unload_min": 15,
+        "fare_krw": 50000,
+        "additional_cost_krw": 5000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00"
+      },
+      {
+        "request_id": "1065",
+        "revision": 1,
+        "current_revision": 1,
+        "data_mode": "DEMO",
+        "status": "OPEN",
+        "origin_hub_id": "대전",
+        "destination_hub_id": "부산",
+        "required_type": "DRY",
+        "allow_consolidation": true,
+        "weight_kg": 200,
+        "volume_m3": 1,
+        "items": [
+          {
+            "cargo_category": "화학제품",
+            "quantity": 2,
+            "weight_kg": 200,
+            "volume_m3": 1,
+            "length_m": 1.0,
+            "width_m": 1.0,
+            "height_m": 0.5
+          }
+        ],
+        "preferred_at": "2026-12-29T10:00:00+09:00",
+        "selected_pickup_at": "2026-12-29T10:00:00+09:00",
+        "latest_at": "2026-12-29T13:00:00+09:00",
+        "delivery_deadline_at": "2026-12-29T18:00:00+09:00",
+        "load_min": 15,
+        "unload_min": 15,
+        "fare_krw": 40000,
+        "additional_cost_krw": 3000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00"
+      }
+    ],
+    "rule_version": "demo6-v1",
+    "rules": [
+      {
+        "cargo_category_a": "식품",
+        "cargo_category_b": "식품",
+        "decision": "ALLOW"
+      },
+      {
+        "cargo_category_a": "식품",
+        "cargo_category_b": "화학제품",
+        "decision": "DENY"
+      }
+    ]
+  },
+  "initial": {
+    "batch_id": "demo6-r3",
+    "evaluated_at": "2026-12-29T07:00:00+09:00",
+    "data_mode": "DEMO",
+    "match_mode": "ADD_ON",
+    "policy": "ADDITIONAL_PROFIT",
+    "trip_id": "T6",
+    "driver_id": "G",
+    "vehicle_id": "G-5T",
+    "base_route_revision": 3,
+    "baseline": {
+      "stops": [
+        {
+          "stop_seq": 1,
+          "hub_id": "서울",
+          "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+          "planned_departure_at": "2026-12-29T08:15:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1051",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T08:00:00+09:00",
+              "finished_at": "2026-12-29T08:15:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 2,
+          "hub_id": "천안",
+          "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+          "planned_departure_at": "2026-12-29T09:50:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1052",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T09:35:00+09:00",
+              "finished_at": "2026-12-29T09:50:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 3,
+          "hub_id": "대전",
+          "planned_arrival_at": "2026-12-29T10:50:00+09:00",
+          "planned_departure_at": "2026-12-29T11:05:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1053",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T10:50:00+09:00",
+              "finished_at": "2026-12-29T11:05:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 4,
+          "hub_id": "대구",
+          "planned_arrival_at": "2026-12-29T13:05:00+09:00",
+          "planned_departure_at": "2026-12-29T13:20:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1052",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T13:05:00+09:00",
+              "finished_at": "2026-12-29T13:20:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 5,
+          "hub_id": "부산",
+          "planned_arrival_at": "2026-12-29T14:50:00+09:00",
+          "planned_departure_at": "2026-12-29T15:20:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1051",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T14:50:00+09:00",
+              "finished_at": "2026-12-29T15:05:00+09:00"
+            },
+            {
+              "action_seq": 2,
+              "request_id": "1053",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T15:05:00+09:00",
+              "finished_at": "2026-12-29T15:20:00+09:00"
+            }
+          ]
+        }
+      ],
+      "segments": [
+        {
+          "segment_seq": 1,
+          "from_hub_id": "서울",
+          "to_hub_id": "천안",
+          "segment_min": 80,
+          "segment_km": 90.0,
+          "loaded_weight_kg": 2000,
+          "remaining_capacity_kg": 3000,
+          "loaded_volume_m3": 10.0,
+          "remaining_volume_m3": 20.0,
+          "request_ids": [
+            "1051"
+          ]
+        },
+        {
+          "segment_seq": 2,
+          "from_hub_id": "천안",
+          "to_hub_id": "대전",
+          "segment_min": 60,
+          "segment_km": 75.0,
+          "loaded_weight_kg": 3000,
+          "remaining_capacity_kg": 2000,
+          "loaded_volume_m3": 15.0,
+          "remaining_volume_m3": 15.0,
+          "request_ids": [
+            "1051",
+            "1052"
+          ]
+        },
+        {
+          "segment_seq": 3,
+          "from_hub_id": "대전",
+          "to_hub_id": "대구",
+          "segment_min": 120,
+          "segment_km": 150.0,
+          "loaded_weight_kg": 4500,
+          "remaining_capacity_kg": 500,
+          "loaded_volume_m3": 22.5,
+          "remaining_volume_m3": 7.5,
+          "request_ids": [
+            "1051",
+            "1052",
+            "1053"
+          ]
+        },
+        {
+          "segment_seq": 4,
+          "from_hub_id": "대구",
+          "to_hub_id": "부산",
+          "segment_min": 90,
+          "segment_km": 110.0,
+          "loaded_weight_kg": 3500,
+          "remaining_capacity_kg": 1500,
+          "loaded_volume_m3": 17.5,
+          "remaining_volume_m3": 12.5,
+          "request_ids": [
+            "1051",
+            "1053"
+          ]
+        }
+      ]
+    },
+    "ranked_request_ids": [
+      "1061",
+      "1062"
+    ],
+    "candidates": [
+      {
+        "run_id": "add:demo6-r3:1061",
+        "route_candidate_id": "route:add:demo6-r3:1061",
+        "request_id": "1061",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 3,
+        "evaluated_at": "2026-12-29T07:00:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T09:00:00+09:00",
+        "additional_fare_krw": 80000,
+        "additional_cost_krw": 5000,
+        "additional_profit_krw": 75000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "ON_ROUTE",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T10:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:50:00+09:00",
+                "finished_at": "2026-12-29T10:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T11:05:00+09:00",
+            "planned_departure_at": "2026-12-29T11:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:05:00+09:00",
+                "finished_at": "2026-12-29T11:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:20:00+09:00",
+            "planned_departure_at": "2026-12-29T13:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:20:00+09:00",
+                "finished_at": "2026-12-29T13:35:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:35:00+09:00",
+                "finished_at": "2026-12-29T13:50:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:20:00+09:00",
+            "planned_departure_at": "2026-12-29T15:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:20:00+09:00",
+                "finished_at": "2026-12-29T15:35:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 5000,
+            "remaining_capacity_kg": 0,
+            "loaded_volume_m3": 25.0,
+            "remaining_volume_m3": 5.0,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061",
+              "1053"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1053"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 500,
+        "remaining_volume_m3": 7.5,
+        "delivery_slack_min": 10,
+        "cargo_compatible": true,
+        "load_factor_gain": 0.052941,
+        "route_overlap_ratio": null,
+        "rank": 1,
+        "eligible": true,
+        "reason_codes": [],
+        "issues": []
+      },
+      {
+        "run_id": "add:demo6-r3:1062",
+        "route_candidate_id": "route:add:demo6-r3:1062",
+        "request_id": "1062",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 3,
+        "evaluated_at": "2026-12-29T07:00:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T12:00:00+09:00",
+        "additional_fare_krw": 60000,
+        "additional_cost_krw": 3000,
+        "additional_profit_krw": 57000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "SAME_DESTINATION",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T09:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T10:50:00+09:00",
+            "planned_departure_at": "2026-12-29T11:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T10:50:00+09:00",
+                "finished_at": "2026-12-29T11:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:05:00+09:00",
+            "planned_departure_at": "2026-12-29T13:35:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:05:00+09:00",
+                "finished_at": "2026-12-29T13:20:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1062",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T13:20:00+09:00",
+                "finished_at": "2026-12-29T13:35:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:05:00+09:00",
+            "planned_departure_at": "2026-12-29T15:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:05:00+09:00",
+                "finished_at": "2026-12-29T15:20:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:20:00+09:00",
+                "finished_at": "2026-12-29T15:35:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1062",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3000,
+            "remaining_capacity_kg": 2000,
+            "loaded_volume_m3": 15.0,
+            "remaining_volume_m3": 15.0,
+            "request_ids": [
+              "1051",
+              "1052"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 4500,
+            "remaining_capacity_kg": 500,
+            "loaded_volume_m3": 22.5,
+            "remaining_volume_m3": 7.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1053"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 4500,
+            "remaining_capacity_kg": 500,
+            "loaded_volume_m3": 22.5,
+            "remaining_volume_m3": 7.5,
+            "request_ids": [
+              "1051",
+              "1053",
+              "1062"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 1500,
+        "remaining_volume_m3": 12.5,
+        "delivery_slack_min": 25,
+        "cargo_compatible": true,
+        "load_factor_gain": 0.051765,
+        "route_overlap_ratio": null,
+        "rank": 2,
+        "eligible": true,
+        "reason_codes": [],
+        "issues": []
+      },
+      {
+        "run_id": "add:demo6-r3:1063",
+        "route_candidate_id": "route:add:demo6-r3:1063",
+        "request_id": "1063",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 3,
+        "evaluated_at": "2026-12-29T07:00:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T09:00:00+09:00",
+        "additional_fare_krw": 82000,
+        "additional_cost_krw": 5000,
+        "additional_profit_krw": 77000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "ON_ROUTE",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T10:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1063",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:50:00+09:00",
+                "finished_at": "2026-12-29T10:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T11:05:00+09:00",
+            "planned_departure_at": "2026-12-29T11:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:05:00+09:00",
+                "finished_at": "2026-12-29T11:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:20:00+09:00",
+            "planned_departure_at": "2026-12-29T13:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:20:00+09:00",
+                "finished_at": "2026-12-29T13:35:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1063",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:35:00+09:00",
+                "finished_at": "2026-12-29T13:50:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:20:00+09:00",
+            "planned_departure_at": "2026-12-29T15:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:20:00+09:00",
+                "finished_at": "2026-12-29T15:35:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3501,
+            "remaining_capacity_kg": 1499,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1063"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 5001,
+            "remaining_capacity_kg": -1,
+            "loaded_volume_m3": 25.0,
+            "remaining_volume_m3": 5.0,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1063",
+              "1053"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1053"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 500,
+        "remaining_volume_m3": 7.5,
+        "delivery_slack_min": 10,
+        "cargo_compatible": true,
+        "load_factor_gain": 0.053047,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "SEGMENT_CAPACITY"
+        ],
+        "issues": [
+          {
+            "code": "SEGMENT_CAPACITY",
+            "detail": "대전 → 대구에서 5,001kg으로 한도를 1kg 초과합니다.",
+            "segment_seq": 3,
+            "excess_kg": 1
+          }
+        ]
+      },
+      {
+        "run_id": "add:demo6-r3:1064",
+        "route_candidate_id": "route:add:demo6-r3:1064",
+        "request_id": "1064",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 3,
+        "evaluated_at": "2026-12-29T07:00:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T12:00:00+09:00",
+        "additional_fare_krw": 50000,
+        "additional_cost_krw": 5000,
+        "additional_profit_krw": 45000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "REVERSE_DIRECTION",
+        "proposed_stops": [],
+        "proposed_segments": [],
+        "detour_km": null,
+        "detour_min": null,
+        "remaining_capacity_kg": null,
+        "remaining_volume_m3": null,
+        "delivery_slack_min": null,
+        "cargo_compatible": null,
+        "load_factor_gain": null,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "REVERSE_DIRECTION"
+        ],
+        "issues": [
+          {
+            "code": "REVERSE_DIRECTION",
+            "detail": "하차지를 상차지보다 먼저 방문합니다.",
+            "request_id": "1064"
+          }
+        ]
+      },
+      {
+        "run_id": "add:demo6-r3:1065",
+        "route_candidate_id": "route:add:demo6-r3:1065",
+        "request_id": "1065",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 3,
+        "evaluated_at": "2026-12-29T07:00:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T10:00:00+09:00",
+        "additional_fare_krw": 40000,
+        "additional_cost_krw": 3000,
+        "additional_profit_krw": 37000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "SAME_DESTINATION",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T09:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T10:50:00+09:00",
+            "planned_departure_at": "2026-12-29T11:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T10:50:00+09:00",
+                "finished_at": "2026-12-29T11:05:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1065",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:05:00+09:00",
+                "finished_at": "2026-12-29T11:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:20:00+09:00",
+            "planned_departure_at": "2026-12-29T13:35:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:20:00+09:00",
+                "finished_at": "2026-12-29T13:35:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:05:00+09:00",
+            "planned_departure_at": "2026-12-29T15:50:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:05:00+09:00",
+                "finished_at": "2026-12-29T15:20:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:20:00+09:00",
+                "finished_at": "2026-12-29T15:35:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1065",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3000,
+            "remaining_capacity_kg": 2000,
+            "loaded_volume_m3": 15.0,
+            "remaining_volume_m3": 15.0,
+            "request_ids": [
+              "1051",
+              "1052"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 4700,
+            "remaining_capacity_kg": 300,
+            "loaded_volume_m3": 23.5,
+            "remaining_volume_m3": 6.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1053",
+              "1065"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 3700,
+            "remaining_capacity_kg": 1300,
+            "loaded_volume_m3": 18.5,
+            "remaining_volume_m3": 11.5,
+            "request_ids": [
+              "1051",
+              "1053",
+              "1065"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 500,
+        "remaining_volume_m3": 7.5,
+        "delivery_slack_min": 25,
+        "cargo_compatible": false,
+        "load_factor_gain": 0.024471,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "CARGO_INCOMPATIBLE"
+        ],
+        "issues": [
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1051번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1051",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1052번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1052",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1053번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1053",
+              "1065"
+            ],
+            "segment_seq": 3
+          }
+        ]
+      }
+    ]
+  },
+  "after": {
+    "batch_id": "demo6-r4",
+    "evaluated_at": "2026-12-29T07:05:00+09:00",
+    "data_mode": "DEMO",
+    "match_mode": "ADD_ON",
+    "policy": "ADDITIONAL_PROFIT",
+    "trip_id": "T6",
+    "driver_id": "G",
+    "vehicle_id": "G-5T",
+    "base_route_revision": 4,
+    "baseline": {
+      "stops": [
+        {
+          "stop_seq": 1,
+          "hub_id": "서울",
+          "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+          "planned_departure_at": "2026-12-29T08:15:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1051",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T08:00:00+09:00",
+              "finished_at": "2026-12-29T08:15:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 2,
+          "hub_id": "천안",
+          "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+          "planned_departure_at": "2026-12-29T10:05:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1052",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T09:35:00+09:00",
+              "finished_at": "2026-12-29T09:50:00+09:00"
+            },
+            {
+              "action_seq": 2,
+              "request_id": "1061",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T09:50:00+09:00",
+              "finished_at": "2026-12-29T10:05:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 3,
+          "hub_id": "대전",
+          "planned_arrival_at": "2026-12-29T11:05:00+09:00",
+          "planned_departure_at": "2026-12-29T11:20:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1053",
+              "action_type": "PICKUP",
+              "started_at": "2026-12-29T11:05:00+09:00",
+              "finished_at": "2026-12-29T11:20:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 4,
+          "hub_id": "대구",
+          "planned_arrival_at": "2026-12-29T13:20:00+09:00",
+          "planned_departure_at": "2026-12-29T13:50:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1052",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T13:20:00+09:00",
+              "finished_at": "2026-12-29T13:35:00+09:00"
+            },
+            {
+              "action_seq": 2,
+              "request_id": "1061",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T13:35:00+09:00",
+              "finished_at": "2026-12-29T13:50:00+09:00"
+            }
+          ]
+        },
+        {
+          "stop_seq": 5,
+          "hub_id": "부산",
+          "planned_arrival_at": "2026-12-29T15:20:00+09:00",
+          "planned_departure_at": "2026-12-29T15:50:00+09:00",
+          "actions": [
+            {
+              "action_seq": 1,
+              "request_id": "1051",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T15:20:00+09:00",
+              "finished_at": "2026-12-29T15:35:00+09:00"
+            },
+            {
+              "action_seq": 2,
+              "request_id": "1053",
+              "action_type": "DROPOFF",
+              "started_at": "2026-12-29T15:35:00+09:00",
+              "finished_at": "2026-12-29T15:50:00+09:00"
+            }
+          ]
+        }
+      ],
+      "segments": [
+        {
+          "segment_seq": 1,
+          "from_hub_id": "서울",
+          "to_hub_id": "천안",
+          "segment_min": 80,
+          "segment_km": 90.0,
+          "loaded_weight_kg": 2000,
+          "remaining_capacity_kg": 3000,
+          "loaded_volume_m3": 10.0,
+          "remaining_volume_m3": 20.0,
+          "request_ids": [
+            "1051"
+          ]
+        },
+        {
+          "segment_seq": 2,
+          "from_hub_id": "천안",
+          "to_hub_id": "대전",
+          "segment_min": 60,
+          "segment_km": 75.0,
+          "loaded_weight_kg": 3500,
+          "remaining_capacity_kg": 1500,
+          "loaded_volume_m3": 17.5,
+          "remaining_volume_m3": 12.5,
+          "request_ids": [
+            "1051",
+            "1052",
+            "1061"
+          ]
+        },
+        {
+          "segment_seq": 3,
+          "from_hub_id": "대전",
+          "to_hub_id": "대구",
+          "segment_min": 120,
+          "segment_km": 150.0,
+          "loaded_weight_kg": 5000,
+          "remaining_capacity_kg": 0,
+          "loaded_volume_m3": 25.0,
+          "remaining_volume_m3": 5.0,
+          "request_ids": [
+            "1051",
+            "1052",
+            "1061",
+            "1053"
+          ]
+        },
+        {
+          "segment_seq": 4,
+          "from_hub_id": "대구",
+          "to_hub_id": "부산",
+          "segment_min": 90,
+          "segment_km": 110.0,
+          "loaded_weight_kg": 3500,
+          "remaining_capacity_kg": 1500,
+          "loaded_volume_m3": 17.5,
+          "remaining_volume_m3": 12.5,
+          "request_ids": [
+            "1051",
+            "1053"
+          ]
+        }
+      ]
+    },
+    "ranked_request_ids": [],
+    "candidates": [
+      {
+        "run_id": "add:demo6-r4:1062",
+        "route_candidate_id": "route:add:demo6-r4:1062",
+        "request_id": "1062",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 4,
+        "evaluated_at": "2026-12-29T07:05:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T12:00:00+09:00",
+        "additional_fare_krw": 60000,
+        "additional_cost_krw": 3000,
+        "additional_profit_krw": 57000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "SAME_DESTINATION",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T10:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:50:00+09:00",
+                "finished_at": "2026-12-29T10:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T11:05:00+09:00",
+            "planned_departure_at": "2026-12-29T11:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:05:00+09:00",
+                "finished_at": "2026-12-29T11:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:20:00+09:00",
+            "planned_departure_at": "2026-12-29T14:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:20:00+09:00",
+                "finished_at": "2026-12-29T13:35:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:35:00+09:00",
+                "finished_at": "2026-12-29T13:50:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1062",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T13:50:00+09:00",
+                "finished_at": "2026-12-29T14:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:35:00+09:00",
+            "planned_departure_at": "2026-12-29T16:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:50:00+09:00",
+                "finished_at": "2026-12-29T16:05:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1062",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T16:05:00+09:00",
+                "finished_at": "2026-12-29T16:20:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 5000,
+            "remaining_capacity_kg": 0,
+            "loaded_volume_m3": 25.0,
+            "remaining_volume_m3": 5.0,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061",
+              "1053"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 4500,
+            "remaining_capacity_kg": 500,
+            "loaded_volume_m3": 22.5,
+            "remaining_volume_m3": 7.5,
+            "request_ids": [
+              "1051",
+              "1053",
+              "1062"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 1500,
+        "remaining_volume_m3": 12.5,
+        "delivery_slack_min": -5,
+        "cargo_compatible": true,
+        "load_factor_gain": 0.051765,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "DELIVERY_DEADLINE",
+          "REVIEW_REQUIRED"
+        ],
+        "issues": [
+          {
+            "code": "DELIVERY_DEADLINE",
+            "detail": "1053번은 16:05:00에 하차를 마쳐 마감(16:00:00)을 넘깁니다.",
+            "request_id": "1053",
+            "finished_at": "2026-12-29T16:05:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00",
+            "slack_min": -5
+          },
+          {
+            "code": "REVIEW_REQUIRED",
+            "detail": "1051번 하차는 제시간에 끝나지만 이 거점 출발이 마감보다 늦습니다.",
+            "request_id": "1051",
+            "field": "planned_departure_at",
+            "finished_at": "2026-12-29T15:50:00+09:00",
+            "departure_at": "2026-12-29T16:20:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00"
+          }
+        ]
+      },
+      {
+        "run_id": "add:demo6-r4:1063",
+        "route_candidate_id": "route:add:demo6-r4:1063",
+        "request_id": "1063",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 4,
+        "evaluated_at": "2026-12-29T07:05:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T09:00:00+09:00",
+        "additional_fare_krw": 82000,
+        "additional_cost_krw": 5000,
+        "additional_profit_krw": 77000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "ON_ROUTE",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T10:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:50:00+09:00",
+                "finished_at": "2026-12-29T10:05:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1063",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T10:05:00+09:00",
+                "finished_at": "2026-12-29T10:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T11:20:00+09:00",
+            "planned_departure_at": "2026-12-29T11:35:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:20:00+09:00",
+                "finished_at": "2026-12-29T11:35:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:35:00+09:00",
+            "planned_departure_at": "2026-12-29T14:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:35:00+09:00",
+                "finished_at": "2026-12-29T13:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:50:00+09:00",
+                "finished_at": "2026-12-29T14:05:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1063",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T14:05:00+09:00",
+                "finished_at": "2026-12-29T14:20:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:50:00+09:00",
+            "planned_departure_at": "2026-12-29T16:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:50:00+09:00",
+                "finished_at": "2026-12-29T16:05:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T16:05:00+09:00",
+                "finished_at": "2026-12-29T16:20:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 4001,
+            "remaining_capacity_kg": 999,
+            "loaded_volume_m3": 20.0,
+            "remaining_volume_m3": 10.0,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061",
+              "1063"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 5501,
+            "remaining_capacity_kg": -501,
+            "loaded_volume_m3": 27.5,
+            "remaining_volume_m3": 2.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061",
+              "1063",
+              "1053"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1053"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 0,
+        "remaining_volume_m3": 5.0,
+        "delivery_slack_min": -20,
+        "cargo_compatible": true,
+        "load_factor_gain": 0.053047,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "SEGMENT_CAPACITY",
+          "DELIVERY_DEADLINE"
+        ],
+        "issues": [
+          {
+            "code": "SEGMENT_CAPACITY",
+            "detail": "대전 → 대구에서 5,501kg으로 한도를 501kg 초과합니다.",
+            "segment_seq": 3,
+            "excess_kg": 501
+          },
+          {
+            "code": "DELIVERY_DEADLINE",
+            "detail": "1051번은 16:05:00에 하차를 마쳐 마감(16:00:00)을 넘깁니다.",
+            "request_id": "1051",
+            "finished_at": "2026-12-29T16:05:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00",
+            "slack_min": -5
+          },
+          {
+            "code": "DELIVERY_DEADLINE",
+            "detail": "1053번은 16:20:00에 하차를 마쳐 마감(16:00:00)을 넘깁니다.",
+            "request_id": "1053",
+            "finished_at": "2026-12-29T16:20:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00",
+            "slack_min": -20
+          }
+        ]
+      },
+      {
+        "run_id": "add:demo6-r4:1064",
+        "route_candidate_id": "route:add:demo6-r4:1064",
+        "request_id": "1064",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 4,
+        "evaluated_at": "2026-12-29T07:05:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T12:00:00+09:00",
+        "additional_fare_krw": 50000,
+        "additional_cost_krw": 5000,
+        "additional_profit_krw": 45000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "REVERSE_DIRECTION",
+        "proposed_stops": [],
+        "proposed_segments": [],
+        "detour_km": null,
+        "detour_min": null,
+        "remaining_capacity_kg": null,
+        "remaining_volume_m3": null,
+        "delivery_slack_min": null,
+        "cargo_compatible": null,
+        "load_factor_gain": null,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "REVERSE_DIRECTION"
+        ],
+        "issues": [
+          {
+            "code": "REVERSE_DIRECTION",
+            "detail": "하차지를 상차지보다 먼저 방문합니다.",
+            "request_id": "1064"
+          }
+        ]
+      },
+      {
+        "run_id": "add:demo6-r4:1065",
+        "route_candidate_id": "route:add:demo6-r4:1065",
+        "request_id": "1065",
+        "revision": 1,
+        "driver_id": "G",
+        "vehicle_id": "G-5T",
+        "trip_id": "T6",
+        "base_route_revision": 4,
+        "evaluated_at": "2026-12-29T07:05:00+09:00",
+        "route_source": "DEMO",
+        "rule_version": "demo6-v1",
+        "pickup_at": "2026-12-29T10:00:00+09:00",
+        "additional_fare_krw": 40000,
+        "additional_cost_krw": 3000,
+        "additional_profit_krw": 37000,
+        "cost_source": "DEMO_FIXED",
+        "cost_calculated_at": "2026-12-29T06:50:00+09:00",
+        "match_type": "SAME_DESTINATION",
+        "proposed_stops": [
+          {
+            "stop_seq": 1,
+            "hub_id": "서울",
+            "planned_arrival_at": "2026-12-29T08:00:00+09:00",
+            "planned_departure_at": "2026-12-29T08:15:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T08:00:00+09:00",
+                "finished_at": "2026-12-29T08:15:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 2,
+            "hub_id": "천안",
+            "planned_arrival_at": "2026-12-29T09:35:00+09:00",
+            "planned_departure_at": "2026-12-29T10:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:35:00+09:00",
+                "finished_at": "2026-12-29T09:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T09:50:00+09:00",
+                "finished_at": "2026-12-29T10:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 3,
+            "hub_id": "대전",
+            "planned_arrival_at": "2026-12-29T11:05:00+09:00",
+            "planned_departure_at": "2026-12-29T11:35:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1053",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:05:00+09:00",
+                "finished_at": "2026-12-29T11:20:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1065",
+                "action_type": "PICKUP",
+                "started_at": "2026-12-29T11:20:00+09:00",
+                "finished_at": "2026-12-29T11:35:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 4,
+            "hub_id": "대구",
+            "planned_arrival_at": "2026-12-29T13:35:00+09:00",
+            "planned_departure_at": "2026-12-29T14:05:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1052",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:35:00+09:00",
+                "finished_at": "2026-12-29T13:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1061",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T13:50:00+09:00",
+                "finished_at": "2026-12-29T14:05:00+09:00"
+              }
+            ]
+          },
+          {
+            "stop_seq": 5,
+            "hub_id": "부산",
+            "planned_arrival_at": "2026-12-29T15:35:00+09:00",
+            "planned_departure_at": "2026-12-29T16:20:00+09:00",
+            "actions": [
+              {
+                "action_seq": 1,
+                "request_id": "1051",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:35:00+09:00",
+                "finished_at": "2026-12-29T15:50:00+09:00"
+              },
+              {
+                "action_seq": 2,
+                "request_id": "1053",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T15:50:00+09:00",
+                "finished_at": "2026-12-29T16:05:00+09:00"
+              },
+              {
+                "action_seq": 3,
+                "request_id": "1065",
+                "action_type": "DROPOFF",
+                "started_at": "2026-12-29T16:05:00+09:00",
+                "finished_at": "2026-12-29T16:20:00+09:00"
+              }
+            ]
+          }
+        ],
+        "proposed_segments": [
+          {
+            "segment_seq": 1,
+            "from_hub_id": "서울",
+            "to_hub_id": "천안",
+            "segment_min": 80,
+            "segment_km": 90.0,
+            "loaded_weight_kg": 2000,
+            "remaining_capacity_kg": 3000,
+            "loaded_volume_m3": 10.0,
+            "remaining_volume_m3": 20.0,
+            "request_ids": [
+              "1051"
+            ]
+          },
+          {
+            "segment_seq": 2,
+            "from_hub_id": "천안",
+            "to_hub_id": "대전",
+            "segment_min": 60,
+            "segment_km": 75.0,
+            "loaded_weight_kg": 3500,
+            "remaining_capacity_kg": 1500,
+            "loaded_volume_m3": 17.5,
+            "remaining_volume_m3": 12.5,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061"
+            ]
+          },
+          {
+            "segment_seq": 3,
+            "from_hub_id": "대전",
+            "to_hub_id": "대구",
+            "segment_min": 120,
+            "segment_km": 150.0,
+            "loaded_weight_kg": 5200,
+            "remaining_capacity_kg": -200,
+            "loaded_volume_m3": 26.0,
+            "remaining_volume_m3": 4.0,
+            "request_ids": [
+              "1051",
+              "1052",
+              "1061",
+              "1053",
+              "1065"
+            ]
+          },
+          {
+            "segment_seq": 4,
+            "from_hub_id": "대구",
+            "to_hub_id": "부산",
+            "segment_min": 90,
+            "segment_km": 110.0,
+            "loaded_weight_kg": 3700,
+            "remaining_capacity_kg": 1300,
+            "loaded_volume_m3": 18.5,
+            "remaining_volume_m3": 11.5,
+            "request_ids": [
+              "1051",
+              "1053",
+              "1065"
+            ]
+          }
+        ],
+        "detour_km": 0,
+        "detour_min": 30,
+        "remaining_capacity_kg": 0,
+        "remaining_volume_m3": 5.0,
+        "delivery_slack_min": -5,
+        "cargo_compatible": false,
+        "load_factor_gain": 0.024471,
+        "route_overlap_ratio": null,
+        "rank": null,
+        "eligible": false,
+        "reason_codes": [
+          "CARGO_INCOMPATIBLE",
+          "SEGMENT_CAPACITY",
+          "DELIVERY_DEADLINE",
+          "REVIEW_REQUIRED"
+        ],
+        "issues": [
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1051번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1051",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1052번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1052",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1053번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1053",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "CARGO_INCOMPATIBLE",
+            "detail": "1061번과 1065번은 함께 실을 수 없습니다.",
+            "request_ids": [
+              "1061",
+              "1065"
+            ],
+            "segment_seq": 3
+          },
+          {
+            "code": "SEGMENT_CAPACITY",
+            "detail": "대전 → 대구에서 5,200kg으로 한도를 200kg 초과합니다.",
+            "segment_seq": 3,
+            "excess_kg": 200
+          },
+          {
+            "code": "DELIVERY_DEADLINE",
+            "detail": "1053번은 16:05:00에 하차를 마쳐 마감(16:00:00)을 넘깁니다.",
+            "request_id": "1053",
+            "finished_at": "2026-12-29T16:05:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00",
+            "slack_min": -5
+          },
+          {
+            "code": "REVIEW_REQUIRED",
+            "detail": "1051번 하차는 제시간에 끝나지만 이 거점 출발이 마감보다 늦습니다.",
+            "request_id": "1051",
+            "field": "planned_departure_at",
+            "finished_at": "2026-12-29T15:50:00+09:00",
+            "departure_at": "2026-12-29T16:20:00+09:00",
+            "deadline_at": "2026-12-29T16:00:00+09:00"
+          }
+        ]
+      }
+    ]
+  }
+}

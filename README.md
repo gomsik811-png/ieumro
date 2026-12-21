@@ -121,11 +121,14 @@ ieumro/
 | [API 목록](docs/API_목록.md) | 화면과 서버가 주고받는 형식, 오류 코드 |
 | [공통 데이터 명세서](docs/공통_데이터_명세서.md) | 테이블과 컬럼, 상태와 사유 코드 |
 | [논리 테이블](docs/화물매칭_논리테이블.md) | 테이블 구성과 관계 |
-| [DB 스키마 초안](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
+| [DB 설치와 이관](docs/DB_설치와_이관.md) | v0.5 신규 설치, v0.4 이관, 시연 실행 방법 |
+| [DB 스키마 v0.5](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
 | [시연 데이터](docs/freight_matching_postgis_demo.sql) | 스키마 설치 후 실행하는 가상 시연. 끝나면 데이터를 되돌림 |
 | [기사 점수 알고리즘 설계](docs/기사점수_알고리즘_설계.md) | 점수 계산 절차와 경계값 |
 | [추천 입출력 규격 v1 검토안](docs/추천_입출력_규격.md) | 서버와 추천 함수가 주고받는 값, [1042번 검증과 실행 방법](model/IO_CHECKS.md) |
 | [기사 조건 검사와 시간대 비교](docs/기사_조건_시간대_비교.md) | 3개 요청·7개 시각·56건의 판정 근거와 [비교 화면](model/fixtures/slots/시간대비교.html), [화주 응답 예시](model/fixtures/slots/shipper.json) |
+| [기사 등급별 공개와 재매칭](docs/등급별_공개_재매칭.md) | 1042번의 [단계별 재생 화면](model/fixtures/dispatch/등급별공개.html), 동시 수락 8개 사례와 서버 연동 방법 |
+| [혼적 검사와 수락 후 재계산](docs/혼적_검사_계산.md) | 시나리오 6의 [수락 전후 비교 화면](model/fixtures/consolidation/혼적검사.html), [중량·시간 검사표](model/fixtures/consolidation/limits.svg), 수락 경합 5건 |
 | [거점 데이터 분석](docs/거점데이터_컬럼_결측치_분석.md) | 공개 거점 자료의 컬럼과 결측치 |
 
 백엔드 실행 방법은 [backend/README.md](backend/README.md)에 있습니다. 화면 실행 방법은 첫 코드가 올라올 때 추가합니다.
