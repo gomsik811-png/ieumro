@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 32개 테이블, 함수와 뷰를 설치한다. |
 | 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5로 이관한다. 이미 설치한 재매칭 테이블도 유지한다. |
-| Django가 관리하는 DB | `feat/승민-db_v0.5_django` 브랜치 | `python manage.py migrate`로 0004를 적용한다. 0003은 인수증이 쓰고 있다. 이관 SQL을 따로 실행하지 않는다. |
+| Django가 관리하는 DB | `feat/승민-db_v0.5_django` 브랜치 | `python manage.py migrate`로 0004와 0005를 적용한다. 0003은 인수증이 쓰고 있다. 이관 SQL을 따로 실행하지 않는다. |
 | 설치 후 확인 | [freight_matching_postgis_demo.sql](freight_matching_postgis_demo.sql) | 시연용 DB에서 실행한다. 마지막에 ROLLBACK으로 시연 데이터를 되돌린다. |
 
 ## SQL 실행
@@ -57,7 +57,7 @@ ORDER BY m.evaluated_at, c.run_id, c.rank NULLS LAST, c.driver_id;
 탈락 후보는 제안이 없으므로 LEFT JOIN을 사용한다. 시연 SQL은 종료 시 데이터를 되돌리므로 위 예시는 1042번이 적재된 DB에서 사용한다.
 
 - `freight.offer_training_examples`는 수락 1과 거절 0만 반환한다. 미응답, 만료, 취소, 다른 기사 확정은 제외한다. 응답 시간은 공개 시각부터 잰다.
-- `freight.auto_training_examples`는 실측 자료 중 최초 자동 추천만 반환한다. 실제 학습 입력은 `deadhead_km`, `fare_per_km`, `remaining_min`, `load_ratio`, `prefers_destination`이다. 같은 요청의 모든 차수를 같은 학습·평가 그룹에 둔다. 시연 데이터만 있는 DB에서는 이 뷰가 비어 있다.
+- `freight.auto_training_examples`는 실측 자료 중 최초 자동 추천만 반환한다. 실제 학습 입력은 `deadhead_km`, `fare_per_km`, `remaining_min`, `load_ratio`, `prefers_destination`이다. 다음 예약과 배송 마감까지 고려한 실제 여유 `slack_min`도 마지막 열에 있다. 같은 요청의 모든 차수를 같은 학습·평가 그룹에 둔다. 시연 데이터만 있는 DB에서는 이 뷰가 비어 있다.
 - `prefers_destination`은 선호 true, 비선호 false, 미설정 NULL이다. 이전 버전에서 누락된 값은 당시 선호 여부를 복원할 수 없으므로 학습 전에 원본 유무를 확인한다.
 
 ## 코드 연동
@@ -66,7 +66,7 @@ SQL만 올려도 기존 서비스 코드는 동작한다. 아래 두 브랜치�
 
 | 브랜치 | 기준 | 적용 범위 |
 | --- | --- | --- |
-| `feat/승민-db_v0.5_django` | `feat/현우-인수증` | 0004 마이그레이션, 직접 배차 때 도착지 선호 기록, 시연 CSV의 선호 빈칸을 미설정으로 저장 |
+| `feat/승민-db_v0.5_django` | `feat/현우-인수증` | 0004·0005 마이그레이션, 직접 배차 때 도착지 선호 기록, 시연 CSV의 선호 빈칸을 미설정으로 저장 |
 | `feat/승민-db_v0.5_model` | `feat/명현-consolidation` | 발송 때 근무별 원본 입력 `inputs_by_availability` 기록, 시험을 v0.5 기준으로 변경 |
 
 자동 배차 서비스는 최신 기사·차량·근무 조회 함수를 모델의 `publish`, `active`, `respond`에 연결한다. 같은 발송 재시도에는 같은 `run_id`를 사용하고 조건을 다시 평가할 때는 새 번호를 발급한다. 추천 모델과 HTTP API의 연결은 남은 작업이다.
