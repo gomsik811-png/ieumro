@@ -63,14 +63,26 @@ def test_accepted_evaluation_cannot_be_changed(login, sql, code):
         execute(sql)
 
 
+def test_training_view_has_both_slacks(scalar):
+    """모델 학습은 이 뷰의 열 이름을 그대로 읽는다. 기존 열의 순서는 바꾸지 않는다."""
+    columns = scalar(
+        "SELECT string_agg(column_name, ',' ORDER BY ordinal_position) FROM information_schema.columns"
+        " WHERE table_schema='freight' AND table_name='auto_training_examples'"
+    )
+    assert columns == (
+        "offer_id,request_id,revision,run_id,deadhead_km,fare_per_km,remaining_min,"
+        "load_ratio,prefers_destination,label,slack_min"
+    )
+
+
 def test_upgrade_keeps_v04_records(login, scalar):
-    """v0.4에서 남긴 배차 기록이 있는 DB에 0004를 적용한다."""
+    """v0.4에서 남긴 배차 기록이 있는 DB에 0004와 0005를 적용한다."""
     assert login("d3").post(ACCEPT).status_code == 201
     snapshot = "SELECT md5(string_agg(t::text, '|' ORDER BY t::text)) FROM {} t"
     tables = ("match_runs", "match_candidates", "offers", "assignments")
     executor = MigrationExecutor(connection)
     with transaction.atomic():
-        # 0004가 만든 것을 걷어 내 v0.4 상태로 되돌린다.
+        # 0004와 0005가 만든 것을 걷어 내 v0.4 상태로 되돌린다.
         execute("""
             DROP VIEW auto_training_examples;
             DROP TABLE initial_publications;
@@ -79,6 +91,7 @@ def test_upgrade_keeps_v04_records(login, scalar):
             DROP TRIGGER run_policy_check ON match_runs;
             DROP TRIGGER offer_run_lock ON offers;
         """)
+        executor.recorder.record_unapplied("dispatch", "0005_training_slack_min")
         executor.recorder.record_unapplied("dispatch", "0004_schema_v0_5")
     before = [scalar(snapshot.format(t)) for t in tables]
     call_command("migrate", "dispatch", verbosity=0)
