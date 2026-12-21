@@ -8,10 +8,11 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from dispatch import services
+from dispatch import proofs, services
 from dispatch.models import (
     Availability,
     CargoItem,
+    DeliveryProof,
     Driver,
     Hub,
     Request,
@@ -61,10 +62,13 @@ class Command(BaseCommand):
             *Shipper.objects.exclude(account_id=None).values_list("account_id", flat=True),
             *Driver.objects.exclude(account_id=None).values_list("account_id", flat=True),
         ]
+        photos = list(DeliveryProof.objects.values_list("file_path", flat=True))
         with connection.cursor() as cursor:
             cursor.execute("SELECT string_agg(format('freight.%I', tablename), ',') FROM pg_tables WHERE schemaname='freight'")
             cursor.execute(f"TRUNCATE {cursor.fetchone()[0]}")
         User.objects.filter(pk__in=[int(a) for a in accounts if a.isdigit()]).delete()
+        # DB 변경이 확정된 뒤에 지운다. 되돌려지면 사진도 남는다.
+        transaction.on_commit(lambda: [proofs.storage().delete(path) for path in photos])
 
     def at(self, text):
         return datetime.fromisoformat(text) + self.shift

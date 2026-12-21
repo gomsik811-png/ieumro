@@ -73,6 +73,9 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
 }
 
+# 인수증 사진. 웹 서버가 직접 내보내지 않고 권한을 확인하는 API로만 보여 준다.
+MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
+
 DATA_MODE = env("DATA_MODE")
 DEMO_PASSWORD = env("DEMO_PASSWORD")
 # 기획서 7장의 제안 거리와 17장의 만료 시간(10분은 제안 값)

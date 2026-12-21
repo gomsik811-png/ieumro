@@ -2,20 +2,25 @@ from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Prefetch
+from django.http import FileResponse
+from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
+from rest_framework.negotiation import DefaultContentNegotiation
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, services
+from . import eligibility, proofs, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
     Assignment,
     Availability,
     Contract,
+    DeliveryProof,
     Driver,
     Hub,
     RequestRevision,
@@ -284,7 +289,7 @@ class CallAcceptView(APIView):
 
 
 def my_assignments(request):
-    rows = with_signing(Assignment.objects.select_related("request", "driver", "vehicle"))
+    rows = with_signing(Assignment.objects.select_related("request", "driver", "vehicle")).prefetch_related("proofs")
     if request.role == "DRIVER":
         return rows.filter(driver=request.member)
     return rows.filter(request__shipper=request.member)
@@ -329,6 +334,55 @@ class AssignmentStatusView(APIView):
         status = parse(s.StatusSerializer, request)["status"]
         services.change_status(find_assignment(request, assignment_id), status)
         return Response(one_assignment(request, assignment_id))
+
+
+class ProofListView(APIView):
+    permission_classes = [IsDriver]
+    parser_classes = [MultiPartParser]
+
+    @extend_schema(
+        tags=["배차"],
+        summary="인수증 사진 올리기",
+        description="하차를 완료한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.",
+        request={"multipart/form-data": s.ProofUploadSerializer},
+        responses={201: s.ProofSerializer, 200: s.ProofSerializer, 400: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, assignment_id):
+        assignment = find_assignment(request, assignment_id)
+        data = parse(s.ProofUploadSerializer, request)
+        proof, created = proofs.add_proof(assignment, data["image"], data.get("submission_id"))
+        return Response(s.ProofSerializer(proof).data, status=201 if created else 200)
+
+
+class AnyAccept(DefaultContentNegotiation):
+    """사진 요청은 Accept: image/*로 온다. 오류는 그래도 JSON으로 보낸다."""
+
+    def select_renderer(self, request, renderers, format_suffix=None):
+        return renderers[0], renderers[0].media_type
+
+
+class ProofImageView(APIView):
+    permission_classes = [IsMember]
+    content_negotiation_class = AnyAccept
+
+    @extend_schema(
+        tags=["배차"],
+        summary="인수증 사진 보기",
+        description="배차의 화주와 기사만 볼 수 있습니다.",
+        responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
+    )
+    def get(self, request, assignment_id, proof_id):
+        assignment = find_assignment(request, assignment_id)
+        proof = DeliveryProof.objects.filter(assignment=assignment, proof_id=proof_id).first()
+        try:
+            image = proof and proofs.storage().open(proof.file_path)
+        except FileNotFoundError:
+            image = None
+        if image is None:
+            raise Conflict("PROOF_NOT_FOUND", "인수증 사진을 찾을 수 없습니다.", status=404)
+        response = FileResponse(image, content_type="image/jpeg")
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class ContractView(APIView):

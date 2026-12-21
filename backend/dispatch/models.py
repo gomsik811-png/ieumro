@@ -277,3 +277,14 @@ class ContractSignature(models.Model):
     class Meta:
         managed = False
         db_table = "contract_signatures"
+
+
+class DeliveryProof(models.Model):
+    proof_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="proofs")
+    file_path = models.TextField()
+    registered_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "delivery_proofs"

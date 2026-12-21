@@ -4,6 +4,7 @@ from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils import timezone
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import Availability, Hub, Vehicle
@@ -187,6 +188,22 @@ class DriverUpdateSerializer(serializers.Serializer):
     accepting_calls = serializers.BooleanField()
 
 
+class ProofSerializer(serializers.Serializer):
+    proof_id = serializers.CharField()
+    url = serializers.SerializerMethodField(help_text="로그인 토큰을 붙여 요청해야 사진이 온다")
+    registered_at = serializers.DateTimeField()
+
+    def get_url(self, proof) -> str:
+        return f"/api/assignments/{proof.assignment_id}/proofs/{proof.proof_id}/"
+
+
+class ProofUploadSerializer(serializers.Serializer):
+    image = serializers.FileField(help_text="JPG 또는 PNG, 10MB까지")
+    submission_id = serializers.CharField(
+        max_length=100, required=False, help_text="같은 번호로 다시 보내면 처음 올린 사진을 돌려준다"
+    )
+
+
 class AssignmentSerializer(SigningSerializer):
     trip_id = serializers.CharField()
     request_id = serializers.CharField()
@@ -197,7 +214,13 @@ class AssignmentSerializer(SigningSerializer):
     completed_at = serializers.DateTimeField(allow_null=True)
     depart_at = serializers.DateTimeField(source="reserved_from", help_text="상차지로 출발해야 하는 시각")
     expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="예상 하차 완료 시각")
+    proofs = serializers.SerializerMethodField()
     request = OrderSerializer(source="revision")
+
+    @extend_schema_field(ProofSerializer(many=True))
+    def get_proofs(self, assignment):
+        rows = sorted(assignment.proofs.all(), key=lambda p: (p.registered_at, p.proof_id))
+        return ProofSerializer(rows, many=True).data
 
 
 class StatusSerializer(serializers.Serializer):
