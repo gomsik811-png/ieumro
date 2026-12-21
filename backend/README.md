@@ -63,7 +63,7 @@ cp .env.example .env
 
 | 파일 | 하는 일 |
 | --- | --- |
-| `dispatch/sql/` | 팀 DB 스키마. 마이그레이션이 그대로 실행 |
+| `dispatch/sql/` | 팀 DB 스키마. `0001`이 v0.4를 설치하고 `0004`와 `0005`가 v0.5로 올림. 마이그레이션이 그대로 실행 |
 | `dispatch/models.py` | 스키마의 테이블에 연결. Django가 테이블을 만들거나 바꾸지 않음 |
 | `dispatch/services.py` | 등록, 수락, 서명, 상태 변경의 처리 순서 |
 | `dispatch/eligibility.py` | 기사 한 명의 조건 검사 |

@@ -175,6 +175,7 @@ def _save_evaluation(revision, driver, result, now):
         deadhead_km=a and a.deadhead_km,
         approach_min=a and a.approach_min,
         remaining_min=result.remaining_min,
+        prefers_destination=a and a.prefers_destination,
         feature_snapshot={
             "dispatch_mode": "DIRECT",
             "weight_kg": revision.weight_kg,
