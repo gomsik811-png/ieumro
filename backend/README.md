@@ -68,9 +68,11 @@ cp .env.example .env
 | `dispatch/services.py` | 등록, 수락, 서명, 상태 변경의 처리 순서 |
 | `dispatch/eligibility.py` | 기사 한 명의 조건 검사 |
 | `dispatch/proofs.py` | 인수증 사진 확인과 저장 |
+| `dispatch/recommend.py` | 근무·운행 기록을 읽어 `model/`의 추천 모듈에 전달. 시간대 비교 |
 | `dispatch/lanes.py` | 시연 구간 3개의 거리와 주행 시간 |
 | `dispatch/views.py`, `serializers.py` | API 입력과 출력 |
 
 - 선착순 확정, 중복 배차 차단, 계약서 생성은 SQL의 함수와 트리거가 맡습니다. `offers`를 직접 고치지 말고 `services.py`를 거칩니다.
 - 인수증 사진은 `backend/media/`에 저장하며 Git에 올리지 않습니다. 이름과 서명이 찍힐 수 있으므로 웹 서버가 이 폴더를 직접 내보내게 설정하지 않습니다. 시연에는 실제 인수증을 쓰지 않습니다.
+- 저장소 최상위의 `model/`(김명현)을 불러와 씁니다. `backend/`만 따로 복사하면 실행되지 않습니다.
 - 테이블을 바꿀 때는 `dispatch/sql/`의 기존 파일을 고치지 말고 새 SQL과 마이그레이션을 추가합니다. `docs/`의 SQL도 함께 고칩니다.

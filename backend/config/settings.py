@@ -1,9 +1,12 @@
+import sys
 from datetime import timedelta
 from pathlib import Path
 
 import environ
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# 저장소 최상위의 model/(김명현의 추천 모듈)을 불러온다.
+sys.path.append(str(BASE_DIR.parent))
 env = environ.Env(DEBUG=(bool, False), DATA_MODE=(str, "DEMO"), DEMO_PASSWORD=(str, ""))
 environ.Env.read_env(BASE_DIR / ".env")
 

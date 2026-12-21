@@ -117,6 +117,23 @@ class SigningSerializer(serializers.Serializer):
     signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
 
 
+class SlotSerializer(serializers.Serializer):
+    pickup_at = serializers.DateTimeField()
+    expected_unload_at = serializers.DateTimeField()
+    eligible_count = serializers.IntegerField(help_text="받을 수 있는 기사 수")
+    reason_codes = serializers.ListField(
+        child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 여러 개"
+    )
+
+
+class SlotsSerializer(serializers.Serializer):
+    request_id = serializers.CharField()
+    revision = serializers.IntegerField()
+    evaluated_at = serializers.DateTimeField(help_text="후보를 확인한 시각")
+    selected_pickup_at = serializers.DateTimeField(help_text="지금 적용된 상차 시각")
+    slots = SlotSerializer(many=True)
+
+
 class RequestSerializer(OrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
 

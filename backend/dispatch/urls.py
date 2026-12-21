@@ -16,6 +16,7 @@ urlpatterns = [
     path("hubs/", v.HubListView.as_view()),
     path("requests/", v.RequestListView.as_view()),
     path("requests/<str:request_id>/", v.RequestDetailView.as_view()),
+    path("requests/<str:request_id>/slots/", v.RequestSlotsView.as_view()),
     path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
     path("driver/me/", v.DriverMeView.as_view()),
     path("driver/availability/", v.AvailabilityView.as_view()),

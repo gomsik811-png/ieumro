@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, proofs, services
+from . import eligibility, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
@@ -185,6 +185,22 @@ class RequestCancelView(APIView):
     def post(self, request, request_id):
         services.cancel_request(request_id, request.member)
         return Response(one_request(request, request_id))
+
+
+class RequestSlotsView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["화주"],
+        summary="시각별 후보 수",
+        description=(
+            "희망 시각부터 허용 시각까지 30분 간격으로 받을 수 있는 기사 수를 비교합니다. "
+            "조회만 하며 상차 시각과 차수를 바꾸지 않습니다. 확인하지 못하면 0명이 아니라 503이 옵니다."
+        ),
+        responses={200: s.SlotsSerializer, 409: s.ErrorSerializer, 503: s.ErrorSerializer},
+    )
+    def get(self, request, request_id):
+        return Response(s.SlotsSerializer(recommend.preview_slots(request_id, request.member)).data)
 
 
 class DriverMeView(APIView):
