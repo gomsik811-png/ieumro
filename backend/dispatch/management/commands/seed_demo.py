@@ -25,6 +25,7 @@ from dispatch.models import (
 DATA = Path(__file__).resolve().parents[2] / "demo"
 CSV_DATE = date(2026, 12, 24)
 MARKETS = {"DJ", "GJ"}
+PREFERENCES = {"1": True, "0": False, "": None}  # 빈칸은 비선호가 아니라 미설정
 
 
 def rows(name):
@@ -124,7 +125,7 @@ class Command(BaseCommand):
                 available_to=self.at(row["available_to"]),
                 deadhead_km=row["deadhead_km"],
                 approach_min=int(row["approach_min"]),
-                prefers_destination=row["prefers_destination"] == "1",
+                prefers_destination=PREFERENCES[row["prefers_destination"].strip()],
                 data_mode="DEMO",
             )
         shipper = Shipper.objects.create(

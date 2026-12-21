@@ -200,6 +200,7 @@ class MatchCandidate(models.Model):
     deadhead_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
     approach_min = models.IntegerField(null=True)
     remaining_min = models.IntegerField(null=True)
+    prefers_destination = models.BooleanField(null=True)  # 평가 당시 값. 선호 true, 비선호 false, 미설정 null
 
     class Meta:
         managed = False
