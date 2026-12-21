@@ -1,0 +1,29 @@
+from django.urls import path
+from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+
+from . import views as v
+
+login = extend_schema_view(post=extend_schema(tags=["회원"], summary="로그인"))(TokenObtainPairView)
+refresh = extend_schema_view(post=extend_schema(tags=["회원"], summary="토큰 갱신"))(TokenRefreshView)
+
+urlpatterns = [
+    path("auth/signup/", v.SignupView.as_view()),
+    path("auth/login/", login.as_view()),
+    path("auth/refresh/", refresh.as_view()),
+    path("auth/logout/", v.LogoutView.as_view()),
+    path("me/", v.MeView.as_view()),
+    path("hubs/", v.HubListView.as_view()),
+    path("requests/", v.RequestListView.as_view()),
+    path("requests/<str:request_id>/", v.RequestDetailView.as_view()),
+    path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
+    path("driver/me/", v.DriverMeView.as_view()),
+    path("driver/availability/", v.AvailabilityView.as_view()),
+    path("calls/", v.CallListView.as_view()),
+    path("calls/<str:request_id>/accept/", v.CallAcceptView.as_view()),
+    path("assignments/", v.AssignmentListView.as_view()),
+    path("assignments/<str:assignment_id>/", v.AssignmentDetailView.as_view()),
+    path("assignments/<str:assignment_id>/status/", v.AssignmentStatusView.as_view()),
+    path("assignments/<str:assignment_id>/contract/", v.ContractView.as_view()),
+    path("assignments/<str:assignment_id>/contract/sign/", v.ContractSignView.as_view()),
+]

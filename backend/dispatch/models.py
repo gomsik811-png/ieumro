@@ -1,0 +1,279 @@
+"""팀 SQL로 만든 freight 테이블에 연결하는 모델.
+
+모두 managed = False다. 테이블은 dispatch/sql의 SQL이 만들고 Django는 읽고 쓰기만 한다.
+제안 발송, 수락, 만료는 이 모델로 직접 고치지 않고 services.py에서 SQL 함수를 호출한다.
+"""
+
+from datetime import timedelta
+
+from django.contrib.postgres.fields import ArrayField
+from django.db import models
+from django.db.models.functions import Now
+
+ONE = models.DO_NOTHING
+
+
+class Shipper(models.Model):
+    shipper_id = models.TextField(primary_key=True)
+    display_name = models.TextField()
+    contact_name = models.TextField(null=True)
+    contact_phone = models.TextField(null=True)
+    account_id = models.TextField(null=True, unique=True)
+
+    class Meta:
+        managed = False
+        db_table = "shippers"
+
+
+class Driver(models.Model):
+    driver_id = models.TextField(primary_key=True)
+    display_name = models.TextField(null=True)
+    contact_phone = models.TextField(null=True)
+    account_id = models.TextField(null=True, unique=True)
+    accepting_calls = models.BooleanField(default=False)
+    approval_status = models.TextField(default="PENDING")
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "drivers"
+
+
+class Vehicle(models.Model):
+    vehicle_id = models.TextField(primary_key=True)
+    plate_no = models.TextField(null=True, unique=True)
+    body_type = models.TextField(null=True)
+    vehicle_type = models.TextField()
+    capacity_kg = models.IntegerField()
+    capacity_volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+
+    class Meta:
+        managed = False
+        db_table = "vehicles"
+
+
+class Source(models.Model):
+    source_id = models.TextField(primary_key=True)
+    title = models.TextField()
+    snapshot_id = models.TextField()
+    collected_at = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = "sources"
+
+
+class Hub(models.Model):
+    hub_id = models.TextField(primary_key=True)
+    hub_type = models.TextField()
+    name = models.TextField()
+    address = models.TextField()
+    area = models.TextField(null=True)
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    coordinate_status = models.TextField(default="MISSING")
+    coordinate_source = models.ForeignKey(Source, ONE, null=True)
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "hubs"
+
+
+class Availability(models.Model):
+    """기사가 등록한 운행 정보 한 건: 구간, 차량, 근무 시간, 상차지까지의 거리."""
+
+    availability_id = models.TextField(primary_key=True)
+    driver = models.ForeignKey(Driver, ONE, related_name="availabilities")
+    vehicle = models.ForeignKey(Vehicle, ONE)
+    origin_hub = models.ForeignKey(Hub, ONE, related_name="+")
+    destination_hub = models.ForeignKey(Hub, ONE, related_name="+")
+    available_from = models.DateTimeField()
+    available_to = models.DateTimeField()
+    deadhead_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
+    approach_min = models.IntegerField(null=True)
+    prefers_destination = models.BooleanField(null=True)
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "driver_availability"
+
+
+class Request(models.Model):
+    request_id = models.TextField(primary_key=True)
+    shipper = models.ForeignKey(Shipper, ONE)
+    current_revision = models.IntegerField(default=1)
+    status = models.TextField(default="OPEN")
+    data_mode = models.TextField()
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "requests"
+
+
+class RequestRevision(models.Model):
+    pk = models.CompositePrimaryKey("request_id", "revision")
+    request = models.ForeignKey(Request, ONE, related_name="revisions")
+    revision = models.IntegerField()
+    origin_hub = models.ForeignKey(Hub, ONE, related_name="+")
+    destination_hub = models.ForeignKey(Hub, ONE, related_name="+")
+    required_type = models.TextField()
+    weight_kg = models.IntegerField()
+    volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+    cargo_category = models.TextField(null=True)
+    allow_consolidation = models.BooleanField(default=False)
+    preferred_at = models.DateTimeField()
+    latest_at = models.DateTimeField()
+    selected_pickup_at = models.DateTimeField()
+    delivery_deadline_at = models.DateTimeField(null=True)
+    step_min = models.IntegerField(default=30)
+    load_min = models.IntegerField()
+    drive_min = models.IntegerField()
+    unload_min = models.IntegerField()
+    time_source = models.TextField(null=True)
+    route_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
+    fare_krw = models.BigIntegerField(null=True)
+    dispatch_mode = models.TextField(default="AUTO")
+    submission_id = models.TextField(null=True)
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "request_revisions"
+
+    @property
+    def total_min(self):
+        return self.load_min + self.drive_min + self.unload_min
+
+    @property
+    def expected_unload_at(self):
+        return self.selected_pickup_at + timedelta(minutes=self.total_min)
+
+    @property
+    def fare_per_km(self):
+        return round(self.fare_krw / self.route_km, 1) if self.route_km and self.fare_krw is not None else None
+
+
+class CargoItem(models.Model):
+    cargo_item_id = models.TextField(primary_key=True)
+    request = models.ForeignKey(Request, ONE)
+    revision = models.IntegerField()
+    cargo_category = models.TextField()
+    quantity = models.IntegerField(default=1)
+    weight_kg = models.IntegerField()
+    volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+
+    class Meta:
+        managed = False
+        db_table = "cargo_items"
+
+
+class MatchRun(models.Model):
+    run_id = models.TextField(primary_key=True)
+    request = models.ForeignKey(Request, ONE)
+    revision = models.IntegerField()
+    pickup_at = models.DateTimeField()
+    evaluated_at = models.DateTimeField(db_default=Now())
+    match_mode = models.TextField(default="INITIAL")
+    policy = models.TextField()
+    eligible_count = models.IntegerField()
+    data_mode = models.TextField()
+    max_deadhead_km = models.DecimalField(max_digits=10, decimal_places=3)
+
+    class Meta:
+        managed = False
+        db_table = "match_runs"
+
+
+class MatchCandidate(models.Model):
+    pk = models.CompositePrimaryKey("run_id", "driver_id")
+    run = models.ForeignKey(MatchRun, ONE, related_name="candidates")
+    driver = models.ForeignKey(Driver, ONE)
+    availability = models.ForeignKey(Availability, ONE, null=True)
+    vehicle = models.ForeignKey(Vehicle, ONE, null=True)
+    eligible = models.BooleanField()
+    reason_codes = ArrayField(models.TextField(), default=list)
+    feature_snapshot = models.JSONField()
+    rank = models.IntegerField(null=True)
+    deadhead_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
+    approach_min = models.IntegerField(null=True)
+    remaining_min = models.IntegerField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "match_candidates"
+
+
+class Trip(models.Model):
+    trip_id = models.TextField(primary_key=True)
+    driver = models.ForeignKey(Driver, ONE)
+    vehicle = models.ForeignKey(Vehicle, ONE)
+    reserved_from = models.DateTimeField()
+    reserved_to = models.DateTimeField()
+    status = models.TextField(default="PLANNED")
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "trips"
+
+
+class Assignment(models.Model):
+    assignment_id = models.TextField(primary_key=True)
+    request = models.OneToOneField(Request, ONE, related_name="assignment")
+    request_revision = models.IntegerField()
+    offer_id = models.TextField(unique=True)
+    driver = models.ForeignKey(Driver, ONE)
+    vehicle = models.ForeignKey(Vehicle, ONE)
+    trip = models.ForeignKey(Trip, ONE)
+    joined_revision = models.IntegerField()
+    assigned_at = models.DateTimeField(db_default=Now())
+    reserved_from = models.DateTimeField()
+    reserved_to = models.DateTimeField()
+    completed_at = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "assignments"
+
+
+class TransportEvent(models.Model):
+    event_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="events")
+    event_type = models.TextField()
+    occurred_at = models.DateTimeField()
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "transport_events"
+
+
+class Contract(models.Model):
+    contract_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="contracts")
+    version = models.IntegerField()
+    status = models.TextField()
+    terms = models.JSONField()
+    contract_fare_krw = models.BigIntegerField()
+    content_sha256 = models.TextField()
+    created_at = models.DateTimeField()
+
+    class Meta:
+        managed = False
+        db_table = "contracts"
+
+
+class ContractSignature(models.Model):
+    signature_id = models.TextField(primary_key=True)
+    contract = models.ForeignKey(Contract, ONE, related_name="signatures")
+    content_sha256 = models.TextField()
+    signer_role = models.TextField()
+    signer_account_id = models.TextField()
+    signed_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "contract_signatures"
