@@ -200,11 +200,36 @@ class MatchCandidate(models.Model):
     deadhead_km = models.DecimalField(max_digits=10, decimal_places=3, null=True)
     approach_min = models.IntegerField(null=True)
     remaining_min = models.IntegerField(null=True)
+    recommend_reasons = ArrayField(models.TextField(), default=list)
+    grade = models.TextField(null=True)
+    model_score = models.DecimalField(max_digits=6, decimal_places=1, null=True)
     prefers_destination = models.BooleanField(null=True)  # 평가 당시 값. 선호 true, 비선호 false, 미설정 null
 
     class Meta:
         managed = False
         db_table = "match_candidates"
+
+
+class Offer(models.Model):
+    """기사 한 명에게 보낸 콜 한 건. 응답과 마감은 SQL 함수만 바꾼다."""
+
+    offer_id = models.TextField(primary_key=True)
+    run_id = models.TextField()
+    request = models.ForeignKey(Request, ONE)
+    revision = models.IntegerField()
+    driver = models.ForeignKey(Driver, ONE)
+    vehicle = models.ForeignKey(Vehicle, ONE)
+    match_mode = models.TextField()
+    offered_at = models.DateTimeField()
+    open_at = models.DateTimeField()
+    expires_at = models.DateTimeField()
+    response = models.TextField()
+    closed_at = models.DateTimeField(null=True)
+    cancel_reason = models.TextField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "offers"
 
 
 class Trip(models.Model):

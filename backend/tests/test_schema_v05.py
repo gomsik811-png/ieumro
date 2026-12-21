@@ -79,7 +79,10 @@ def test_upgrade_keeps_v04_records(login, scalar):
             DROP TRIGGER run_policy_check ON match_runs;
             DROP TRIGGER offer_run_lock ON offers;
         """)
-        executor.recorder.record_unapplied("dispatch", "0004_schema_v0_5")
+        # 0004 뒤의 마이그레이션도 함께 적용 전으로 표시한다. 테이블을 바꾸지 않는 것들이다.
+        for app, name in list(executor.recorder.applied_migrations()):
+            if app == "dispatch" and name >= "0004":
+                executor.recorder.record_unapplied(app, name)
     before = [scalar(snapshot.format(t)) for t in tables]
     call_command("migrate", "dispatch", verbosity=0)
     assert [scalar(snapshot.format(t)) for t in tables] == before

@@ -40,8 +40,6 @@ def cold(client, day, **extra):
 
 
 def assign(request_id, driver_id):
-    """추천 배차가 연결되기 전이라, 직접 배차로 바꿔 확정된 운행을 만든다."""
-    sql("UPDATE request_revisions SET dispatch_mode='DIRECT' WHERE request_id=%s", request_id)
     return services.accept_call(request_id, Driver.objects.get(pk=driver_id))[0]
 
 
@@ -98,7 +96,7 @@ def test_reserved_driver_is_left_out(login, demo):
     """A가 다른 운행을 맡으면 겹치는 시각에서 빠진다."""
     shipper = login("shipper")
     late = at(demo, 11).isoformat()
-    assign(cold(shipper, demo, preferred_at=late, latest_at=late), "A")
+    assign(cold(shipper, demo, preferred_at=late, latest_at=late, dispatch_mode="DIRECT"), "A")
     assert [n for n, _ in counts(shipper, "1042")] == [0, 0, 1]
 
 
@@ -107,7 +105,7 @@ def test_reserved_driver_with_unknown_transfer_is_missing_data(login, demo):
     shipper = login("shipper")
     sql("UPDATE driver_availability SET available_to=available_to+interval '10 hours' WHERE driver_id='B'")
     evening = at(demo, 19).isoformat()
-    assign(cold(shipper, demo, preferred_at=evening, latest_at=evening), "B")
+    assign(cold(shipper, demo, preferred_at=evening, latest_at=evening, dispatch_mode="DIRECT"), "B")
     assert [n for n, _ in counts(shipper, "1042")] == [0, 1, 1]
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     shifts, _ = recommend.shifts_for(revision, services.db_now())
@@ -120,7 +118,7 @@ def test_reserved_driver_whose_next_pickup_is_the_same_place(login, demo):
     shipper = login("shipper")
     sql("UPDATE driver_availability SET available_to=available_to+interval '10 hours' WHERE driver_id='B'")
     evening = at(demo, 19).isoformat()
-    next_id = cold(shipper, demo, preferred_at=evening, latest_at=evening)
+    next_id = cold(shipper, demo, preferred_at=evening, latest_at=evening, dispatch_mode="DIRECT")
     assign(next_id, "B")
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     revision.destination_hub_id = "DJ"  # 다음 예약의 상차지
@@ -129,7 +127,7 @@ def test_reserved_driver_whose_next_pickup_is_the_same_place(login, demo):
 
 
 def test_driving_driver_uses_the_last_unloading_place(login, demo):
-    assignment = assign(cold(login("shipper"), demo, preferred_at=at(demo, 11).isoformat()), "A")
+    assignment = assign(cold(login("shipper"), demo, preferred_at=at(demo, 11).isoformat(), dispatch_mode="DIRECT"), "A")
     sql("UPDATE trips SET status='IN_TRANSIT' WHERE trip_id=%s", assignment.trip_id)
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     now = services.db_now()

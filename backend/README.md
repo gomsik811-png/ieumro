@@ -38,6 +38,12 @@ cp .env.example .env
 .venv/bin/python -m pytest
 ```
 
+추천 콜을 시연할 때는 다른 터미널에서 아래 명령도 함께 실행합니다. 2초마다 만료된 콜을 닫고, 조건이 바뀐 기사의 콜을 정리합니다. 실행하지 않아도 등급별 공개와 수락은 정상이지만, 아무도 보고 있지 않은 요청은 만료돼도 보류로 바뀌지 않습니다.
+
+```sh
+.venv/bin/python manage.py run_offers
+```
+
 시험은 `test_`로 시작하는 별도 DB에서 실행하므로 개발용 데이터를 바꾸지 않습니다.
 
 ## 시연 계정
@@ -68,6 +74,7 @@ cp .env.example .env
 | `dispatch/services.py` | 등록, 수락, 서명, 상태 변경의 처리 순서 |
 | `dispatch/eligibility.py` | 기사 한 명의 조건 검사 |
 | `dispatch/proofs.py` | 인수증 사진 확인과 저장 |
+| `dispatch/offers.py` | 기사 찾기, 등급별 공개, 추천 콜 응답. `model/dispatch.py`를 호출 |
 | `dispatch/recommend.py` | 근무·운행 기록을 읽어 `model/`의 추천 모듈에 전달. 시간대 비교 |
 | `dispatch/lanes.py` | 시연 구간 3개의 거리와 주행 시간 |
 | `dispatch/views.py`, `serializers.py` | API 입력과 출력 |
