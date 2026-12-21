@@ -98,7 +98,7 @@ def main():
         json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     (OUT / "혼적검사.html").write_text(render(data), encoding="utf-8", newline="\n")
     with (OUT / "요청별판정.csv").open("w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(["경로 차수", "요청", "순위", "판정", "운임(원)", "추가 비용(원)", "추가 순수익(원)",
                          "추가 시간(분)", "기존 최소 여유(분)", "구간별 적재량(kg)", "판정 코드", "사유"])
         for stage in (data["initial"], data["after"]):

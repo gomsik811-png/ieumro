@@ -426,4 +426,8 @@ class ConsolidationTests(unittest.TestCase):
             evaluate_add_ons(self.data)
 
     def test_fixture_matches_fresh_calculation(self):
-        self.assertEqual(json.loads((OUT / "scenario6.json").read_text(encoding="utf-8")), scenario())
+        from model.consolidation_view import render
+
+        current = scenario()
+        self.assertEqual(json.loads((OUT / "scenario6.json").read_text(encoding="utf-8")), current)
+        self.assertEqual((OUT / "혼적검사.html").read_text(encoding="utf-8"), render(current))
