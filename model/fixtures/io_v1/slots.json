@@ -1,0 +1,65 @@
+[
+  {
+    "request_id": "1041",
+    "pickup_at": "2026-12-24T09:00:00+09:00",
+    "expected_ids": [
+      "D3"
+    ],
+    "actual_ids": [
+      "D3"
+    ],
+    "passed": true
+  },
+  {
+    "request_id": "1042",
+    "pickup_at": "2026-12-24T10:00:00+09:00",
+    "expected_ids": [],
+    "actual_ids": [],
+    "passed": true
+  },
+  {
+    "request_id": "1042",
+    "pickup_at": "2026-12-24T10:30:00+09:00",
+    "expected_ids": [
+      "A"
+    ],
+    "actual_ids": [
+      "A"
+    ],
+    "passed": true
+  },
+  {
+    "request_id": "1042",
+    "pickup_at": "2026-12-24T11:00:00+09:00",
+    "expected_ids": [
+      "A",
+      "B"
+    ],
+    "actual_ids": [
+      "A",
+      "B"
+    ],
+    "passed": true
+  },
+  {
+    "request_id": "1043",
+    "pickup_at": "2026-12-24T13:00:00+09:00",
+    "expected_ids": [],
+    "actual_ids": [],
+    "passed": true
+  },
+  {
+    "request_id": "1043",
+    "pickup_at": "2026-12-24T13:30:00+09:00",
+    "expected_ids": [],
+    "actual_ids": [],
+    "passed": true
+  },
+  {
+    "request_id": "1043",
+    "pickup_at": "2026-12-24T14:00:00+09:00",
+    "expected_ids": [],
+    "actual_ids": [],
+    "passed": true
+  }
+]

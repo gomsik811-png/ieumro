@@ -1,0 +1,457 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Candidate": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "pattern": "^[^:\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "driver_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Driver Id",
+          "type": "string"
+        },
+        "availability_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Availability Id",
+          "type": "string"
+        },
+        "vehicle_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Vehicle Id",
+          "type": "string"
+        },
+        "eligible": {
+          "title": "Eligible",
+          "type": "boolean"
+        },
+        "reason_codes": {
+          "items": {
+            "enum": [
+              "OFF_DUTY",
+              "DISTANCE_LIMIT",
+              "ROUTE",
+              "TYPE",
+              "CAPACITY",
+              "TOO_EARLY",
+              "TOO_LATE",
+              "OVERLAP",
+              "MISSING_DATA"
+            ],
+            "type": "string"
+          },
+          "title": "Reason Codes",
+          "type": "array"
+        },
+        "rank": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 2147483647,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Rank"
+        },
+        "driver_state": {
+          "enum": [
+            "EMPTY",
+            "RESERVED",
+            "DRIVING"
+          ],
+          "title": "Driver State",
+          "type": "string"
+        },
+        "deadhead_km": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 10000000,
+              "minimum": 0,
+              "multipleOf": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deadhead Km"
+        },
+        "approach_min": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approach Min"
+        },
+        "remaining_min": {
+          "title": "Remaining Min",
+          "type": "integer"
+        },
+        "load_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Load Ratio"
+        },
+        "prefers_destination": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prefers Destination"
+        },
+        "feature_snapshot": {
+          "$ref": "#/$defs/Snapshot"
+        },
+        "score": {
+          "anyOf": [
+            {
+              "maximum": 100,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Score"
+        },
+        "grade": {
+          "anyOf": [
+            {
+              "enum": [
+                "A",
+                "B",
+                "C"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Grade"
+        },
+        "score_parts": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Parts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recommend_reasons": {
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 2,
+          "title": "Recommend Reasons",
+          "type": "array"
+        }
+      },
+      "required": [
+        "run_id",
+        "driver_id",
+        "availability_id",
+        "vehicle_id",
+        "eligible",
+        "reason_codes",
+        "rank",
+        "driver_state",
+        "deadhead_km",
+        "approach_min",
+        "remaining_min",
+        "load_ratio",
+        "prefers_destination",
+        "feature_snapshot",
+        "score",
+        "grade",
+        "score_parts",
+        "recommend_reasons"
+      ],
+      "title": "Candidate",
+      "type": "object"
+    },
+    "Parts": {
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "maximum": 40,
+          "minimum": 0,
+          "title": "State",
+          "type": "number"
+        },
+        "distance": {
+          "maximum": 25,
+          "minimum": 0,
+          "title": "Distance",
+          "type": "number"
+        },
+        "slack": {
+          "maximum": 20,
+          "minimum": 0,
+          "title": "Slack",
+          "type": "number"
+        },
+        "load": {
+          "maximum": 5,
+          "minimum": 0,
+          "title": "Load",
+          "type": "number"
+        },
+        "preference": {
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Preference",
+          "type": "number"
+        }
+      },
+      "required": [
+        "state",
+        "distance",
+        "slack",
+        "load",
+        "preference"
+      ],
+      "title": "Parts",
+      "type": "object"
+    },
+    "Run": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "pattern": "^[^:\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Run Id",
+          "type": "string"
+        },
+        "request_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "revision": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "pickup_at": {
+          "format": "date-time",
+          "title": "Pickup At",
+          "type": "string"
+        },
+        "evaluated_at": {
+          "format": "date-time",
+          "title": "Evaluated At",
+          "type": "string"
+        },
+        "match_mode": {
+          "const": "INITIAL",
+          "title": "Match Mode",
+          "type": "string"
+        },
+        "data_mode": {
+          "enum": [
+            "DEMO",
+            "REAL"
+          ],
+          "title": "Data Mode",
+          "type": "string"
+        },
+        "policy": {
+          "enum": [
+            "SCORE",
+            "DISTANCE"
+          ],
+          "title": "Policy",
+          "type": "string"
+        },
+        "model_version": {
+          "anyOf": [
+            {
+              "const": "score-v1.1",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model Version"
+        },
+        "fallback_reason": {
+          "anyOf": [
+            {
+              "const": "SCORE_UNAVAILABLE",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fallback Reason"
+        },
+        "max_deadhead_km": {
+          "const": 30,
+          "title": "Max Deadhead Km",
+          "type": "integer"
+        },
+        "eligible_count": {
+          "minimum": 0,
+          "title": "Eligible Count",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "run_id",
+        "request_id",
+        "revision",
+        "pickup_at",
+        "evaluated_at",
+        "match_mode",
+        "data_mode",
+        "policy",
+        "model_version",
+        "fallback_reason",
+        "max_deadhead_km",
+        "eligible_count"
+      ],
+      "title": "Run",
+      "type": "object"
+    },
+    "Snapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "recommendation.v1",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "purpose": {
+          "enum": [
+            "PREVIEW",
+            "SELECTED"
+          ],
+          "title": "Purpose",
+          "type": "string"
+        },
+        "weight_kg": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Weight Kg",
+          "type": "integer"
+        },
+        "capacity_kg": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Capacity Kg",
+          "type": "integer"
+        },
+        "slack_min": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Slack Min"
+        },
+        "by_availability": {
+          "additionalProperties": {
+            "items": {
+              "enum": [
+                "OFF_DUTY",
+                "DISTANCE_LIMIT",
+                "ROUTE",
+                "TYPE",
+                "CAPACITY",
+                "TOO_EARLY",
+                "TOO_LATE",
+                "OVERLAP",
+                "MISSING_DATA"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "title": "By Availability",
+          "type": "object"
+        }
+      },
+      "required": [
+        "schema_version",
+        "purpose",
+        "weight_kg",
+        "capacity_kg",
+        "slack_min",
+        "by_availability"
+      ],
+      "title": "Snapshot",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "recommendation.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "purpose": {
+      "enum": [
+        "PREVIEW",
+        "SELECTED"
+      ],
+      "title": "Purpose",
+      "type": "string"
+    },
+    "expected_unload_at": {
+      "format": "date-time",
+      "title": "Expected Unload At",
+      "type": "string"
+    },
+    "run": {
+      "$ref": "#/$defs/Run"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/Candidate"
+      },
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "purpose",
+    "expected_unload_at",
+    "run",
+    "candidates"
+  ],
+  "title": "Result",
+  "type": "object"
+}

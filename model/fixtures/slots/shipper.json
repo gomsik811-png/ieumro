@@ -1,0 +1,76 @@
+[
+  {
+    "request_id": "1041",
+    "revision": 1,
+    "evaluated_at": "2026-12-24T07:00:00+09:00",
+    "selected_pickup_at": "2026-12-24T09:00:00+09:00",
+    "slots": [
+      {
+        "pickup_at": "2026-12-24T09:00:00+09:00",
+        "expected_unload_at": "2026-12-24T11:00:00+09:00",
+        "eligible_count": 1,
+        "reason_codes": []
+      }
+    ]
+  },
+  {
+    "request_id": "1042",
+    "revision": 1,
+    "evaluated_at": "2026-12-24T07:00:00+09:00",
+    "selected_pickup_at": "2026-12-24T10:00:00+09:00",
+    "slots": [
+      {
+        "pickup_at": "2026-12-24T10:00:00+09:00",
+        "expected_unload_at": "2026-12-24T14:00:00+09:00",
+        "eligible_count": 0,
+        "reason_codes": [
+          "TOO_EARLY"
+        ]
+      },
+      {
+        "pickup_at": "2026-12-24T10:30:00+09:00",
+        "expected_unload_at": "2026-12-24T14:30:00+09:00",
+        "eligible_count": 1,
+        "reason_codes": []
+      },
+      {
+        "pickup_at": "2026-12-24T11:00:00+09:00",
+        "expected_unload_at": "2026-12-24T15:00:00+09:00",
+        "eligible_count": 2,
+        "reason_codes": []
+      }
+    ]
+  },
+  {
+    "request_id": "1043",
+    "revision": 1,
+    "evaluated_at": "2026-12-24T07:00:00+09:00",
+    "selected_pickup_at": "2026-12-24T13:00:00+09:00",
+    "slots": [
+      {
+        "pickup_at": "2026-12-24T13:00:00+09:00",
+        "expected_unload_at": "2026-12-24T18:30:00+09:00",
+        "eligible_count": 0,
+        "reason_codes": [
+          "ROUTE"
+        ]
+      },
+      {
+        "pickup_at": "2026-12-24T13:30:00+09:00",
+        "expected_unload_at": "2026-12-24T19:00:00+09:00",
+        "eligible_count": 0,
+        "reason_codes": [
+          "ROUTE"
+        ]
+      },
+      {
+        "pickup_at": "2026-12-24T14:00:00+09:00",
+        "expected_unload_at": "2026-12-24T19:30:00+09:00",
+        "eligible_count": 0,
+        "reason_codes": [
+          "ROUTE"
+        ]
+      }
+    ]
+  }
+]

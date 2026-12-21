@@ -1,0 +1,421 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "Availability": {
+      "additionalProperties": false,
+      "properties": {
+        "driver_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Driver Id",
+          "type": "string"
+        },
+        "availability_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Availability Id",
+          "type": "string"
+        },
+        "vehicle_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Vehicle Id",
+          "type": "string"
+        },
+        "data_mode": {
+          "enum": [
+            "DEMO",
+            "REAL"
+          ],
+          "title": "Data Mode",
+          "type": "string"
+        },
+        "approval_status": {
+          "const": "APPROVED",
+          "title": "Approval Status",
+          "type": "string"
+        },
+        "accepting_calls": {
+          "title": "Accepting Calls",
+          "type": "boolean"
+        },
+        "origin_hub_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Origin Hub Id",
+          "type": "string"
+        },
+        "destination_hub_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Destination Hub Id",
+          "type": "string"
+        },
+        "vehicle_type": {
+          "enum": [
+            "COLD",
+            "DRY"
+          ],
+          "title": "Vehicle Type",
+          "type": "string"
+        },
+        "capacity_kg": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Capacity Kg",
+          "type": "integer"
+        },
+        "capacity_volume_m3": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 100000000,
+              "exclusiveMinimum": 0,
+              "multipleOf": 0.0001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Capacity Volume M3"
+        },
+        "available_from": {
+          "format": "date-time",
+          "title": "Available From",
+          "type": "string"
+        },
+        "available_to": {
+          "format": "date-time",
+          "title": "Available To",
+          "type": "string"
+        },
+        "deadhead_km": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 10000000,
+              "minimum": 0,
+              "multipleOf": 0.001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Deadhead Km"
+        },
+        "approach_min": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Approach Min"
+        },
+        "prefers_destination": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prefers Destination"
+        },
+        "driver_state": {
+          "enum": [
+            "EMPTY",
+            "RESERVED",
+            "DRIVING"
+          ],
+          "title": "Driver State",
+          "type": "string"
+        },
+        "has_overlap": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Has Overlap"
+        },
+        "current_unload_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Current Unload At"
+        },
+        "next_pickup_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Next Pickup At"
+        },
+        "transfer_min": {
+          "anyOf": [
+            {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Transfer Min"
+        }
+      },
+      "required": [
+        "driver_id",
+        "availability_id",
+        "vehicle_id",
+        "data_mode",
+        "approval_status",
+        "accepting_calls",
+        "origin_hub_id",
+        "destination_hub_id",
+        "vehicle_type",
+        "capacity_kg",
+        "capacity_volume_m3",
+        "available_from",
+        "available_to",
+        "deadhead_km",
+        "approach_min",
+        "prefers_destination",
+        "driver_state",
+        "has_overlap",
+        "current_unload_at",
+        "next_pickup_at",
+        "transfer_min"
+      ],
+      "title": "Availability",
+      "type": "object"
+    },
+    "Request": {
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Request Id",
+          "type": "string"
+        },
+        "revision": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Revision",
+          "type": "integer"
+        },
+        "dispatch_mode": {
+          "const": "AUTO",
+          "title": "Dispatch Mode",
+          "type": "string"
+        },
+        "origin_hub_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Origin Hub Id",
+          "type": "string"
+        },
+        "destination_hub_id": {
+          "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+          "title": "Destination Hub Id",
+          "type": "string"
+        },
+        "required_type": {
+          "enum": [
+            "COLD",
+            "DRY"
+          ],
+          "title": "Required Type",
+          "type": "string"
+        },
+        "weight_kg": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Weight Kg",
+          "type": "integer"
+        },
+        "volume_m3": {
+          "anyOf": [
+            {
+              "exclusiveMaximum": 100000000,
+              "exclusiveMinimum": 0,
+              "multipleOf": 0.0001,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Volume M3"
+        },
+        "preferred_at": {
+          "format": "date-time",
+          "title": "Preferred At",
+          "type": "string"
+        },
+        "latest_at": {
+          "format": "date-time",
+          "title": "Latest At",
+          "type": "string"
+        },
+        "selected_pickup_at": {
+          "format": "date-time",
+          "title": "Selected Pickup At",
+          "type": "string"
+        },
+        "step_min": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Step Min",
+          "type": "integer"
+        },
+        "load_min": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Load Min",
+          "type": "integer"
+        },
+        "drive_min": {
+          "exclusiveMinimum": 0,
+          "maximum": 2147483647,
+          "title": "Drive Min",
+          "type": "integer"
+        },
+        "unload_min": {
+          "maximum": 2147483647,
+          "minimum": 0,
+          "title": "Unload Min",
+          "type": "integer"
+        },
+        "delivery_deadline_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Delivery Deadline At"
+        },
+        "fare_krw": {
+          "anyOf": [
+            {
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Fare Krw"
+        }
+      },
+      "required": [
+        "request_id",
+        "revision",
+        "dispatch_mode",
+        "origin_hub_id",
+        "destination_hub_id",
+        "required_type",
+        "weight_kg",
+        "volume_m3",
+        "preferred_at",
+        "latest_at",
+        "selected_pickup_at",
+        "step_min",
+        "load_min",
+        "drive_min",
+        "unload_min",
+        "delivery_deadline_at",
+        "fare_krw"
+      ],
+      "title": "Request",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "recommendation.v1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[^:\\s\\x00-\\x1f\\x7f]+$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "purpose": {
+      "enum": [
+        "PREVIEW",
+        "SELECTED"
+      ],
+      "title": "Purpose",
+      "type": "string"
+    },
+    "match_mode": {
+      "const": "INITIAL",
+      "title": "Match Mode",
+      "type": "string"
+    },
+    "data_mode": {
+      "enum": [
+        "DEMO",
+        "REAL"
+      ],
+      "title": "Data Mode",
+      "type": "string"
+    },
+    "evaluated_at": {
+      "format": "date-time",
+      "title": "Evaluated At",
+      "type": "string"
+    },
+    "pickup_at": {
+      "format": "date-time",
+      "title": "Pickup At",
+      "type": "string"
+    },
+    "request": {
+      "$ref": "#/$defs/Request"
+    },
+    "candidates": {
+      "items": {
+        "$ref": "#/$defs/Availability"
+      },
+      "title": "Candidates",
+      "type": "array"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "purpose",
+    "match_mode",
+    "data_mode",
+    "evaluated_at",
+    "pickup_at",
+    "request",
+    "candidates"
+  ],
+  "title": "Evaluation",
+  "type": "object"
+}
