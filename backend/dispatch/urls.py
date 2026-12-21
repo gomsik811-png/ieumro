@@ -24,6 +24,8 @@ urlpatterns = [
     path("assignments/", v.AssignmentListView.as_view()),
     path("assignments/<str:assignment_id>/", v.AssignmentDetailView.as_view()),
     path("assignments/<str:assignment_id>/status/", v.AssignmentStatusView.as_view()),
+    path("assignments/<str:assignment_id>/proofs/", v.ProofListView.as_view()),
+    path("assignments/<str:assignment_id>/proofs/<str:proof_id>/", v.ProofImageView.as_view()),
     path("assignments/<str:assignment_id>/contract/", v.ContractView.as_view()),
     path("assignments/<str:assignment_id>/contract/sign/", v.ContractSignView.as_view()),
 ]

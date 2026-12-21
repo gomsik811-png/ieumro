@@ -143,10 +143,38 @@
 | GET | `/api/assignments/` | 회원 | 내 배차 목록 |
 | GET | `/api/assignments/{배차 번호}/` | 회원 | 배차 상세 |
 | POST | `/api/assignments/{배차 번호}/status/` | 기사 | `LOADED` → `IN_TRANSIT` → `COMPLETED` |
+| POST | `/api/assignments/{배차 번호}/proofs/` | 기사 | 인수증 사진 올리기 |
+| GET | `/api/assignments/{배차 번호}/proofs/{사진 번호}/` | 회원 | 인수증 사진 보기 |
 
 배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 수락 응답도 같은 모양입니다.
 
 순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
+
+### 인수증 사진 (기획서 D-8, 권장 기능)
+
+하차를 완료한 뒤 기사가 한 장씩 올립니다. 다른 API와 달리 본문이 JSON이 아니라 `multipart/form-data`입니다.
+
+| 보낼 값 | 내용 |
+| --- | --- |
+| `image` | JPG 또는 PNG, 10MB까지. 배차마다 10장까지 |
+| `submission_id` | 선택. 같은 번호로 다시 보내면 200과 처음 올린 사진을 돌려줌 |
+
+처음 올리면 201과 아래 값이 옵니다. 배차의 `proofs`에도 올린 순서대로 같은 모양이 들어갑니다. 사진이 없으면 빈 목록입니다.
+
+```json
+{"proof_id": "proof-…", "url": "/api/assignments/asg-…/proofs/proof-…/", "registered_at": "2026-12-24T11:05:00+09:00"}
+```
+
+- **`<img src>`에 `url`을 바로 넣으면 보이지 않습니다.** 배차의 화주와 기사만 볼 수 있어 로그인 토큰이 필요합니다. `fetch`로 토큰을 붙여 받은 뒤 `URL.createObjectURL()`로 만든 주소를 넣습니다.
+- 촬영 위치 같은 부가 정보는 지우고, 큰 사진은 긴 쪽을 3,000px로 줄여 저장합니다.
+- 올린 사진을 지우거나 바꾸는 API는 없습니다.
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 400 | `INVALID_IMAGE` | JPG나 PNG 사진이 아님 |
+| 400 | `FILE_TOO_LARGE` | 10MB나 6,000만 화소를 넘음 |
+| 409 | `NOT_COMPLETED` | 아직 하차를 완료하지 않음 |
+| 409 | `TOO_MANY_PROOFS` | 이미 10장을 올림 |
 
 ## 5. 계약
 
@@ -167,6 +195,7 @@
 ## 7. 함께 정할 것
 
 - [x] **이수성:** 화면에 더 필요한 항목이 있나요? → 6가지 반영 (2026-12-21)
+- [ ] **이수성:** 인수증 사진의 형식과 제한이 화면과 맞나요?
 - [ ] **김승민:** SQL 초안을 Django 마이그레이션으로 그대로 실행하는 방식으로 확정하나요?
 - [ ] **김승민:** 구간별 거리와 주행 시간을 저장할 테이블이 없습니다. 지금은 코드에 적어 두었습니다. 테이블을 추가하나요?
 - [ ] **김명현:** 직접 수락 때 쓰는 기사 한 명의 조건 검사를 추천 모듈의 함수로 바꿔도 되나요?
