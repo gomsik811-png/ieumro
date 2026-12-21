@@ -1,0 +1,14 @@
+{
+  "invalid_field": {
+    "request_id": 1042
+  },
+  "error": {
+    "code": "INVALID_INPUT",
+    "fields": [
+      "request.request_id"
+    ],
+    "details": [
+      "string_type"
+    ]
+  }
+}
