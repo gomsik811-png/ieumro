@@ -11,8 +11,12 @@ from django.utils import timezone
 ACCEPT = "/api/calls/1041/accept/"
 
 
+def codes_of(data):
+    return [r["code"] for r in data["reasons"]]
+
+
 def codes(response):
-    return [r["code"] for r in response.data["reasons"]]
+    return codes_of(response.data)
 
 
 def at(day, hour, minute=0):
@@ -181,3 +185,28 @@ def test_conditions_at_the_boundary(login, change, expected):
         assert codes(response) == expected
     else:
         assert response.status_code == 201, response.data
+
+
+def test_call_list_agrees_with_accept_for_unapproved_driver(login):
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE drivers SET approval_status='SUSPENDED' WHERE driver_id='D3'")
+    d3 = login("d3")
+    call = d3.get("/api/calls/").data[0]
+    assert call["can_accept"] is False
+    assert codes_of(call) == ["NOT_APPROVED"]
+    assert d3.post(ACCEPT).data["code"] == "NOT_APPROVED"
+
+
+def test_early_completion_keeps_the_reserved_time(login, demo):
+    """예정보다 일찍 끝내도 DB는 예약 시간을 비우지 않는다. 콜 목록도 같은 기준으로 보여 준다."""
+    d3, shipper = login("d3"), login("shipper")
+    base = f"/api/assignments/{d3.post(ACCEPT).data['assignment_id']}"
+    sha = {"content_sha256": d3.get(f"{base}/contract/").data["content_sha256"]}
+    for client in (d3, shipper):
+        client.post(f"{base}/contract/sign/", sha)
+    for status in ("LOADED", "IN_TRANSIT", "COMPLETED"):
+        assert d3.post(f"{base}/status/", {"status": status}).status_code == 200
+    request_id = new_request(shipper, demo).data["request_id"]
+    assert codes_of(d3.get("/api/calls/").data[0]) == ["OVERLAP"]
+    response = d3.post(f"/api/calls/{request_id}/accept/")
+    assert (response.status_code, codes(response)) == (422, ["OVERLAP"])

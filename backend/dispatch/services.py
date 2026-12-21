@@ -287,7 +287,7 @@ def list_calls(driver):
     """직접 배차로 모집 중인 요청과, 이 기사가 받을 수 있는지를 함께 돌려준다."""
     now = timezone.now()
     availabilities = list(driver.availabilities.select_related("vehicle"))
-    trips = list(Trip.objects.filter(driver=driver).exclude(status="COMPLETED"))
+    trips = eligibility.reserved_trips(driver)
     revisions = (
         RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
         .filter(

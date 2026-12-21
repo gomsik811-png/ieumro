@@ -84,12 +84,15 @@
 | --- | --- | --- |
 | 201 | | 배차 확정 |
 | 200 | | 이미 내가 수락한 콜. 기존 배차를 돌려줌 |
+| 403 | `NOT_APPROVED` | 승인되지 않은 기사 |
 | 409 | `TAKEN` | 다른 기사가 먼저 수락함 |
 | 409 | `STALE_REQUEST` | 취소되는 등 모집이 끝난 요청 |
 | 409 | `NOT_DIRECT` | 자동 추천 요청이라 콜 목록에서 받을 수 없음 |
 | 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
 
-`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`.
+`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
+
+운송을 예정보다 일찍 끝내도 처음 예약한 시간에는 다른 콜을 받을 수 없습니다(`OVERLAP`). SQL의 기준을 따랐습니다.
 
 ## 4. 배차와 운송
 

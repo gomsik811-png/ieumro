@@ -8,10 +8,12 @@ from dataclasses import dataclass, field
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import Q
 
 from .models import Availability, Trip
 
 REASONS = {
+    "NOT_APPROVED": "승인된 기사만 콜을 받을 수 있습니다.",
     "OFF_DUTY": "콜 받기가 꺼져 있습니다.",
     "ROUTE": "운행 구간이 맞지 않습니다.",
     "TYPE": "차종이 맞지 않습니다.",
@@ -39,12 +41,18 @@ def describe(codes):
     return [{"code": code, "message": REASONS[code]} for code in codes]
 
 
+def reserved_trips(driver):
+    """SQL의 offer_overlaps()처럼 끝난 운행도 포함한다. 일찍 끝내도 예약 시간은 그대로 남는다."""
+    vehicles = driver.availabilities.values("vehicle_id")
+    return list(Trip.objects.filter(Q(driver=driver) | Q(vehicle_id__in=vehicles)))
+
+
 def check(revision, driver, now, availabilities=None, trips=None):
     """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다."""
     if availabilities is None:
         availabilities = list(driver.availabilities.select_related("vehicle"))
     if trips is None:
-        trips = list(Trip.objects.filter(driver=driver).exclude(status="COMPLETED"))
+        trips = reserved_trips(driver)
     results = [_check_one(revision, driver, a, now, trips) for a in availabilities]
     if not results:
         return Result(None, ["MISSING_DATA"])
@@ -66,6 +74,8 @@ def _check_one(revision, driver, a, now, trips):
     pickup = revision.selected_pickup_at
     finish = pickup + timedelta(minutes=revision.total_min)
 
+    if driver.approval_status != "APPROVED":
+        reasons.append("NOT_APPROVED")
     if not driver.accepting_calls:
         reasons.append("OFF_DUTY")
     if (a.origin_hub_id, a.destination_hub_id) != (revision.origin_hub_id, revision.destination_hub_id):
