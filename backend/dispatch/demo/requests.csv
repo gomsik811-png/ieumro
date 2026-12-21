@@ -1,0 +1,4 @@
+﻿request_id,origin,destination,required_type,weight_kg,preferred_at,latest_at,step_min,load_min,drive_min,unload_min,route_km,fare_krw,source
+1041,YI,HS,DRY,2000,2026-12-24T09:00:00+09:00,2026-12-24T09:00:00+09:00,30,20,80,20,55,110000,DEMO
+1042,DJ,BS,COLD,800,2026-12-24T10:00:00+09:00,2026-12-24T11:00:00+09:00,30,15,210,15,260,312000,DEMO
+1043,GJ,GN,DRY,700,2026-12-24T13:00:00+09:00,2026-12-24T14:00:00+09:00,30,15,300,15,420,500000,DEMO
