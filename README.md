@@ -109,7 +109,7 @@ ieumro/
 ```
 
 `frontend/`는 아직 없습니다. `backend/`는 배차, 계약, 조건 검사를 `dispatch/` 하나에서 시작했으며 커지면 나눕니다.
-`model/`은 `feat/명현-model_evidence` 브랜치에 있습니다.
+이 브랜치의 `model/`에는 추천 함수와 검증 자료가 있습니다. 모델 학습 실험은 `feat/명현-model_evidence` 브랜치에서 관리합니다.
 위 구조는 초기 계획이며, 담당자가 구현하면서 추가합니다.
 
 ## 5. 문서와 실행 방법
@@ -126,6 +126,7 @@ ieumro/
 | [시연 데이터](docs/freight_matching_postgis_demo.sql) | 스키마 설치 후 실행하는 가상 시연. 끝나면 데이터를 되돌림 |
 | [기사 점수 알고리즘 설계](docs/기사점수_알고리즘_설계.md) | 점수 계산 절차와 경계값 |
 | [추천 입출력 규격 v1 검토안](docs/추천_입출력_규격.md) | 서버와 추천 함수가 주고받는 값, [1042번 검증과 실행 방법](model/IO_CHECKS.md) |
+| [기사 조건 검사와 시간대 비교](docs/기사_조건_시간대_비교.md) | 3개 요청·7개 시각·56건의 판정 근거와 [비교 화면](model/fixtures/slots/시간대비교.html), [화주 응답 예시](model/fixtures/slots/shipper.json) |
 | [거점 데이터 분석](docs/거점데이터_컬럼_결측치_분석.md) | 공개 거점 자료의 컬럼과 결측치 |
 
 백엔드 실행 방법은 [backend/README.md](backend/README.md)에 있습니다. 화면 실행 방법은 첫 코드가 올라올 때 추가합니다.

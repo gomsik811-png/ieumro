@@ -122,10 +122,10 @@ def _score(row):
     })
 
 
-def recommend(payload: dict) -> dict:
-    """부작용 없는 내부 인터페이스. 정상 0명도 조회 한 건이다."""
+def validate_input(schema, payload):
+    """단건과 시간대 비교에서 입력 오류를 같은 형식으로 반환한다."""
     try:
-        batch = Evaluation.model_validate(payload)
+        return schema.model_validate(payload)
     except ValidationError as exc:
         paths, details = [], []
         for error in exc.errors(include_input=False):
@@ -138,14 +138,25 @@ def recommend(payload: dict) -> dict:
             details.append(str(cause) if isinstance(cause, RuleViolation) else error["type"])
         raise ContractError("INVALID_INPUT", paths, details) from None
 
+
+def expected_unload_at(r, pickup_at):
+    # SQL의 make_interval(mins => load_min + drive_min + unload_min)은 int4 합이다.
+    duration = r.load_min + r.drive_min + r.unload_min
+    if duration > 2_147_483_647:
+        raise ContractError("TIME_RANGE", ["request.load_min", "request.drive_min", "request.unload_min"])
+    try:
+        return pickup_at + timedelta(minutes=duration)
+    except OverflowError:
+        raise ContractError("TIME_RANGE", ["request.latest_at"]) from None
+
+
+def recommend(payload: dict) -> dict:
+    """부작용 없는 내부 인터페이스. 정상 0명도 조회 한 건이다."""
+    batch = validate_input(Evaluation, payload)
     r = batch.request
     groups = defaultdict(list)
+    finish = expected_unload_at(r, batch.pickup_at)
     try:
-        duration = r.load_min + r.drive_min + r.unload_min
-        # SQL의 make_interval(mins => load_min + drive_min + unload_min)은 int4 합이다.
-        if duration > 2_147_483_647:
-            raise ContractError("TIME_RANGE", ["request.load_min", "request.drive_min", "request.unload_min"])
-        finish = batch.pickup_at + timedelta(minutes=duration)
         for item in batch.candidates:
             groups[item.driver_id].append(_check(batch, item, finish))
     except OverflowError:
