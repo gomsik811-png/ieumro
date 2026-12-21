@@ -1,0 +1,4 @@
+﻿policy,seed,requests,matched,within_60s,within_60s_pct,median_seconds,p90_seconds,mean_shown,mean_score,mean_km,assigned_grade_A
+all,total,4716,3980,2780,58.95,39.0,94,4.964,67.57,13.29,1857
+half,total,4716,3980,2317,49.13,52.0,107,4.257,71.1,12.55,2344
+v0.7,total,4716,3980,1937,41.07,62.0,116,3.742,72.58,12.26,2592

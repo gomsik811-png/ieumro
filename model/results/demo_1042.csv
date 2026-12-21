@@ -1,0 +1,4 @@
+﻿request_id,pickup,driver_id,state,distance_km,fee_per_km,slack_min,weight_kg,capacity_kg,preference,score,grade,p_lightgbm,note
+1042,11:00,B,EMPTY,9,1200,150,800,1000,True,91.5,A,0.51883149,별도 시연 입력
+1042,11:00,A,EMPTY,4,1200,10,800,1000,False,67.3,B,0.23877067,별도 시연 입력
+1042,11:00,H,DRIVING,26,1200,45,800,1000,,29.8,C,,선호 미설정으로 추론 생략
