@@ -13,7 +13,7 @@ export const findMatching = (id: string, body: components['schemas']['Matching']
   call<ShipperRequest>(api.POST('/api/requests/{request_id}/matchings/', {params:{path:{request_id:id}},body}))
 
 export const fetchOffers = () =>
-  call<components['schemas']['InitialOffer'][]>(api.GET('/api/offers/'))
+  call<components['schemas']['OfferCard'][]>(api.GET('/api/offers/'))
 
 export const respondOffer = (id: string, response: 'ACCEPTED'|'REJECTED') =>
   call(api.POST('/api/offers/{offer_id}/respond/', {params:{path:{offer_id:id}},body:{response}}))

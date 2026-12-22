@@ -34,7 +34,7 @@ def cold(client, day, **extra):
     data = {
         "origin_hub_id": "DJ", "destination_hub_id": "BS", "required_type": "COLD", "weight_kg": 800,
         "preferred_at": at(day, 10).isoformat(), "latest_at": at(day, 11).isoformat(),
-        "fare_krw": 312000, "dispatch_mode": "DIRECT", **extra,
+        "fare_krw": 312000, "dispatch_mode": "AUTO", **extra,
     }  # fmt: skip
     return new_request(client, day, **data).data["request_id"]
 
@@ -97,7 +97,7 @@ def test_reserved_driver_is_left_out(login, demo):
     """A가 다른 운행을 맡으면 겹치는 시각에서 빠진다."""
     shipper = login("shipper")
     late = at(demo, 11).isoformat()
-    assign(cold(shipper, demo, preferred_at=late, latest_at=late), "A")
+    assign(cold(shipper, demo, preferred_at=late, latest_at=late, dispatch_mode="DIRECT"), "A")
     assert [n for n, _ in counts(shipper, "1042")] == [0, 0, 1]
 
 
@@ -106,7 +106,7 @@ def test_reserved_driver_with_unknown_transfer_is_missing_data(login, demo):
     shipper = login("shipper")
     sql("UPDATE driver_availability SET available_to=available_to+interval '10 hours' WHERE driver_id='B'")
     evening = at(demo, 19).isoformat()
-    assign(cold(shipper, demo, preferred_at=evening, latest_at=evening), "B")
+    assign(cold(shipper, demo, preferred_at=evening, latest_at=evening, dispatch_mode="DIRECT"), "B")
     assert [n for n, _ in counts(shipper, "1042")] == [0, 1, 1]
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     shifts, _ = recommend.shifts_for(revision, services.db_now())
@@ -119,7 +119,7 @@ def test_reserved_driver_whose_next_pickup_is_the_same_place(login, demo):
     shipper = login("shipper")
     sql("UPDATE driver_availability SET available_to=available_to+interval '10 hours' WHERE driver_id='B'")
     evening = at(demo, 19).isoformat()
-    next_id = cold(shipper, demo, preferred_at=evening, latest_at=evening)
+    next_id = cold(shipper, demo, preferred_at=evening, latest_at=evening, dispatch_mode="DIRECT")
     assign(next_id, "B")
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     revision.destination_hub_id = "DJ"  # 다음 예약의 상차지
@@ -128,7 +128,7 @@ def test_reserved_driver_whose_next_pickup_is_the_same_place(login, demo):
 
 
 def test_driving_driver_uses_the_last_unloading_place(login, demo):
-    assignment = assign(cold(login("shipper"), demo, preferred_at=at(demo, 11).isoformat()), "A")
+    assignment = assign(cold(login("shipper"), demo, preferred_at=at(demo, 11).isoformat(), dispatch_mode="DIRECT"), "A")
     sql("UPDATE trips SET status='IN_TRANSIT' WHERE trip_id=%s", assignment.trip_id)
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     now = services.db_now()
@@ -198,10 +198,14 @@ def test_1042_rematch_offer_response(login, demo, scalar):
     assert len(cards.data) == 1
     card = cards.data[0]
     assert not {"recommend_reasons", "grade", "score", "driver_id"} & set(card)
+    assert card["response"] == "PENDING"
+    assert {"fare_krw", "origin", "destination", "fit"} <= set(card)
     url = f"/api/offers/{card['offer_id']}/respond/"
     driver.patch("/api/driver/me/", {"accepting_calls":False})
     assert driver.get("/api/offers/").data == []
-    assert driver.post(url, {"response":"ACCEPTED"}).data["code"] == "OFF_DUTY"
+    paused = driver.post(url, {"response":"ACCEPTED"})
+    assert paused.status_code == 409
+    assert paused.data["code"] == "OFF_DUTY"
     driver.patch("/api/driver/me/", {"accepting_calls":True})
     assert len(driver.get("/api/offers/").data) == 1
     accepted = driver.post(url, {"response":"ACCEPTED"})

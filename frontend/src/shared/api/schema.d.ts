@@ -327,7 +327,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 내 최초 자동 추천 콜 */
+        /**
+         * 추천 콜 목록
+         * @description 나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. 점수와 등급은 보내지 않습니다.
+         */
         get: operations["offers_list"];
         put?: never;
         post?: never;
@@ -346,7 +349,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 최초 자동 추천 콜 수락 또는 거절 */
+        /**
+         * 추천 콜 수락·거절
+         * @description 먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.
+         */
         post: operations["offers_respond_create"];
         delete?: never;
         options?: never;
@@ -366,7 +372,7 @@ export interface paths {
         put?: never;
         /**
          * 화물 등록
-         * @description 같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다.
+         * @description 같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다. 자동 추천(AUTO)이면 기사 찾기까지 한 번에 처리합니다.
          */
         post: operations["requests_create"];
         delete?: never;
@@ -418,7 +424,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 자동 추천 기사 찾기 */
+        /**
+         * 기사 찾기와 재매칭
+         * @description pickup_at을 보내면 상차 시각을 바꾸고 차수를 올린 뒤 찾습니다. 요청 번호는 그대로입니다. pickup_at이 없으면 같은 시각으로 다시 찾습니다. 후보가 없으면 ON_HOLD가 됩니다. 503이면 시각과 이전 콜이 모두 그대로입니다.
+         */
         post: operations["requests_matchings_create"];
         delete?: never;
         options?: never;
@@ -600,6 +609,29 @@ export interface components {
             deadhead_km: number | null;
             capacity_kg: number;
         };
+        Grade: {
+            grade: components["schemas"]["GradeEnum"];
+            /** @description 이 등급의 기사 수 */
+            count: number;
+            opened: boolean;
+            /** Format: date-time */
+            open_at: string | null;
+        };
+        /**
+         * @description * `A` - A
+         *     * `B` - B
+         *     * `C` - C
+         * @enum {string}
+         */
+        GradeEnum: "A" | "B" | "C";
+        Hold: {
+            /** Format: date-time */
+            checked_at: string;
+            /** @description 기사가 있는 다른 시각의 수. 확인하지 못했으면 null */
+            available_slot_count: number | null;
+            /** @description 지금 시각에 가장 많이 걸린 이유 */
+            reason_codes: string[];
+        };
         Hub: {
             hub_id: string;
             name: string;
@@ -610,29 +642,18 @@ export interface components {
             /** Format: decimal */
             lon?: string | null;
         };
-        InitialOffer: {
-            offer_id: string;
-            request_id: string;
-            revision: number;
-            origin_hub_id: string;
-            destination_hub_id: string;
-            required_type: string;
-            weight_kg: number;
-            /** Format: date-time */
-            pickup_at: string;
-            /** Format: date-time */
-            expected_unload_at: string;
-            offered_krw: number;
-            /** Format: date-time */
-            expires_at: string;
-        };
         Logout: {
             refresh: string;
         };
         Matching: {
+            /** @description 화면에서 보고 있던 차수 */
             expected_revision: number;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description 새 상차 시각. 빼면 같은 시각으로 다시 찾기
+             */
             pickup_at?: string;
+            /** @description 같은 번호로 다시 보내면 콜을 또 보내지 않는다 */
             submission_id: string;
         };
         Me: {
@@ -649,8 +670,66 @@ export interface components {
             message: string;
             reasons: components["schemas"]["Reason"][];
         };
-        OfferResponse: {
-            response: components["schemas"]["ResponseEnum"];
+        /** @description 문서용. 실제 응답은 OfferSerializer가 만든다. */
+        OfferCard: {
+            request_id: string;
+            revision: number;
+            status: string;
+            dispatch_mode: string;
+            origin: components["schemas"]["Hub"];
+            destination: components["schemas"]["Hub"];
+            required_type: string;
+            cargo_category: string;
+            weight_kg: number;
+            /** Format: decimal */
+            volume_m3: string | null;
+            /** Format: date-time */
+            preferred_at: string;
+            /** Format: date-time */
+            latest_at: string;
+            /**
+             * Format: date-time
+             * @description 지금 적용된 상차 시각
+             */
+            pickup_at: string;
+            /** Format: date-time */
+            delivery_deadline_at: string | null;
+            load_min: number;
+            drive_min: number;
+            unload_min: number;
+            /** @description 상차 + 주행 + 하차 */
+            total_min: number;
+            /** Format: double */
+            route_km: number | null;
+            fare_krw: number;
+            /**
+             * Format: double
+             * @description 운임 ÷ 거리. 소수 첫째 자리까지
+             */
+            fare_per_km: number | null;
+            allow_consolidation: boolean;
+            offer_id: string;
+            /** @description PENDING, EXPIRED, CANCELLED */
+            response: string;
+            /** @description CANCELLED일 때의 이유. 예: TAKEN */
+            cancel_reason: string | null;
+            /**
+             * Format: date-time
+             * @description 응답 기한
+             */
+            expires_at: string;
+            fit: components["schemas"]["Fit"];
+        };
+        OfferResult: components["schemas"]["Assignment"] | components["schemas"]["Rejected"];
+        Offering: {
+            /**
+             * Format: date-time
+             * @description 응답 기한
+             */
+            expires_at: string;
+            grades: components["schemas"]["Grade"][];
+            pending_count: number;
+            rejected_count: number;
         };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Order: {
@@ -714,8 +793,9 @@ export interface components {
             code: string;
             message: string;
         };
-        RejectedOffer: {
-            result: string;
+        Rejected: {
+            offer_id: string;
+            response: string;
         };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Request: {
@@ -757,6 +837,10 @@ export interface components {
             allow_consolidation: boolean;
             /** @description 배차 전이면 null */
             assignment: components["schemas"]["Signing"] | null;
+            /** @description 기사를 찾는 중(OFFERING)일 때만 */
+            offering: components["schemas"]["Offering"] | null;
+            /** @description 보류(ON_HOLD)일 때만 */
+            hold: components["schemas"]["Hold"] | null;
         };
         RequestCreate: {
             origin_hub_id: string;
@@ -788,6 +872,9 @@ export interface components {
             allow_consolidation: boolean;
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
+        };
+        Respond: {
+            response: components["schemas"]["ResponseEnum"];
         };
         /**
          * @description * `ACCEPTED` - ACCEPTED
@@ -1367,7 +1454,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InitialOffer"][];
+                    "application/json": components["schemas"]["OfferCard"][];
                 };
             };
         };
@@ -1383,7 +1470,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OfferResponse"];
+                "application/json": components["schemas"]["Respond"];
             };
         };
         responses: {
@@ -1392,7 +1479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RejectedOffer"];
+                    "application/json": components["schemas"]["OfferResult"];
                 };
             };
             201: {
@@ -1529,6 +1616,14 @@ export interface operations {
                 };
             };
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };

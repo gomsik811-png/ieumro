@@ -9,7 +9,7 @@ export type Db = {
   members: Record<string, Me>
 }
 
-const KEY = 'ieumro.mock'
+const KEY = 'ieumro.mock.v2'
 
 const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
 export const HUBS = [
@@ -28,7 +28,7 @@ export const LANES: Record<string, { km: number; drive: number }> = {
 
 export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString()
 
-export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Order>): Order {
+export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Order>): Omit<ShipperRequest, 'assignment'> {
   const [from, to] = lane.split('-')
   const { km, drive } = LANES[lane]!
   const load = more.load_min ?? 15
@@ -52,6 +52,8 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     route_km: km,
     fare_per_km: Math.round((more.fare_krw / km) * 10) / 10,
     allow_consolidation: false,
+    offering: null,
+    hold: null,
     ...more,
   }
 }
