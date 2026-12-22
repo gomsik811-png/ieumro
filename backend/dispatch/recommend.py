@@ -223,6 +223,7 @@ def preview_unregistered(data):
     lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
+    data = {k: v for k, v in data.items() if k != "cargo"}
     # API가 받는 식별자는 사용하지 않고, 모델 내부의 조회 키만 생성한다.
     draft = Request(request_id=new_id("draft"), data_mode=settings.DATA_MODE)
     revision = RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],

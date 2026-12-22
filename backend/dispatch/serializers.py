@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_UP, Decimal
 
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
@@ -53,13 +53,38 @@ class HubSerializer(serializers.ModelSerializer):
         fields = ["hub_id", "name", "address", "area", "lat", "lon"]
 
 
+SIZES = {"length_cm": "length_m", "width_cm": "width_m", "height_cm": "height_m"}
+MAX_VOLUME_M3 = Decimal("99999999.9999")
+
+
+def size_field(name):
+    return serializers.DecimalField(
+        6, 1, required=False, min_value=Decimal("0.1"), help_text=f"화물 한 개의 {name}(cm). 세 변을 함께 보낸다"
+    )
+
+
+def total_volume_m3(length_cm, width_cm, height_cm, quantity):
+    """부피 계산은 여기 한 곳에서만 한다. 실제보다 작게 저장하지 않도록 넷째 자리에서 올린다."""
+    return (length_cm * width_cm * height_cm * quantity / 1_000_000).quantize(Decimal("0.0001"), ROUND_UP)
+
+
 class RequestCreateSerializer(serializers.Serializer):
     origin_hub_id = serializers.CharField()
     destination_hub_id = serializers.CharField()
     required_type = serializers.ChoiceField(VEHICLE_TYPES)
     cargo_category = serializers.CharField(max_length=50)
     weight_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
-    volume_m3 = serializers.DecimalField(12, 4, required=False, min_value=Decimal("0.0001"))
+    volume_m3 = serializers.DecimalField(
+        12,
+        4,
+        required=False,
+        min_value=Decimal("0.0001"),
+        help_text="화물 전체의 부피. 크기를 모를 때만 보낸다. 크기를 보내면 서버가 계산한다",
+    )
+    length_cm = size_field("가로")
+    width_cm = size_field("세로")
+    height_cm = size_field("높이")
+    quantity = serializers.IntegerField(default=1, min_value=1, max_value=10_000, help_text="같은 크기의 화물 수")
     preferred_at = serializers.DateTimeField(help_text="희망 상차 시각")
     latest_at = serializers.DateTimeField(help_text="늦어도 되는 상차 시각")
     delivery_deadline_at = serializers.DateTimeField(required=False)
@@ -81,7 +106,24 @@ class RequestCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"latest_at": "희망 시각보다 빠를 수 없습니다."})
         if data.get("delivery_deadline_at") and data["delivery_deadline_at"] < data["latest_at"]:
             raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
-        return data
+        return self.with_volume(data)
+
+    @staticmethod
+    def with_volume(data):
+        """크기와 수량을 cargo로 묶고, 크기가 있으면 부피를 계산해 넣는다."""
+        cargo = {"quantity": data.pop("quantity")}
+        sizes = {name: data.pop(name) for name in SIZES if name in data}
+        if sizes:
+            if missing := [name for name in SIZES if name not in sizes]:
+                raise serializers.ValidationError(dict.fromkeys(missing, "가로, 세로, 높이를 모두 입력해 주세요."))
+            if "volume_m3" in data:
+                raise serializers.ValidationError({"volume_m3": "크기와 부피 중 하나만 입력해 주세요."})
+            volume = total_volume_m3(**sizes, **cargo)
+            if volume > MAX_VOLUME_M3:
+                raise serializers.ValidationError({"quantity": "크기와 수량을 확인해 주세요."})
+            data["volume_m3"] = volume
+            cargo |= {SIZES[name]: value / 100 for name, value in sizes.items()}
+        return {**data, "cargo": cargo}
 
 
 class OrderSerializer(serializers.Serializer):
@@ -200,10 +242,18 @@ class VehicleSerializer(serializers.ModelSerializer):
     plate_no = serializers.CharField(max_length=20)
     vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
     capacity_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
+    capacity_volume_m3 = serializers.DecimalField(
+        12,
+        4,
+        required=False,
+        allow_null=True,
+        min_value=Decimal("0.0001"),
+        help_text="적재 부피. 비어 있으면 부피를 입력한 화물을 받을 수 없다",
+    )
 
     class Meta:
         model = Vehicle
-        fields = ["plate_no", "vehicle_type", "capacity_kg"]
+        fields = ["plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3"]
 
 
 class AvailabilitySerializer(serializers.ModelSerializer):
