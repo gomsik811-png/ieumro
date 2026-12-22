@@ -9,6 +9,7 @@ refresh = extend_schema_view(post=extend_schema(tags=["회원"], summary="토큰
 
 urlpatterns = [
     path("auth/signup/", v.SignupView.as_view()),
+    path("auth/username-check/", v.UsernameCheckView.as_view()),
     path("auth/login/", login.as_view()),
     path("auth/refresh/", refresh.as_view()),
     path("auth/logout/", v.LogoutView.as_view()),

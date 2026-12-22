@@ -3,6 +3,7 @@
 from datetime import timedelta
 
 import pytest
+from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from .conftest import PASSWORD
@@ -60,6 +61,53 @@ def test_signup_checks(login):
     assert signup("SHIPPER", "shipper").data["code"] == "USERNAME_TAKEN"
     weak = signup("SHIPPER", "weak", password="1234")
     assert weak.data["code"] == "INVALID_INPUT" and "password" in weak.data["fields"]
+
+
+def check_username(value=None):
+    return APIClient().get("/api/auth/username-check/", {} if value is None else {"username": value})
+
+
+@pytest.fixture
+def fresh_throttle():
+    cache.clear()
+    yield
+    cache.clear()
+
+
+def test_username_check(login, fresh_throttle):
+    free = check_username("newshipper")
+    assert (free.status_code, free.data) == (200, {"available": True})
+    taken = check_username("shipper")
+    assert taken.status_code == 200
+    assert taken.data["available"] is False and taken.data["code"] == "USERNAME_TAKEN"
+    for wrong in (None, "", "빈 칸", "a" * 151):
+        response = check_username(wrong)
+        assert (response.status_code, response.data["code"]) == (400, "INVALID_INPUT")
+        assert "username" in response.data["fields"]
+
+
+@pytest.mark.parametrize("name", ["Shipper", "ｓｈｉｐｐｅｒ"])
+def test_username_check_agrees_with_signup(login, fresh_throttle, name):
+    """대소문자는 구분하고, 전각 문자는 반각과 같은 아이디로 본다."""
+    available = check_username(name).data["available"]
+    response = signup("SHIPPER", name)
+    assert available is (response.status_code == 201)
+    if not available:
+        assert (response.status_code, response.data["code"]) == (409, "USERNAME_TAKEN")
+
+
+def test_username_check_does_not_reserve_the_name(login, fresh_throttle):
+    assert check_username("samename").data["available"] is True
+    assert signup("SHIPPER", "samename").status_code == 201
+    assert signup("DRIVER", "samename").data["code"] == "USERNAME_TAKEN"
+
+
+def test_username_check_is_limited_per_minute(login, fresh_throttle):
+    assert {check_username("shipper").status_code for _ in range(30)} == {200}
+    blocked = check_username("shipper")
+    assert (blocked.status_code, blocked.data["code"]) == (429, "THROTTLED")
+    assert int(blocked["Retry-After"]) > 0
+    assert signup("SHIPPER", "stillopen").status_code == 201
 
 
 def test_login_required_and_roles_are_separated(login):
