@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { useSignup } from '@/features/session'
+import { ApiError } from '@/shared/api/error'
+import type { Role, Signup } from '@/shared/api/types'
+import { Button } from '@/shared/ui/base/button'
+import { Input } from '@/shared/ui/base/input'
+import { Field } from '@/shared/ui/Field'
+import { AuthFrame } from './AuthFrame'
+import type { JoinedState } from './LoginPage'
+
+const ROLES: { role: Role; label: string; name: string }[] = [
+  { role: 'DRIVER', label: '기사', name: '이름' },
+  { role: 'SHIPPER', label: '화주', name: '상호' },
+]
+
+/** CM02 가입 */
+export function SignupPage() {
+  const signup = useSignup()
+  const navigate = useNavigate()
+  const [role, setRole] = useState<Role>('DRIVER')
+  const [mismatch, setMismatch] = useState(false)
+  const failure = signup.error instanceof ApiError ? signup.error : null
+  // 칸에 붙일 오류는 칸 아래에, 그 밖의 오류는 버튼 위에 보여 준다.
+  const errorOf = (name: keyof Signup) =>
+    failure?.code === 'USERNAME_TAKEN' && name === 'username' ? failure.message : failure?.fields[name]?.join(' ')
+  const placed = failure && (failure.code === 'USERNAME_TAKEN' || Object.keys(failure.fields).length > 0)
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const text = (name: string) => String(form.get(name) ?? '').trim()
+    if (form.get('password') !== form.get('password_again')) return setMismatch(true)
+    setMismatch(false)
+    const body: Signup = {
+      role,
+      username: text('username'),
+      password: String(form.get('password')),
+      display_name: text('display_name'),
+      ...(text('phone') && { phone: text('phone') }),
+    }
+    signup.mutate(body, {
+      onSuccess: () =>
+        navigate('/login', { replace: true, state: { joined: true, username: body.username } satisfies JoinedState }),
+    })
+  }
+
+  const name = ROLES.find((item) => item.role === role)!.name
+
+  return (
+    <AuthFrame>
+      <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-5">
+        <h2 className="text-xl font-bold">가입</h2>
+        <div className="grid grid-cols-2 gap-1 rounded-lg bg-road p-1" role="group" aria-label="가입 유형">
+          {ROLES.map((item) => (
+            <button
+              key={item.role}
+              type="button"
+              aria-pressed={item.role === role}
+              onClick={() => setRole(item.role)}
+              className="min-h-11 rounded-md text-[15px] font-medium text-sub aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-white"
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+        <Field label="아이디" error={errorOf('username')}>
+          <Input
+            name="username"
+            autoComplete="username"
+            autoCapitalize="none"
+            required
+            maxLength={150}
+            pattern="[\w.@+\-]+"
+            title="영문, 숫자, @ . + - _ 만 쓸 수 있습니다."
+            aria-invalid={Boolean(errorOf('username'))}
+          />
+        </Field>
+        <Field label="비밀번호" error={errorOf('password')}>
+          <Input
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={8}
+            placeholder="8자 이상, 숫자만은 안 됩니다"
+            aria-invalid={Boolean(errorOf('password'))}
+          />
+        </Field>
+        <Field label="비밀번호 확인" error={mismatch ? '비밀번호가 서로 다릅니다.' : undefined}>
+          <Input name="password_again" type="password" autoComplete="new-password" required aria-invalid={mismatch} />
+        </Field>
+        <Field label={name} error={errorOf('display_name')}>
+          <Input name="display_name" autoComplete={role === 'DRIVER' ? 'name' : 'organization'} required maxLength={50} />
+        </Field>
+        <Field label="연락처 (선택)" error={errorOf('phone')}>
+          <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="010-0000-0000" />
+        </Field>
+        {signup.error && !placed && (
+          <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c]">
+            {signup.error.message}
+          </p>
+        )}
+        <Button type="submit" disabled={signup.isPending}>
+          {signup.isPending ? '가입하는 중' : '가입'}
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/login">로그인으로 돌아가기</Link>
+        </Button>
+      </form>
+    </AuthFrame>
+  )
+}
