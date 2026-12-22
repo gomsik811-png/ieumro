@@ -228,3 +228,25 @@ def test_early_completion_keeps_the_reserved_time(login, demo):
     assert codes_of(d3.get("/api/calls/").data[0]) == ["OVERLAP"]
     response = d3.post(f"/api/calls/{request_id}/accept/")
     assert (response.status_code, codes(response)) == (422, ["OVERLAP"])
+
+def test_direct_volume_missing_only_when_required(login, demo, scalar):
+    from dispatch.models import Vehicle
+    Vehicle.objects.filter(pk="V-D3").update(capacity_volume_m3=None)
+    shipper = login("shipper")
+    req = new_request(shipper, demo, volume_m3="1.0")
+    assert req.status_code == 201, req.data
+    rid = req.data["request_id"]
+    denied = login("d3").post(f"/api/calls/{rid}/accept/")
+    assert denied.status_code == 422
+    assert "MISSING_DATA" in codes(denied)
+    assert scalar("SELECT count(*) FROM assignments") == 0
+    assert login("d3").post(ACCEPT).status_code == 201
+
+def test_two_drivers_same_vehicle_different_requests(login, demo, scalar):
+    with connection.cursor() as cursor:
+        cursor.execute("UPDATE driver_availability SET vehicle_id='V-D3' WHERE driver_id='D1'")
+    request_id = new_request(login("shipper"), demo).data["request_id"]
+    results = race([(login("d1"), ACCEPT), (login("d3"), f"/api/calls/{request_id}/accept/")])
+    assert sorted(r.status_code for r in results) == [201, 422], [r.data for r in results]
+    assert "OVERLAP" in codes(next(r for r in results if r.status_code == 422))
+    assert scalar("SELECT count(*) FROM assignments") == 1

@@ -82,7 +82,7 @@ def request_data(request, request_id=None):
 
 def refresh_if_due(request, request_id):
     """정리 작업이 늦어도 화주가 보고 있는 요청은 만료되는 즉시 보류로 바뀌게 한다."""
-    row = Request.objects.filter(pk=request_id, shipper=request.member, status="OFFERING").first()
+    row = Request.objects.filter(pk=request_id, shipper=request.member, status__in=["OFFERING", "ON_HOLD"]).first()
     if row is not None and offers.due_for_refresh(row):
         offers.refresh(request_id)
 
@@ -287,6 +287,7 @@ class DriverMeView(APIView):
     def patch(self, request):
         data = parse(s.DriverUpdateSerializer, request)
         Driver.objects.filter(pk=request.member.pk).update(**data)
+        offers.refresh_driver(request.member)
         return Response(me_data(request.user))
 
 
@@ -502,3 +503,14 @@ class ContractSignView(APIView):
         assignment = find_assignment(request, assignment_id)
         contract = services.sign_contract(assignment, request.role, account_id(request.user), sha)
         return Response(s.ContractSerializer(contract).data)
+
+
+class RequestSlotsPreviewView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="등록 전 시간대별 후보 수", request=s.RequestCreateSerializer,
+                   responses={200: s.UnregisteredSlotsSerializer, 503: s.ErrorSerializer})
+    def post(self, request):
+        data = parse(s.RequestCreateSerializer, request)
+        check_hubs(data)
+        return Response(s.UnregisteredSlotsSerializer(recommend.preview_unregistered(data)).data)

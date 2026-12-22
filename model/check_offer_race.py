@@ -215,6 +215,24 @@ def cross_request(connect, name, other_driver):
         print(f"PASS {name}  blocked=true  second=OVERLAP  contracts=1")
 
 
+def pause_race(connect):
+    """OFF 먼저 커밋되면 수락은 차단되고, 만료 전 다시 켜면 같은 제안이 남는다."""
+    with connect("postgres") as admin:
+        admin.execute("CREATE DATABASE off_race TEMPLATE seed")
+    with connect("off_race") as a, connect("off_race") as b, ThreadPoolExecutor(max_workers=1) as pool:
+        with a.transaction():
+            a.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'")
+            pending = pool.submit(act, b, "A")
+            blocked_by(a, b)
+        assert pending.result(timeout=10) == ("OFF_DUTY", None)
+        assert a.execute("SELECT response FROM offers WHERE driver_id='A'").fetchone() == ("PENDING",)
+        assert a.execute("SELECT count(*) FROM assignments").fetchone() == (0,)
+        a.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'")
+        assert act(a, "A")[0] == "ACCEPTED"
+        assert a.execute("SELECT count(*) FROM assignments").fetchone() == (1,)
+        print("PASS off_race blocked=true pending preserved; ON then accepted once")
+
+
 def main(pg_bin):
     if not __debug__:
         raise RuntimeError("검증을 위해 Python 최적화 옵션을 끄세요.")
@@ -233,6 +251,7 @@ def main(pg_bin):
         race(connect, "accept_first", "A", "REVISE", "REQUEST_LOCKED", "A")
         cross_request(connect, "same_driver", "A")
         cross_request(connect, "same_vehicle", "X")
+        pause_race(connect)
 
 
 if __name__ == "__main__":

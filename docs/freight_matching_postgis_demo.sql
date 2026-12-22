@@ -431,12 +431,32 @@ BEGIN
         PERFORM send_offers('ex-cr1',due,sent);
         UPDATE drivers SET accepting_calls=false WHERE driver_id='ex-A';
         PERFORM expire_offers(sent+interval '50 seconds');
-        IF (SELECT cancel_reason FROM offers WHERE offer_id='ex-cr1:ex-A') IS DISTINCT FROM 'INELIGIBLE'
+        IF (SELECT response FROM offers WHERE offer_id='ex-cr1:ex-A') IS DISTINCT FROM 'PENDING'
            OR (SELECT open_at FROM offers WHERE offer_id='ex-cr1:ex-H')<>sent+interval '180 seconds'
-           OR EXISTS (SELECT FROM driver_offers('ex-A',sent+interval '5 minutes')) THEN RAISE EXCEPTION '공개 전 제외 오류'; END IF;
+           OR EXISTS (SELECT FROM driver_offers('ex-A',sent+interval '5 minutes')) THEN RAISE EXCEPTION '공개 전 일시 중단 오류'; END IF;
         RAISE EXCEPTION 'UNDO_CASE';
     EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'UNDO_CASE' THEN RAISE; END IF; END;
-    RAISE NOTICE 'PASS 공개 전에 콜 받기를 끈 기사 제외';
+    RAISE NOTICE 'PASS 공개 전에 OFF된 콜 보존과 목록 제외';
+
+    BEGIN
+        PERFORM send_offers('ex-cr1',due,sent);
+        UPDATE drivers SET accepting_calls=false WHERE driver_id='ex-B';
+        PERFORM expire_offers(sent+interval '5 seconds');
+        IF (SELECT open_at FROM offers WHERE offer_id='ex-cr1:ex-A')<>sent+interval '5 seconds' THEN RAISE EXCEPTION '다음 등급 즉시 공개 오류'; END IF;
+        UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('ex-A','ex-H');
+        PERFORM expire_offers(sent+interval '6 seconds');
+        IF (SELECT status FROM requests WHERE request_id='ex-c1')<>'ON_HOLD' OR (SELECT count(*) FROM offers WHERE run_id='ex-cr1' AND response='PENDING')<>3 THEN RAISE EXCEPTION '전체 OFF 보류 오류'; END IF;
+        UPDATE drivers SET accepting_calls=true WHERE driver_id='ex-A';
+        PERFORM expire_offers(sent+interval '7 seconds');
+        IF (SELECT status FROM requests WHERE request_id='ex-c1')<>'OFFERING' OR NOT EXISTS (SELECT FROM active_initial('ex-A',sent+interval '7 seconds')) THEN RAISE EXCEPTION 'ON 복원 오류'; END IF;
+        UPDATE drivers SET accepting_calls=false WHERE driver_id='ex-A';
+        PERFORM expire_offers(sent+interval '8 seconds');
+        PERFORM expire_offers(due);
+        UPDATE drivers SET accepting_calls=true WHERE driver_id IN ('ex-A','ex-B','ex-H');
+        IF EXISTS (SELECT FROM active_initial('ex-A',due+interval '1 second')) OR (SELECT count(*) FROM offers WHERE run_id='ex-cr1' AND response='EXPIRED')<>3 THEN RAISE EXCEPTION '만료 콜 복원 오류'; END IF;
+        RAISE EXCEPTION 'UNDO_CASE';
+    EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'UNDO_CASE' THEN RAISE; END IF; END;
+    RAISE NOTICE 'PASS Q5 다음 등급 즉시 공개, 전체 OFF 즉시 보류, 동일 콜 복원, 만료 후 복원 금지';
 
     BEGIN
         UPDATE match_runs SET policy='DISTANCE',model_version=NULL,fallback_reason='SCORE_UNAVAILABLE' WHERE run_id='ex-cr1';

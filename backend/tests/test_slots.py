@@ -40,6 +40,7 @@ def cold(client, day, **extra):
 
 
 def assign(request_id, driver_id):
+    """직접 배차로 확정된 운행을 만든다."""
     return services.accept_call(request_id, Driver.objects.get(pk=driver_id))[0]
 
 
@@ -156,8 +157,8 @@ def test_failure_is_not_shown_as_zero(login, monkeypatch):
 def test_no_drivers_at_all_and_too_many_slots(login, demo):
     shipper = login("shipper")
     sql("UPDATE drivers SET approval_status='SUSPENDED'")
-    assert counts(shipper, "1042") == [(0, ["ROUTE"])] * 3
-    wide = cold(shipper, demo, latest_at=(at(demo, 10) + timedelta(days=5)).isoformat())
+    assert counts(shipper, "1042") == [(0, [])] * 3
+    wide = cold(shipper, demo, dispatch_mode="AUTO", latest_at=(at(demo, 10) + timedelta(days=5)).isoformat())
     response = shipper.get(URL.format(wide))
     assert (response.status_code, response.data["code"]) == (400, "TOO_MANY_SLOTS")
 
@@ -169,3 +170,51 @@ def test_database_refuses_writes_while_looking(login, monkeypatch, scalar):
     monkeypatch.setattr(recommend, "shifts_for", writes)
     assert login("shipper").get(URL.format("1042")).status_code == 503
     assert scalar("SELECT status FROM requests WHERE request_id='1042'") == "OPEN"
+
+def test_unregistered_preview_1042_no_writes(login, demo, scalar):
+    shipper = login("shipper")
+    tables = "requests request_revisions match_runs match_candidates offers trips assignments".split()
+    before = [scalar(f"SELECT count(*) FROM freight.{t}") for t in tables]
+    response = shipper.post("/api/requests/slots/preview/", {
+        "origin_hub_id":"DJ", "destination_hub_id":"BS", "required_type":"COLD",
+        "cargo_category":"식품", "weight_kg":800, "preferred_at":at(demo,10).isoformat(),
+        "latest_at":at(demo,11).isoformat(), "fare_krw":312000, "dispatch_mode":"AUTO",
+    })
+    assert response.status_code == 200, response.data
+    assert [r["eligible_count"] for r in response.data["slots"]] == [0,1,2]
+    assert set(response.data) == {"evaluated_at","selected_pickup_at","slots"}
+    assert before == [scalar(f"SELECT count(*) FROM freight.{t}") for t in tables]
+
+def test_1042_rematch_offer_response(login, demo, scalar):
+    shipper = login("shipper")
+    # 1042 at 10:30 has one eligible candidate A, which opens immediately.
+    response = shipper.post("/api/requests/1042/matchings/", {
+        "expected_revision":1, "pickup_at":at(demo,10,30).isoformat(), "submission_id":"slot-test-1042"})
+    assert response.status_code == 200, response.data
+    assert response.data["status"] == "OFFERING"
+    driver = login("a")
+    cards = driver.get("/api/offers/")
+    assert cards.status_code == 200, cards.data
+    assert len(cards.data) == 1
+    card = cards.data[0]
+    assert not {"recommend_reasons", "grade", "score", "driver_id"} & set(card)
+    assert card["response"] == "PENDING"
+    assert {"fare_krw", "origin", "destination", "fit"} <= set(card)
+    url = f"/api/offers/{card['offer_id']}/respond/"
+    driver.patch("/api/driver/me/", {"accepting_calls":False})
+    assert driver.get("/api/offers/").data == []
+    paused = driver.post(url, {"response":"ACCEPTED"})
+    assert paused.status_code == 409
+    assert paused.data["code"] == "OFF_DUTY"
+    driver.patch("/api/driver/me/", {"accepting_calls":True})
+    assert len(driver.get("/api/offers/").data) == 1
+    accepted = driver.post(url, {"response":"ACCEPTED"})
+    assert accepted.status_code == 201, accepted.data
+    assert scalar("SELECT count(*) FROM assignments") == 1
+    assert driver.post(url, {"response":"ACCEPTED"}).status_code == 200
+
+
+def test_automatic_registration_runs_finding(login, demo, scalar):
+    rid = cold(login("shipper"), demo, dispatch_mode="AUTO")
+    assert scalar("SELECT status FROM requests WHERE request_id=%s", rid) == "ON_HOLD"
+    assert scalar("SELECT count(*) FROM match_runs WHERE request_id=%s", rid) == 1

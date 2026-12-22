@@ -9,8 +9,8 @@
 | 현재 상태 | 적용 파일 | 처리 내용 |
 | --- | --- | --- |
 | 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 32개 테이블, 함수와 뷰를 설치한다. |
-| 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5로 이관한다. 이미 설치한 재매칭 테이블도 유지한다. |
-| Django가 관리하는 DB | `feat/승민-db_v0.5_django` 브랜치 | `python manage.py migrate`로 0004와 0005를 적용한다. 0003은 인수증이 쓰고 있다. 이관 SQL을 따로 실행하지 않는다. |
+| 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5 및 0007과 동일한 Q5 함수로 이관하며 기존 재매칭 테이블도 유지한다. |
+| Django가 관리하는 DB | 최신 검토 브랜치 (병합 후 main) | `python manage.py migrate`로 0004~0007을 순서대로 적용한다. 0006_offers 다음 0007_initial_offer_visibility를 적용한다. 수동 SQL은 따로 실행하지 않는다. |
 | 설치 후 확인 | [freight_matching_postgis_demo.sql](freight_matching_postgis_demo.sql) | 시연용 DB에서 실행한다. 마지막에 ROLLBACK으로 시연 데이터를 되돌린다. |
 
 ## SQL 실행
@@ -29,7 +29,9 @@ psql -X -v ON_ERROR_STOP=1 -d ieumro_test -f freight_matching_postgis.sql
 psql -X -v ON_ERROR_STOP=1 -d ieumro_test -f upgrade_v0_4_to_v0_5.sql
 ```
 
-이관은 한 트랜잭션에서 실행된다. 평가·제안 테이블에 쓰기 잠금이 걸리므로 발송 작업과 겹치지 않게 실행한다. 과거의 빈 JSON과 선호 미기록 값은 원본대로 둔다. 예전 후보의 스냅샷이 불완전하다면 새 조회 번호로 재평가한 뒤 발송한다.
+신규 설치와 수동 이관은 P절의 Q5 함수까지 한 트랜잭션에서 실행된다.
+P절 실패 시 전체 작업을 되돌린다.
+수동 SQL은 Django 이력 테이블에 마이그레이션을 기록하지 않으므로 설치 경로를 섞지 않는다. 평가·제안 테이블에 쓰기 잠금이 걸리므로 발송 작업과 겹치지 않게 실행한다. 과거의 빈 JSON과 선호 미기록 값은 원본대로 둔다. 예전 후보의 스냅샷이 불완전하다면 새 조회 번호로 재평가한 뒤 발송한다.
 
 **시연**
 
@@ -71,7 +73,11 @@ SQL만 올려도 기존 서비스 코드는 동작한다. 아래 두 브랜치�
 
 자동 배차 서비스는 최신 기사·차량·근무 조회 함수를 모델의 `publish`, `active`, `respond`에 연결한다. 같은 발송 재시도에는 같은 `run_id`를 사용하고 조건을 다시 평가할 때는 새 번호를 발급한다. 추천 모델과 HTTP API의 연결은 남은 작업이다.
 
-`model/dispatch.sql`의 테이블 1개와 함수 4개는 설치본과 이관본의 M절에 들어 있다. 어느 한쪽을 고치면 나머지도 함께 고친다.
+`model/dispatch.sql`의 최초 자동 배차 함수는 설치본과 이관본 M/P절, Django 0007 SQL의 최종 정의를 함께 관리한다.
+0001~0006 Django 이관 파일은 변경하지 않는다.
+Q5는 OFF 콜을 내부 대기 상태로 보존하되 다음 등급을 가로막지 않고, 모든 유효 후보가 OFF이면 즉시 ON_HOLD로 표시한다.
+ON으로 돌아온 후보는 최신 차수·공통 만료·운행 조건을 다시 확인한 뒤 복원한다.
+Django 서버에서는 `python manage.py run_offers`를 함께 실행한다.
 
 ## 검증 결과
 

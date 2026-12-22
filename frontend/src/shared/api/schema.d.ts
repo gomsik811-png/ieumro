@@ -75,6 +75,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{assignment_id}/proofs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 인수증 사진 올리기
+         * @description 하차를 완료한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.
+         */
+        post: operations["assignments_proofs_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/proofs/{proof_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 인수증 사진 보기
+         * @description 배차의 화주와 기사만 볼 수 있습니다.
+         */
+        get: operations["assignments_proofs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments/{assignment_id}/status/": {
         parameters: {
             query?: never;
@@ -280,6 +320,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 추천 콜 목록
+         * @description 나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. 점수와 등급은 보내지 않습니다.
+         */
+        get: operations["offers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offers/{offer_id}/respond/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 추천 콜 수락·거절
+         * @description 먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.
+         */
+        post: operations["offers_respond_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/": {
         parameters: {
             query?: never;
@@ -292,7 +372,7 @@ export interface paths {
         put?: never;
         /**
          * 화물 등록
-         * @description 같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다.
+         * @description 같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다. 자동 추천(AUTO)이면 기사 찾기까지 한 번에 처리합니다.
          */
         post: operations["requests_create"];
         delete?: never;
@@ -335,6 +415,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/matchings/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 기사 찾기와 재매칭
+         * @description pickup_at을 보내면 상차 시각을 바꾸고 차수를 올린 뒤 찾습니다. 요청 번호는 그대로입니다. pickup_at이 없으면 같은 시각으로 다시 찾습니다. 후보가 없으면 ON_HOLD가 됩니다. 503이면 시각과 이전 콜이 모두 그대로입니다.
+         */
+        post: operations["requests_matchings_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/slots/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 시각별 후보 수
+         * @description 희망 시각부터 허용 시각까지 30분 간격으로 받을 수 있는 기사 수를 비교합니다. 조회만 하며 상차 시각과 차수를 바꾸지 않습니다. 확인하지 못하면 0명이 아니라 503이 옵니다.
+         */
+        get: operations["requests_slots_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/slots/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 등록 전 시간대별 후보 수 */
+        post: operations["requests_slots_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -364,6 +501,7 @@ export interface components {
              * @description 예상 하차 완료 시각
              */
             expected_unload_at: string;
+            readonly proofs: components["schemas"]["Proof"][];
             request: components["schemas"]["Order"];
         };
         Availability: {
@@ -471,6 +609,34 @@ export interface components {
             deadhead_km: number | null;
             capacity_kg: number;
         };
+        Grade: {
+            grade: components["schemas"]["GradeEnum"];
+            /** @description 이 등급의 기사 수 */
+            count: number;
+            opened: boolean;
+            /** Format: date-time */
+            open_at: string | null;
+        };
+        /**
+         * @description * `A` - A
+         *     * `B` - B
+         *     * `C` - C
+         * @enum {string}
+         */
+        GradeEnum: "A" | "B" | "C";
+        Hold: {
+            /** Format: date-time */
+            checked_at: string;
+            /** @description 기사가 있는 다른 시각의 수. 확인하지 못했으면 null */
+            available_slot_count: number | null;
+            /** @description 지금 시각에 가장 많이 걸린 이유 */
+            reason_codes: string[];
+            /**
+             * Format: date-time
+             * @description OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null
+             */
+            paused_until: string | null;
+        };
         Hub: {
             hub_id: string;
             name: string;
@@ -483,6 +649,17 @@ export interface components {
         };
         Logout: {
             refresh: string;
+        };
+        Matching: {
+            /** @description 화면에서 보고 있던 차수 */
+            expected_revision: number;
+            /**
+             * Format: date-time
+             * @description 새 상차 시각. 빼면 같은 시각으로 다시 찾기
+             */
+            pickup_at?: string;
+            /** @description 같은 번호로 다시 보내면 콜을 또 보내지 않는다 */
+            submission_id: string;
         };
         Me: {
             username: string;
@@ -497,6 +674,67 @@ export interface components {
             code: string;
             message: string;
             reasons: components["schemas"]["Reason"][];
+        };
+        /** @description 문서용. 실제 응답은 OfferSerializer가 만든다. */
+        OfferCard: {
+            request_id: string;
+            revision: number;
+            status: string;
+            dispatch_mode: string;
+            origin: components["schemas"]["Hub"];
+            destination: components["schemas"]["Hub"];
+            required_type: string;
+            cargo_category: string;
+            weight_kg: number;
+            /** Format: decimal */
+            volume_m3: string | null;
+            /** Format: date-time */
+            preferred_at: string;
+            /** Format: date-time */
+            latest_at: string;
+            /**
+             * Format: date-time
+             * @description 지금 적용된 상차 시각
+             */
+            pickup_at: string;
+            /** Format: date-time */
+            delivery_deadline_at: string | null;
+            load_min: number;
+            drive_min: number;
+            unload_min: number;
+            /** @description 상차 + 주행 + 하차 */
+            total_min: number;
+            /** Format: double */
+            route_km: number | null;
+            fare_krw: number;
+            /**
+             * Format: double
+             * @description 운임 ÷ 거리. 소수 첫째 자리까지
+             */
+            fare_per_km: number | null;
+            allow_consolidation: boolean;
+            offer_id: string;
+            /** @description PENDING, EXPIRED, CANCELLED */
+            response: string;
+            /** @description CANCELLED일 때의 이유. 예: TAKEN */
+            cancel_reason: string | null;
+            /**
+             * Format: date-time
+             * @description 응답 기한
+             */
+            expires_at: string;
+            fit: components["schemas"]["Fit"];
+        };
+        OfferResult: components["schemas"]["Assignment"] | components["schemas"]["Rejected"];
+        Offering: {
+            /**
+             * Format: date-time
+             * @description 응답 기한
+             */
+            expires_at: string;
+            grades: components["schemas"]["Grade"][];
+            pending_count: number;
+            rejected_count: number;
         };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Order: {
@@ -540,9 +778,29 @@ export interface components {
         PatchedDriverUpdate: {
             accepting_calls?: boolean;
         };
+        Proof: {
+            proof_id: string;
+            /** @description 로그인 토큰을 붙여 요청해야 사진이 온다 */
+            readonly url: string;
+            /** Format: date-time */
+            registered_at: string;
+        };
+        ProofUpload: {
+            /**
+             * Format: uri
+             * @description JPG 또는 PNG, 10MB까지
+             */
+            image: string;
+            /** @description 같은 번호로 다시 보내면 처음 올린 사진을 돌려준다 */
+            submission_id?: string;
+        };
         Reason: {
             code: string;
             message: string;
+        };
+        Rejected: {
+            offer_id: string;
+            response: string;
         };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Request: {
@@ -584,6 +842,10 @@ export interface components {
             allow_consolidation: boolean;
             /** @description 배차 전이면 null */
             assignment: components["schemas"]["Signing"] | null;
+            /** @description 기사를 찾는 중(OFFERING)일 때만 */
+            offering: components["schemas"]["Offering"] | null;
+            /** @description 보류(ON_HOLD)일 때만 */
+            hold: components["schemas"]["Hold"] | null;
         };
         RequestCreate: {
             origin_hub_id: string;
@@ -616,6 +878,15 @@ export interface components {
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
         };
+        Respond: {
+            response: components["schemas"]["ResponseEnum"];
+        };
+        /**
+         * @description * `ACCEPTED` - ACCEPTED
+         *     * `REJECTED` - REJECTED
+         * @enum {string}
+         */
+        ResponseEnum: "ACCEPTED" | "REJECTED";
         /**
          * @description * `SHIPPER` - 화주
          *     * `DRIVER` - 기사
@@ -640,6 +911,31 @@ export interface components {
             display_name: string;
             phone?: string;
         };
+        Slot: {
+            /** Format: date-time */
+            pickup_at: string;
+            /** Format: date-time */
+            expected_unload_at: string;
+            /** @description 받을 수 있는 기사 수 */
+            eligible_count: number;
+            /** @description 0명일 때 가장 많이 걸린 이유. 동률이면 정해진 순서로 하나 */
+            reason_codes: string[];
+        };
+        Slots: {
+            /**
+             * Format: date-time
+             * @description 후보를 확인한 시각
+             */
+            evaluated_at: string;
+            /**
+             * Format: date-time
+             * @description 지금 적용된 상차 시각
+             */
+            selected_pickup_at: string;
+            slots: components["schemas"]["Slot"][];
+            request_id: string;
+            revision: number;
+        };
         Status: {
             status: components["schemas"]["StatusEnum"];
         };
@@ -659,6 +955,19 @@ export interface components {
         TokenRefresh: {
             readonly access: string;
             refresh: string;
+        };
+        UnregisteredSlots: {
+            /**
+             * Format: date-time
+             * @description 후보를 확인한 시각
+             */
+            evaluated_at: string;
+            /**
+             * Format: date-time
+             * @description 지금 적용된 상차 시각
+             */
+            selected_pickup_at: string;
+            slots: components["schemas"]["Slot"][];
         };
         Vehicle: {
             plate_no: string;
@@ -770,6 +1079,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_proofs_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["ProofUpload"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proof"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proof"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_proofs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+                proof_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
                 };
             };
         };
@@ -1065,6 +1445,66 @@ export interface operations {
             };
         };
     };
+    offers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferCard"][];
+                };
+            };
+        };
+    };
+    offers_respond_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Respond"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferResult"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     requests_list: {
         parameters: {
             query?: never;
@@ -1153,6 +1593,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Request"];
+                };
+            };
+        };
+    };
+    requests_matchings_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Matching"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_slots_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Slots"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_slots_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnregisteredSlots"];
+                };
+            };
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

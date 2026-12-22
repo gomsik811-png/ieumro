@@ -43,11 +43,13 @@ MESSAGES = {
     "STALE_REQUEST": (409, "요청 내용이 바뀌었습니다. 최신 내용을 확인해 주세요."),
     "RUN_CONFLICT": (409, "요청 내용이 바뀌었습니다. 최신 내용을 확인해 주세요."),
     "REQUEST_LOCKED": (409, "이미 배차되었거나 끝난 요청입니다."),
+    "PAUSED_OFFERS": (409, "일시 보류된 추천 콜이 있습니다. 기존 기한까지 기다리거나 상차 시각을 변경해 주세요."),
     "ALREADY_OFFERING": (409, "이미 기사를 찾고 있습니다."),
     "INVALID_PICKUP": (409, "고를 수 없는 상차 시각입니다. 허용한 시간과 간격을 확인해 주세요."),
     "TAKEN": (409, "다른 기사에게 배차되었습니다."),
     "EXPIRED": (409, "응답 시간이 지나 수락할 수 없습니다."),
     "OVERLAP": (409, "이미 확정된 다른 운행과 시간이 겹칩니다."),
+    "OFF_DUTY": (409, "콜 받기가 꺼져 있어 응답할 수 없습니다."),
     "INELIGIBLE": (409, "조건이 바뀌어 수락할 수 없습니다."),
     "REVISED": (409, "화주가 상차 시각을 변경해 이 콜은 취소되었습니다."),
     "REQUEST_CANCELLED": (409, "화주가 요청을 취소했습니다."),
@@ -163,11 +165,32 @@ def refresh(request_id):
         rules.recheck(conn, request_id, lookup_for(request_id), demo_at=demo_clock())
 
 
+def pending_requests(driver=None):
+    """현재 차수의 최초 자동 대기 콜. 보류 중 콜도 만료와 복원 대상이다."""
+    qs = Offer.objects.filter(response="PENDING", match_mode="INITIAL",
+                              revision=F("request__current_revision"),
+                              request__status__in=["OFFERING", "ON_HOLD"],
+                              request__data_mode=settings.DATA_MODE)
+    if driver is not None:
+        qs = qs.filter(driver=driver)
+    return qs
+
+
+def refresh_driver(driver):
+    """기사 ON/OFF를 커밋한 뒤 요청을 정렬해 갱신한다(기사 잠금과 요청 잠금을 함께 잡지 않는다)."""
+    for request_id in pending_requests(driver).order_by("request_id").values_list("request_id", flat=True).distinct():
+        try:
+            refresh(request_id)
+        except Conflict:
+            log.warning("콜 상태 갱신 실패, 주기 작업에서 재시도: 요청 %s", request_id)
+
+
 def refresh_all():
-    """기사를 찾는 중인 모든 요청을 정리한다. 하나가 실패해도 나머지는 계속한다."""
+    """기사를 찾는 중 또는 보류된 활성 콜을 정리한다."""
     done = 0
-    ids = Request.objects.filter(status="OFFERING", data_mode=settings.DATA_MODE).values_list("pk", flat=True)
-    for request_id in list(ids):
+    active = Request.objects.filter(status="OFFERING", data_mode=settings.DATA_MODE).values_list("pk", flat=True)
+    ids = set(active) | set(pending_requests().values_list("request_id", flat=True))
+    for request_id in sorted(ids):
         try:
             refresh(request_id)
             done += 1
@@ -298,12 +321,14 @@ def offering_summary(rows):
 
 def hold_summary(row, shipper):
     """보류된 요청에서 다른 시각에 가능한 기사가 있는지. 확인하지 못했으면 개수가 None이다."""
+    paused_until = (pending_requests().filter(request_id=row.request_id, expires_at__gt=now())
+                    .order_by("expires_at").values_list("expires_at", flat=True).first())
     try:
         preview = preview_slots(row.request_id, shipper)
     except Conflict as exc:
         if exc.payload["code"] == "STALE_REQUEST":
             return None  # 읽는 사이에 상태가 바뀌었다. 다음 조회에서 맞춰진다.
-        return {"checked_at": now(), "available_slot_count": None, "reason_codes": []}
+        return {"checked_at": now(), "available_slot_count": None, "reason_codes": [], "paused_until": paused_until}
     selected = preview["selected_pickup_at"]
     others = [s for s in preview["slots"] if s["pickup_at"] != selected and s["eligible_count"]]
     current = next((s for s in preview["slots"] if s["pickup_at"] == selected), None)
@@ -311,6 +336,7 @@ def hold_summary(row, shipper):
         "checked_at": preview["evaluated_at"],
         "available_slot_count": len(others),
         "reason_codes": current["reason_codes"] if current else [],
+        "paused_until": paused_until,
     }
 
 

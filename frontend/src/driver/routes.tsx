@@ -4,11 +4,13 @@ import { CallListPage } from './CallListPage'
 import { ContractPage } from './ContractPage'
 import { DriverLayout } from './DriverLayout'
 import { TripPage } from './TripPage'
+import { OfferPage } from './OfferPage'
 
 export default function DriverRoutes() {
   return (
     <Routes>
       <Route element={<DriverLayout />}>
+        <Route path="offers" element={<OfferPage />} />
         <Route path="calls" element={<CallListPage />} />
         <Route path="calls/:requestId" element={<CallDetailPage />} />
         <Route path="trip" element={<TripPage />} />

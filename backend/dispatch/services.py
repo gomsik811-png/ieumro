@@ -22,6 +22,7 @@ from .models import (
     RequestRevision,
     TransportEvent,
     Trip,
+    Vehicle,
 )
 
 
@@ -136,8 +137,15 @@ def _accept_call(request_id, driver):
     if driver.approval_status != "APPROVED":
         raise Conflict("NOT_APPROVED", "승인된 기사만 콜을 받을 수 있습니다.", status=403)
 
+    # AUTO 수락과 같은 기사 → 차량 순서. 같은 차량을 여러 기사가 써도
+    # 갱신된 운행을 차량 잠금 뒤 다시 읽는다. 다중 차량은 ID 순으로 잠근다.
+    vehicle_ids = list(driver.availabilities.values_list("vehicle_id", flat=True).distinct())
+    locked_vehicles = list(Vehicle.objects.select_for_update(no_key=True)
+                           .filter(pk__in=vehicle_ids).order_by("pk"))
+    availabilities = list(driver.availabilities.filter(vehicle_id__in=[v.pk for v in locked_vehicles])
+                          .select_related("vehicle"))
     now = db_now()
-    result = eligibility.check(revision, driver, now)
+    result = eligibility.check(revision, driver, now, availabilities=availabilities)
     run = _save_evaluation(revision, driver, result, now)
     if not result.ok:
         return None, False, result.reasons

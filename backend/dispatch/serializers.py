@@ -122,16 +122,19 @@ class SlotSerializer(serializers.Serializer):
     expected_unload_at = serializers.DateTimeField()
     eligible_count = serializers.IntegerField(help_text="받을 수 있는 기사 수")
     reason_codes = serializers.ListField(
-        child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 여러 개"
+        child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 정해진 순서로 하나"
     )
 
 
-class SlotsSerializer(serializers.Serializer):
-    request_id = serializers.CharField()
-    revision = serializers.IntegerField()
+class UnregisteredSlotsSerializer(serializers.Serializer):
     evaluated_at = serializers.DateTimeField(help_text="후보를 확인한 시각")
     selected_pickup_at = serializers.DateTimeField(help_text="지금 적용된 상차 시각")
     slots = SlotSerializer(many=True)
+
+
+class SlotsSerializer(UnregisteredSlotsSerializer):
+    request_id = serializers.CharField()
+    revision = serializers.IntegerField()
 
 
 class GradeSerializer(serializers.Serializer):
@@ -154,6 +157,7 @@ class HoldSerializer(serializers.Serializer):
         allow_null=True, help_text="기사가 있는 다른 시각의 수. 확인하지 못했으면 null"
     )
     reason_codes = serializers.ListField(child=serializers.CharField(), help_text="지금 시각에 가장 많이 걸린 이유")
+    paused_until = serializers.DateTimeField(allow_null=True, help_text="OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null")
 
 
 class MatchingSerializer(serializers.Serializer):

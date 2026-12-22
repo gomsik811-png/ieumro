@@ -117,12 +117,15 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
             conn.execute("SELECT freight.begin_pickup_change(%s,%s,%s,%s,%s,%s)",
                          (request_id, shipper_id, current, pickup_at, run_id, at))
         else:
-            if status == "OFFERING":
-                conn.execute("SELECT freight.refresh_initial(%s,%s)", (request_id, at))
+            if status in ("OFFERING", "ON_HOLD"):
+                recheck(conn, request_id, lookup, demo_at=demo_at)
                 status = conn.execute("SELECT status FROM freight.requests WHERE request_id=%s",
                                       (request_id,)).fetchone()[0]
                 if status == "OFFERING":
                     raise ContractError("ALREADY_OFFERING", ["request_id"])
+                if conn.execute("SELECT EXISTS (SELECT FROM freight.offers WHERE request_id=%s "
+                                "AND revision=%s AND response='PENDING')", (request_id, current)).fetchone()[0]:
+                    raise ContractError("PAUSED_OFFERS", ["request_id"])
             if status == "ON_HOLD":
                 conn.execute("UPDATE freight.requests SET status='OPEN' WHERE request_id=%s", (request_id,))
 
@@ -163,7 +166,7 @@ def recheck(conn, request_id, lookup, *, demo_at=None):
         "SELECT current_revision,status,data_mode FROM freight.requests WHERE request_id=%s FOR UPDATE",
         (request_id,)
     ).fetchone()
-    if not row or row[1] != "OFFERING":
+    if not row or row[1] not in ("OFFERING", "ON_HOLD"):
         return
     revision, _, mode = row
     at = _stamp(conn, mode, demo_at)
@@ -181,7 +184,9 @@ def recheck(conn, request_id, lookup, *, demo_at=None):
         shifts = {c["driver_id"]: c["feature_snapshot"]["by_availability"] for c in result["candidates"]}
         for oid, driver, shift, vehicle, approach in pending:
             # 더 긴 접근은 이미 잡아 둔 운행 구간을 벗어난다. 새로 계산할 때까지 제외한다.
-            if (shifts.get(driver, {}).get(shift) != [] or live[shift]["vehicle_id"] != vehicle
+            codes = shifts.get(driver, {}).get(shift)
+            if (codes is None or any(code != "OFF_DUTY" for code in codes)
+                    or live[shift]["vehicle_id"] != vehicle
                     or approach is None or live[shift]["approach_min"] > approach):
                 invalid.append(oid)
     conn.execute("SELECT freight.refresh_initial(%s,%s,%s::text[])", (request_id, at, invalid))

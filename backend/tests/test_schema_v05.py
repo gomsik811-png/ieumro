@@ -84,6 +84,7 @@ def test_upgrade_keeps_v04_records(login, scalar):
     with transaction.atomic():
         # 0004와 0005가 만든 것을 걷어 내 v0.4 상태로 되돌린다.
         execute("""
+            DROP FUNCTION freight.active_initial(text,timestamptz,text[]);
             DROP VIEW auto_training_examples;
             DROP TABLE initial_publications;
             DROP TRIGGER protect_candidate ON match_candidates;

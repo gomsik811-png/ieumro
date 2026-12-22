@@ -134,15 +134,17 @@ try {
     assert.deepEqual(await schedule(), [["H",91]]);
   });
 
-  await test("공개 1초 전 콜 수신 중단은 제외, 취소된 제안은 학습에서 제외", async () => {
+  await test("공개 1초 전 콜 중단은 일시 보류, 응답하지 않으면 학습에서 제외", async () => {
     await send();
     await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'");
     await tick(59);
     assert.equal(await visible("A",60), 0);
-    assert.equal(await respond("A",61,"ACCEPTED"), "INELIGIBLE");
+    assert.equal(await respond("A",61,"ACCEPTED"), "OFF_DUTY");
     assert.equal(await one("SELECT count(*)::int AS v FROM offer_training_examples"), 0);
     assert.equal(await respond("B",70), "REJECTED");
-    assert.deepEqual(await schedule(), [["H",70]]);
+    assert.deepEqual(await schedule(), [["A",60],["H",70]]);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
+    assert.equal(await visible("A",71), 1);
   });
 
   await test("만료 직전과 정각의 응답, 중복 만료 처리", async () => {
@@ -228,7 +230,7 @@ try {
     const [card] = cards;
     assert.deepEqual(Object.keys(card).sort(), [
       "offer_id", "request_id", "revision", "origin_hub_id", "destination_hub_id", "required_type",
-      "weight_kg", "pickup_at", "expected_unload_at", "offered_krw", "expires_at", "recommend_reasons"
+      "weight_kg", "pickup_at", "expected_unload_at", "offered_krw", "expires_at"
     ].sort());
     assert.equal(card.offer_id, run.run_id + ":A");
     assert.equal(card.request_id, request.request_id);
@@ -244,14 +246,54 @@ try {
       await send();
       await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'");
       if (fromList) assert.deepEqual(await active("A",60), []);
-      assert.equal((await accept("A",60)).result_code, "INELIGIBLE");
+      assert.equal((await accept("A",60)).result_code, "OFF_DUTY");
       await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
-      assert.deepEqual(await active("A",61), []);
-      assert.deepEqual(await schedule(), [["B",0],["H",180]]);
+      assert.equal((await active("A",61)).length, 1);
+      assert.deepEqual(await schedule(), [["A",60],["B",0],["H",180]]);
       assert.equal(await one("SELECT count(*)::int AS v FROM offer_training_examples"), 0);
       await noAssignment();
     });
   }
+
+  await test("최상위 등급 OFF 후 다음 등급 즉시 공개, 모두 OFF면 즉시 보류 후 같은 콜 복원", async () => {
+    await send();
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id='B'");
+    assert.equal((await active("A",5)).length, 1);
+    assert.deepEqual(await schedule(), [["A",5],["B",0],["H",125]]);
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('A','H')");
+    await active("A",6);
+    assert.equal(await status(), "ON_HOLD");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers WHERE response='PENDING'"), 3);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
+    assert.equal((await active("A",7)).length, 1);
+    assert.equal(await status(), "OFFERING");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers"), 3);
+    await noAssignment();
+  });
+
+  await test("모두 OFF 보류 중 수동 만료 후 다시 켜도 복원 안 됨", async () => {
+    await send();
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('A','B','H')");
+    await active("B",5);
+    assert.equal(await status(), "ON_HOLD");
+    await tick(600);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='B'");
+    assert.deepEqual(await active("B",601), []);
+    assert.equal(await status(), "ON_HOLD");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers WHERE response='EXPIRED'"), 3);
+  });
+
+  await test("OFF 도중 만료된 제안은 ON 후에도 부활하지 않음", async () => {
+    await send();
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'");
+    assert.deepEqual(await active("A",60), []);
+    assert.equal((await accept("A",599)).result_code, "OFF_DUTY");
+    await tick(600);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
+    assert.deepEqual(await active("A",601), []);
+    assert.equal((await accept("A",601)).result_code, "EXPIRED");
+    await noAssignment();
+  });
 
   await test("만료 작업이 지연돼도 600초 정각에 전체 제안 종료", async () => {
     await send();
