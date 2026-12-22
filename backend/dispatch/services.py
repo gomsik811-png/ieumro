@@ -208,7 +208,8 @@ def _confirm(revision, driver, availability, offer_id):
         vehicle_id=availability.vehicle_id,
         trip=trip,
         joined_revision=1,
-        assigned_at=db_now(),  # 기본값 now()는 트랜잭션 시작 시각이라 수락 시각보다 빠르다.
+        # 자동 배차와 같이 수락 시각을 쓴다. 시계가 뒤로 보정돼도 시각 순서가 유지된다.
+        assigned_at=_one("SELECT responded_at FROM offers WHERE offer_id = %s", [offer_id])[0],
         reserved_from=trip.reserved_from,
         reserved_to=trip.reserved_to,
     )
