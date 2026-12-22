@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, offers, proofs, recommend, services
+from . import eligibility, offers, payments, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
@@ -503,6 +503,46 @@ class ContractSignView(APIView):
         assignment = find_assignment(request, assignment_id)
         contract = services.sign_contract(assignment, request.role, account_id(request.user), sha)
         return Response(s.ContractSerializer(contract).data)
+
+
+class SettlementView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(
+        tags=["정산"],
+        summary="정산과 결제 내역",
+        description="하차 전에는 status가 null이고 금액은 예정액입니다. 수수료와 결제 기록(shipper)은 화주에게만 보냅니다.",
+        responses=s.SettlementSerializer,
+    )
+    def get(self, request, assignment_id):
+        assignment = find_assignment(request, assignment_id)
+        return Response(s.SettlementSerializer(payments.summary(assignment, request.role)).data)
+
+
+class PaymentView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["정산"],
+        summary="모의 결제",
+        description=(
+            "실제 돈은 오가지 않습니다. 카드사가 거절해도 결제 기록은 남으므로 201이고 status가 DECLINED입니다. "
+            "202와 REQUESTED면 결과를 받지 못한 것이니 같은 payment_key로 다시 보내 확인합니다. "
+            "이미 끝난 결제를 같은 번호로 보내면 200과 처음 결과를 돌려줍니다."
+        ),
+        request=s.PaymentCreateSerializer,
+        responses={
+            201: s.PaymentSerializer,
+            200: s.PaymentSerializer,
+            202: s.PaymentSerializer,
+            409: s.ErrorSerializer,
+        },
+    )
+    def post(self, request, assignment_id):
+        data = parse(s.PaymentCreateSerializer, request)
+        payment, created = payments.pay(find_assignment(request, assignment_id), **data)
+        status = 202 if payment.status == "REQUESTED" else 201 if created else 200
+        return Response(s.PaymentSerializer(payment).data, status=status)
 
 
 class RequestSlotsPreviewView(APIView):

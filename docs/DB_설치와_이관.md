@@ -1,6 +1,6 @@
 # 이음로 DB v0.5 설치와 이관
 
-2026-12-21 · 김승민 담당 범위 · PostgreSQL / PostGIS · 32개 테이블
+2026-12-21 · 김승민 담당 범위 · PostgreSQL / PostGIS · 33개 테이블
 
 기사별 평가 입력과 탈락 사유를 남기고, 발송한 점수와 선호값을 보존한다. 추천 점수에는 다음 운행까지의 실제 여유를 쓰고 학습용 근무 여유는 별도로 보관한다. 시연에서는 예약 기사 한 명의 두 값이 150분과 10분으로 나뉜다.
 
@@ -8,9 +8,9 @@
 
 | 현재 상태 | 적용 파일 | 처리 내용 |
 | --- | --- | --- |
-| 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 32개 테이블, 함수와 뷰를 설치한다. |
+| 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 33개 테이블, 함수와 뷰를 설치한다. |
 | 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5 및 0007과 동일한 Q5 함수로 이관하며 기존 재매칭 테이블도 유지한다. |
-| Django가 관리하는 DB | 최신 검토 브랜치 (병합 후 main) | `python manage.py migrate`로 0004~0007을 순서대로 적용한다. 0006_offers 다음 0007_initial_offer_visibility를 적용한다. 수동 SQL은 따로 실행하지 않는다. |
+| Django가 관리하는 DB | 최신 검토 브랜치 (병합 후 main) | `python manage.py migrate`로 0004~0008을 순서대로 적용한다. 수동 SQL은 따로 실행하지 않는다. |
 | 설치 후 확인 | [freight_matching_postgis_demo.sql](freight_matching_postgis_demo.sql) | 시연용 DB에서 실행한다. 마지막에 ROLLBACK으로 시연 데이터를 되돌린다. |
 
 ## SQL 실행
@@ -29,8 +29,8 @@ psql -X -v ON_ERROR_STOP=1 -d ieumro_test -f freight_matching_postgis.sql
 psql -X -v ON_ERROR_STOP=1 -d ieumro_test -f upgrade_v0_4_to_v0_5.sql
 ```
 
-신규 설치와 수동 이관은 P절의 Q5 함수까지 한 트랜잭션에서 실행된다.
-P절 실패 시 전체 작업을 되돌린다.
+신규 설치와 수동 이관은 P절의 Q5 함수와 Q절의 모의 결제(`payments`, Django 0008과 같은 내용)까지 한 트랜잭션에서 실행된다.
+중간에 실패하면 전체 작업을 되돌린다. Q절은 이미 하차를 마친 배차에 정산을 만든다.
 수동 SQL은 Django 이력 테이블에 마이그레이션을 기록하지 않으므로 설치 경로를 섞지 않는다. 평가·제안 테이블에 쓰기 잠금이 걸리므로 발송 작업과 겹치지 않게 실행한다. 과거의 빈 JSON과 선호 미기록 값은 원본대로 둔다. 예전 후보의 스냅샷이 불완전하다면 새 조회 번호로 재평가한 뒤 발송한다.
 
 **시연**
@@ -85,7 +85,7 @@ PostgreSQL 16.16, PostGIS 3.4.2 임시 DB에서 확인했다.
 
 | 검증 항목 | 결과 |
 | --- | --- |
-| 신규 설치 | 32개 테이블 생성, 시연 통과 |
+| 신규 설치 | 33개 테이블 생성, 시연 통과 |
 | v0.4 시연 자료를 남긴 뒤 이관, 한 번 더 실행 | 기존 후보 12건·실행 8건·제안 11건과 기존 학습 열의 차이 0건 |
 | 신규 설치와 이관 결과 비교 | `pg_dump` 스키마가 같음 |
 | 시연 | 예약 기사 150분·10분, 수락 1·거절 0, 공개 후 응답 20초. 발송 후 평가 수정·거절 기록 삭제 차단 |

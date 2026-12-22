@@ -1,5 +1,6 @@
 import sys
 from datetime import timedelta
+from decimal import Decimal
 from pathlib import Path
 
 import environ
@@ -84,3 +85,5 @@ DEMO_PASSWORD = env("DEMO_PASSWORD")
 # 기획서 7장의 제안 거리와 17장의 만료 시간(10분은 제안 값)
 MAX_DEADHEAD_KM = 30
 OFFER_EXPIRES_MIN = 10
+# 화주 결제액에 더하는 중개 수수료율. 팀에서 정하기 전까지 화면 예시인 5%를 쓴다.
+PLATFORM_FEE_RATE = Decimal(env("PLATFORM_FEE_RATE", default="0.05")).quantize(Decimal("0.0001"))
