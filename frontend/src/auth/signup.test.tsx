@@ -27,6 +27,10 @@ it('로그인에서 가입으로 가고, 화주를 고르면 이름 칸이 상�
   open()
   await userEvent.click(await screen.findByRole('link', { name: '가입하기' }))
   expect(screen.getByLabelText('이름')).toBeTruthy()
+  // 서버가 검사하는 조건을 입력 전에 보여 주고, 칸의 설명으로도 읽힌다.
+  const description = (label: string) => document.getElementById(screen.getByLabelText(label).getAttribute('aria-describedby')!)?.textContent
+  expect(description('아이디')).toMatch(/영문, 숫자/)
+  expect(description('비밀번호')).toMatch(/8자 이상/)
   await userEvent.click(within(screen.getByRole('group', { name: '가입 유형' })).getByRole('button', { name: '화주' }))
   expect(screen.getByLabelText('상호')).toBeTruthy()
   expect(screen.queryByLabelText('이름')).toBeNull()

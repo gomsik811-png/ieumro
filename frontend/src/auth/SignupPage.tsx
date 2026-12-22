@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useSignup } from '@/features/session'
 import { ApiError } from '@/shared/api/error'
@@ -8,6 +8,10 @@ import { Input } from '@/shared/ui/base/input'
 import { Field } from '@/shared/ui/Field'
 import { AuthFrame } from './AuthFrame'
 import type { JoinedState } from './LoginPage'
+
+// 서버의 검사와 같은 조건이다. 바꾸면 backend/config/settings.py와 SignupSerializer도 함께 본다.
+const USERNAME_RULE = '영문, 숫자, @ . + - _ 만 쓸 수 있습니다. 150자까지.'
+const PASSWORD_RULE = '8자 이상. 숫자로만 만들거나 흔히 쓰는 비밀번호는 쓸 수 없습니다.'
 
 const ROLES: { role: Role; label: string; name: string }[] = [
   { role: 'DRIVER', label: '기사', name: '이름' },
@@ -20,6 +24,9 @@ export function SignupPage() {
   const navigate = useNavigate()
   const [role, setRole] = useState<Role>('DRIVER')
   const [mismatch, setMismatch] = useState(false)
+  const id = useId()
+  const usernameHint = { id: `${id}-username`, text: USERNAME_RULE }
+  const passwordHint = { id: `${id}-password`, text: PASSWORD_RULE }
   const failure = signup.error instanceof ApiError ? signup.error : null
   // 칸에 붙일 오류는 칸 아래에, 그 밖의 오류는 버튼 위에 보여 준다.
   const errorOf = (name: keyof Signup) =>
@@ -64,7 +71,7 @@ export function SignupPage() {
             </button>
           ))}
         </div>
-        <Field label="아이디" error={errorOf('username')}>
+        <Field label="아이디" hint={usernameHint} error={errorOf('username')}>
           <Input
             name="username"
             autoComplete="username"
@@ -72,18 +79,19 @@ export function SignupPage() {
             required
             maxLength={150}
             pattern="[\w.@+\-]+"
-            title="영문, 숫자, @ . + - _ 만 쓸 수 있습니다."
+            title={USERNAME_RULE}
+            aria-describedby={usernameHint.id}
             aria-invalid={Boolean(errorOf('username'))}
           />
         </Field>
-        <Field label="비밀번호" error={errorOf('password')}>
+        <Field label="비밀번호" hint={passwordHint} error={errorOf('password')}>
           <Input
             name="password"
             type="password"
             autoComplete="new-password"
             required
             minLength={8}
-            placeholder="8자 이상, 숫자만은 안 됩니다"
+            aria-describedby={passwordHint.id}
             aria-invalid={Boolean(errorOf('password'))}
           />
         </Field>
