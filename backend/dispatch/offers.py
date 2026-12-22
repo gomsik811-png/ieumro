@@ -220,7 +220,6 @@ def driver_offers(driver):
         # 목록을 읽는 사이에 끝났으면 다음 조회에서 마감된 콜로 보낸다.
         if offer_id in active and offer.response != "PENDING":
             continue
-        offer.recommend_reasons = candidate.recommend_reasons
         offer.fit = {
             "depart_at": offer.order.selected_pickup_at - timedelta(minutes=candidate.approach_min),
             "expected_unload_at": offer.order.expected_unload_at,

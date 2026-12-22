@@ -151,9 +151,8 @@ def test_card_has_fit_and_hides_scores(login, demo, clock):
     assert (when(fit["depart_at"]), when(fit["expected_unload_at"])) == (at(demo, 10, 40), at(demo, 15))
     assert (when(fit["work_ends_at"]), fit["remaining_min"]) == (at(demo, 17, 30), 150)
     assert (fit["deadhead_km"], fit["capacity_kg"], card["fare_per_km"]) == (9, 1000, 1200)
-    assert card["recommend_reasons"]
     text = str(card)
-    for secret in ("grade", "score", "rank'", "open_at", "priority", "91.5"):
+    for secret in ("grade", "score", "rank'", "open_at", "priority", "91.5", "recommend_reasons", "운송 후 여유"):
         assert secret not in text
 
 

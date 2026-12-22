@@ -232,13 +232,12 @@ class AvailabilitySerializer(serializers.ModelSerializer):
 
 
 class OfferSerializer(serializers.Serializer):
-    """추천 콜. 요청의 공통 모양에 제안 정보와 fit을 더한다. 점수, 등급, 공개 시각은 보내지 않는다."""
+    """추천 콜. 요청의 공통 모양에 제안 정보와 fit을 더한다. 점수, 등급, 추천 이유, 공개 시각은 보내지 않는다."""
 
     offer_id = serializers.CharField()
     response = serializers.CharField(help_text="PENDING, EXPIRED, CANCELLED")
     cancel_reason = serializers.CharField(allow_null=True, help_text="CANCELLED일 때의 이유. 예: TAKEN")
     expires_at = serializers.DateTimeField(help_text="응답 기한")
-    recommend_reasons = serializers.ListField(child=serializers.CharField())
     fit = FitSerializer()
 
     def to_representation(self, offer):
