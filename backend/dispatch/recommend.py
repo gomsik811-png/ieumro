@@ -18,7 +18,7 @@ from model.slots import compare_slots, shipper_preview
 
 from .errors import Conflict
 from .lanes import LANES
-from .models import Assignment, Availability, RequestRevision, TransportEvent, Trip
+from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
 from .services import db_now, new_id
 
 log = logging.getLogger(__name__)
@@ -169,6 +169,10 @@ def _preview(request_id, shipper):
         raise Conflict("NOT_AUTO", "직접 배차 요청은 시각별 후보를 비교하지 않습니다.")
     if revision.request.status not in ("OPEN", "OFFERING", "ON_HOLD"):
         raise Conflict("STALE_REQUEST", "이미 배차되었거나 끝난 요청입니다.")
+    return _compare(revision)
+
+
+def _compare(revision):
     now = db_now()
     comparison = compare_slots(
         {
@@ -184,7 +188,7 @@ def _preview(request_id, shipper):
     return shipper_preview(comparison)
 
 
-def preview_slots(request_id, shipper):
+def _read_preview(operation):
     """허용한 시각마다 가능한 기사 수. 조회만 하며 요청과 제안을 바꾸지 않는다.
 
     모든 표를 같은 시점으로 읽고, 실수로 쓰는 코드가 들어와도 DB가 막도록 읽기 전용으로 연다.
@@ -193,12 +197,12 @@ def preview_slots(request_id, shipper):
         with transaction.atomic(durable=True):
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            result = _preview(request_id, shipper)
+            result = operation()
     except (ContractError, DatabaseError) as exc:
         if getattr(exc, "code", None) == "TOO_MANY_SLOTS":
             raise Conflict("TOO_MANY_SLOTS", "비교할 시각이 너무 많습니다. 허용 시간을 줄여 주세요.", status=400) from exc
         # 후보 0명과 구분되어야 한다. 원인은 서버 기록에만 남긴다.
-        log.exception("시간대 비교 실패: 요청 %s", request_id)
+        log.exception("시간대 비교 실패")
         raise Conflict("LOOKUP_UNAVAILABLE", "후보를 확인하지 못했습니다. 다시 시도해 주세요.", status=503) from exc
     for slot in result["slots"]:
         slot["pickup_at"] = datetime.fromisoformat(slot["pickup_at"])
@@ -206,3 +210,79 @@ def preview_slots(request_id, shipper):
     for key in ("evaluated_at", "selected_pickup_at"):
         result[key] = datetime.fromisoformat(result[key])
     return result
+
+
+def preview_slots(request_id, shipper):
+    return _read_preview(lambda: _preview(request_id, shipper))
+
+
+def preview_unregistered(data):
+    """A33: 임시 입력 객체는 DB에 저장하지 않는다. 실제 등록 때 새로 계산한다."""
+    if data["dispatch_mode"] != "AUTO":
+        raise Conflict("NOT_AUTO", "자동 추천만 미리 볼 수 있습니다.", status=400)
+    lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
+    if lane is None:
+        raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
+    # API가 받는 식별자는 사용하지 않고, 모델 내부의 조회 키만 생성한다.
+    draft = Request(request_id=new_id("draft"), data_mode=settings.DATA_MODE)
+    revision = RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
+                               route_km=lane[0], drive_min=lane[1], **data)
+    result = _read_preview(lambda: _compare(revision))
+    return {k:v for k,v in result.items() if k not in ("request_id", "revision")}
+
+
+def _current_lookup(request_id):
+    """발송/응답 시 잠긴 요청의 최신 차수로 후보를 읽는다."""
+    def lookup(pickup, finish):
+        revision = RequestRevision.objects.select_related("request").get(
+            request_id=request_id, revision=F("request__current_revision"))
+        return snapshot_lookup(*shifts_for(revision, db_now()))(pickup, finish)
+    return lookup
+
+
+def _run_model(operation):
+    from psycopg import Error
+    from .errors import MESSAGES
+    try:
+        with transaction.atomic():
+            connection.ensure_connection()
+            return operation(connection.connection)
+    except ContractError as exc:
+        status = 503 if exc.code == "LOOKUP_UNAVAILABLE" else 404 if exc.code in ("REQUEST_NOT_FOUND", "OFFER_NOT_FOUND") else 409
+        raise Conflict(exc.code, MESSAGES.get(exc.code, "추천 조건을 다시 확인해 주세요."), status=status) from exc
+    except Error as exc:
+        # 원시 psycopg 호출의 업무 오류만 공개한다. 내부 DB 정보는 반환하지 않는다.
+        if exc.sqlstate == "P0001":
+            code = exc.diag.message_primary.split()[0]
+            raise Conflict(code, MESSAGES.get(code, "추천 조건을 다시 확인해 주세요."),
+                           status=404 if code in ("OFFER_NOT_FOUND", "REQUEST_NOT_FOUND") else 409) from exc
+        if exc.sqlstate in ("40P01", "40001", "23P01"):
+            raise Conflict("RETRY", "다른 처리와 겹쳤습니다. 다시 시도해 주세요.") from exc
+        log.exception("추천 DB 처리 실패")
+        raise Conflict("LOOKUP_UNAVAILABLE", "후보를 확인하지 못했습니다. 다시 시도해 주세요.", status=503) from exc
+
+
+def publish_request(request_id, shipper, data):
+    from hashlib import sha256
+    from model.dispatch import publish
+    row = RequestRevision.objects.filter(request_id=request_id, request__shipper=shipper,
+                                         revision=F("request__current_revision")).first()
+    if row is None:
+        raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+    if row.dispatch_mode != "AUTO":
+        raise Conflict("NOT_AUTO", "자동 추천만 기사 찾기를 할 수 있습니다.")
+    key = sha256(f"{shipper.pk}:{request_id}:{data['submission_id']}".encode()).hexdigest()
+    return _run_model(lambda conn: publish(conn, shipper_id=shipper.pk, request_id=request_id,
+                            expected_revision=data["expected_revision"], run_id="match-"+key,
+                            pickup_at=data.get("pickup_at"), lookup=_current_lookup(request_id)))
+
+
+def active_offers(driver):
+    from model.dispatch import active
+    return _run_model(lambda conn: active(conn, driver_id=driver.pk, lookup_for=_current_lookup))
+
+
+def respond_to_offer(driver, offer_id, response):
+    from model.dispatch import respond
+    return _run_model(lambda conn: respond(conn, driver_id=driver.pk, offer_id=offer_id,
+                                         response=response, lookup_for=_current_lookup))

@@ -1,5 +1,10 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
+import { api } from '@/shared/api/client'
+import { call } from '@/shared/api/error'
+import type { components } from '@/shared/api/schema'
+import { SlotRows } from './SlotPanel'
 import { useConnection } from '@/features/connection'
 import { useCreateRequest, useHubs } from '@/features/requests'
 import { serverNow } from '@/shared/api/clock'
@@ -25,7 +30,7 @@ export function RequestNewPage() {
 }
 
 type Form = Record<
-  'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'category' | 'weight' | 'fare' | 'load' | 'unload' | 'volume' | 'deadline',
+  'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'category' | 'weight' | 'fare' | 'load' | 'unload' | 'volume' | 'deadline' | 'mode',
   string
 > & { consolidation: boolean }
 
@@ -46,6 +51,7 @@ function initial(copy?: Order): Form {
     volume: copy?.volume_m3 ?? '',
     deadline: copy?.delivery_deadline_at ? time(copy.delivery_deadline_at) : '',
     consolidation: copy?.allow_consolidation ?? false,
+    mode: copy?.dispatch_mode ?? 'DIRECT',
   }
 }
 
@@ -62,8 +68,7 @@ function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
     load_min: Number(form.load),
     unload_min: Number(form.unload),
     allow_consolidation: form.consolidation,
-    // 자동 추천은 서버 API가 생기면 고를 수 있게 한다.
-    dispatch_mode: 'DIRECT',
+    dispatch_mode: form.mode === 'AUTO' ? 'AUTO' : 'DIRECT',
     ...(form.consolidation && { volume_m3: form.volume, delivery_deadline_at: fromLocalInput(form.deadline) }),
   }
 }
@@ -71,6 +76,9 @@ function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
 function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
+  const preview = useMutation({mutationFn: (body: Omit<RequestCreate,'submission_id'>) =>
+    call<components['schemas']['UnregisteredSlots']>(api.POST('/api/requests/slots/preview/', {body}))})
+  const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form))
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
@@ -180,8 +188,20 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
             </Field>
           </>
         )}
+        <Field label="배차 방식">
+          <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
+        </Field>
+        {form.mode === 'AUTO' && <section className="grid gap-2 sm:col-span-2">
+          <Button type="button" variant="outline" disabled={preview.isPending || !online} onClick={event => {
+            if (event.currentTarget.form?.reportValidity()) preview.mutate(toBody(form))
+          }}>등록 전 후보 수 확인</Button>
+          {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
+          {currentPreview && <SlotRows slots={preview.data!.slots} choose={pickup => {
+            setForm(before => ({...before,preferred:toLocalInput(new Date(pickup))}))
+          }}/>}
+        </section>}
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
-          <b className="text-ink">직접 배차</b>로 올립니다. 기사가 콜 목록에서 보고 수락합니다. 자동 추천은 준비 중입니다.
+          {form.mode === 'DIRECT' ? '직접 배차로 올립니다. 기사가 콜 목록에서 보고 수락합니다.' : '등록과 함께 최신 운행 조건으로 기사 찾기를 진행합니다.'}
         </p>
         {create.error && (
           <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] sm:col-span-2">
@@ -189,7 +209,7 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
           </p>
         )}
         <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online}>
-          {create.isPending ? '등록하는 중' : '콜 목록에 올리기'}
+          {create.isPending ? '등록하는 중' : form.mode === 'AUTO' ? '자동 추천 요청 등록' : '콜 목록에 올리기'}
         </Button>
       </form>
     </TwoColumns>

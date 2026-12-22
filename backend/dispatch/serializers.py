@@ -122,16 +122,19 @@ class SlotSerializer(serializers.Serializer):
     expected_unload_at = serializers.DateTimeField()
     eligible_count = serializers.IntegerField(help_text="받을 수 있는 기사 수")
     reason_codes = serializers.ListField(
-        child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 여러 개"
+        child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 정해진 순서로 하나"
     )
 
 
-class SlotsSerializer(serializers.Serializer):
-    request_id = serializers.CharField()
-    revision = serializers.IntegerField()
+class UnregisteredSlotsSerializer(serializers.Serializer):
     evaluated_at = serializers.DateTimeField(help_text="후보를 확인한 시각")
     selected_pickup_at = serializers.DateTimeField(help_text="지금 적용된 상차 시각")
     slots = SlotSerializer(many=True)
+
+
+class SlotsSerializer(UnregisteredSlotsSerializer):
+    request_id = serializers.CharField()
+    revision = serializers.IntegerField()
 
 
 class RequestSerializer(OrderSerializer):
@@ -259,3 +262,31 @@ class ContractSerializer(serializers.Serializer):
 
 class SignSerializer(serializers.Serializer):
     content_sha256 = serializers.CharField()
+
+
+class MatchingSerializer(serializers.Serializer):
+    expected_revision = serializers.IntegerField(min_value=1)
+    pickup_at = serializers.DateTimeField(required=False)
+    submission_id = serializers.CharField(max_length=100)
+
+
+class OfferResponseSerializer(serializers.Serializer):
+    response = serializers.ChoiceField(["ACCEPTED", "REJECTED"])
+
+
+class InitialOfferSerializer(serializers.Serializer):
+    offer_id = serializers.CharField()
+    request_id = serializers.CharField()
+    revision = serializers.IntegerField()
+    origin_hub_id = serializers.CharField()
+    destination_hub_id = serializers.CharField()
+    required_type = serializers.CharField()
+    weight_kg = serializers.IntegerField()
+    pickup_at = serializers.DateTimeField()
+    expected_unload_at = serializers.DateTimeField()
+    offered_krw = serializers.IntegerField()
+    expires_at = serializers.DateTimeField()
+
+
+class RejectedOfferSerializer(serializers.Serializer):
+    result = serializers.CharField()

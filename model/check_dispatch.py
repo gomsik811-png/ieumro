@@ -168,10 +168,12 @@ def off(d):
     d.conn.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'")
     assert not d.visible("A", 60)
     assert d.respond("A", 60)["result"] == "OFF_DUTY"
-    d.capture(60, "공개 정각에 콜 수신 중단을 확인했습니다. A의 목록과 수락을 모두 차단했습니다.",
+    d.capture(60, "공개 정각에 콜 수신을 껐습니다. A의 목록과 수락은 차단하되 기존 제안은 내부 대기 상태로 보존합니다.",
               dict(B="OPEN", A="OPEN", H="WAITING"))
     d.conn.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'")
     assert d.visible("A", 61)
+    d.capture(61, "콜을 다시 켜자 아직 만료되지 않은 A의 기존 제안이 돌아왔습니다.",
+              dict(B="OPEN", A="OPEN", H="WAITING"))
     d.capture(180, "기사 B가 응답을 기다리는 중이므로 H의 원래 공개 시각을 유지합니다.",
               dict(B="OPEN", A="OPEN", H="OPEN"))
 

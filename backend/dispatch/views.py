@@ -167,6 +167,14 @@ class RequestListView(APIView):
         data = parse(s.RequestCreateSerializer, request)
         check_hubs(data)
         row, created = services.create_request(request.member, data)
+        if created and data["dispatch_mode"] == "AUTO":
+            # 등록은 유지한다. 후보 조회/발송 실패 시 별도 트랜잭션은 롤백,
+            # OPEN 상태로 남겨 같은 차수에서 명시적으로 다시 찾을 수 있다.
+            try:
+                recommend.publish_request(row.request_id, request.member, {
+                    "expected_revision": 1, "submission_id": "initial-registration"})
+            except Conflict:
+                recommend.log.exception("등록 후 자동 추천 시작 실패: %s", row.request_id)
         return Response(one_request(request, row.request_id), status=201 if created else 200)
 
 
@@ -425,3 +433,50 @@ class ContractSignView(APIView):
         assignment = find_assignment(request, assignment_id)
         contract = services.sign_contract(assignment, request.role, account_id(request.user), sha)
         return Response(s.ContractSerializer(contract).data)
+
+
+class RequestSlotsPreviewView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="등록 전 시간대별 후보 수", request=s.RequestCreateSerializer,
+                   responses={200: s.UnregisteredSlotsSerializer, 503: s.ErrorSerializer})
+    def post(self, request):
+        data = parse(s.RequestCreateSerializer, request)
+        check_hubs(data)
+        return Response(s.UnregisteredSlotsSerializer(recommend.preview_unregistered(data)).data)
+
+
+class RequestMatchingView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="자동 추천 기사 찾기", request=s.MatchingSerializer,
+                   responses={200: s.RequestSerializer, 409: s.ErrorSerializer})
+    def post(self, request, request_id):
+        recommend.publish_request(request_id, request.member, parse(s.MatchingSerializer, request))
+        return Response(one_request(request, request_id))
+
+
+class InitialOfferListView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(tags=["기사"], summary="내 최초 자동 추천 콜", responses=s.InitialOfferSerializer(many=True))
+    def get(self, request):
+        if "trip_id" in request.query_params:
+            raise Conflict("ADD_ON_NOT_SUPPORTED", "혼적 콜 API는 별도 연동이 필요합니다.", status=400)
+        return Response(s.InitialOfferSerializer(recommend.active_offers(request.member), many=True).data)
+
+
+class InitialOfferResponseView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(tags=["기사"], summary="최초 자동 추천 콜 수락 또는 거절", request=s.OfferResponseSerializer,
+                   responses={201: s.AssignmentSerializer, 200: s.RejectedOfferSerializer, 409: s.ErrorSerializer})
+    def post(self, request, offer_id):
+        data = parse(s.OfferResponseSerializer, request)
+        result = recommend.respond_to_offer(request.member, offer_id, data["response"])
+        code = result["result"]
+        if code in ("ACCEPTED", "ALREADY_ACCEPTED"):
+            return Response(one_assignment(request, result["assignment_id"]), status=201 if code == "ACCEPTED" else 200)
+        if code == "REJECTED" and data["response"] == "REJECTED":
+            return Response({"result": code})
+        raise Conflict(code, "지금은 이 추천 콜에 응답할 수 없습니다.")

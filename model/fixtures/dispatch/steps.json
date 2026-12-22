@@ -497,7 +497,7 @@
         },
         {
           "sec": 60,
-          "event": "공개 정각에 콜 수신 중단을 확인했습니다. A의 목록과 수락을 모두 차단했습니다.",
+          "event": "공개 정각에 콜 수신을 껐습니다. A의 목록과 수락은 차단하되 기존 제안은 내부 대기 상태로 보존합니다.",
           "revision": 2,
           "pickup": "11:00",
           "status": "OFFERING",
@@ -516,7 +516,39 @@
               "grade": "B",
               "score": 67.3,
               "opens": 60,
-              "state": "INELIGIBLE"
+              "state": "OPEN"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 180,
+              "state": "WAITING"
+            }
+          ]
+        },
+        {
+          "sec": 61,
+          "event": "콜을 다시 켜자 아직 만료되지 않은 A의 기존 제안이 돌아왔습니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "OFFERING",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "OPEN"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 60,
+              "state": "OPEN"
             },
             {
               "driver": "H",
@@ -548,7 +580,7 @@
               "grade": "B",
               "score": 67.3,
               "opens": 60,
-              "state": "INELIGIBLE"
+              "state": "OPEN"
             },
             {
               "driver": "H",

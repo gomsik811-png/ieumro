@@ -147,6 +147,7 @@ export const handlers = [
       plate_no,
       assigned_at: new Date().toISOString(),
       completed_at: null,
+      proofs: [],
       depart_at: call.fit!.depart_at!,
       expected_unload_at: call.fit!.expected_unload_at,
       terms: {

@@ -7,7 +7,7 @@ export default defineConfig({
   workers: 1,
   timeout: 60_000,
   expect: { timeout: 12_000 },
-  use: { baseURL: 'http://localhost:5174', locale: 'ko-KR', timezoneId: 'America/New_York', trace: 'retain-on-failure' },
+  use: { launchOptions: process.env.PLAYWRIGHT_CHROMIUM_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } : {}, baseURL: 'http://localhost:5174', locale: 'ko-KR', timezoneId: 'America/New_York', trace: 'retain-on-failure' },
   webServer: {
     command: `npm run ${mock ? 'dev:mock' : 'dev'} -- --port 5174`,
     url: 'http://localhost:5174',

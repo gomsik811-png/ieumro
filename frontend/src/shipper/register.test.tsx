@@ -42,7 +42,9 @@ it('응답이 없으면 같은 번호로, 내용을 고치면 새 번호로 보�
   await waitFor(() => expect(screen.getByRole('button', { name: '콜 목록에 올리기' })).toHaveProperty('disabled', false), { timeout: 12_000 })
   await userEvent.type(screen.getByLabelText('화물 종류'), ' 상자')
   await submit()
-  await waitFor(() => expect(sent.length).toBeGreaterThan(3))
+  // 마지막 재시도까지 끝낸 뒤 다음 테스트로 넘어간다.
+  await waitFor(() => expect(sent.length).toBe(6), { timeout: 12_000 })
+  expect(await screen.findByText(/서버에 연결하지 못했습니다/)).toBeTruthy()
   expect(sent.at(-1)!.submission_id).not.toBe(sent[0]!.submission_id)
 }, 20_000)
 
@@ -61,4 +63,28 @@ it('혼적을 허용하면 부피와 배송 마감을 입력해야 한다', asyn
   await userEvent.click(screen.getByRole('checkbox'))
   expect(screen.getByLabelText('부피(m³)')).toHaveProperty('required', true)
   expect(screen.getByLabelText('배송 마감')).toHaveProperty('required', true)
+})
+
+it('자동 추천의 등록 전 미리보기는 등록하지 않고 0명과 후보 수를 표시한다', async () => {
+  const sent: RequestCreate[] = []
+  server.use(
+    http.post('*/api/requests/slots/preview/', async ({request}) => {
+      sent.push((await request.json()) as RequestCreate)
+      const slots = [0,1,2].map((eligible_count, i)=>({
+        pickup_at: `2026-12-24T${i===2?'11:00':i===1?'10:30':'10:00'}:00+09:00`,
+        expected_unload_at: '2026-12-24T15:00:00+09:00', eligible_count,
+        reason_codes: eligible_count ? [] : ['TOO_EARLY'],
+      }))
+      return HttpResponse.json({evaluated_at:'2026-12-23T10:00:00+09:00',selected_pickup_at:slots[0]!.pickup_at,slots})
+    }),
+    http.post('*/api/requests/', () => { throw new Error('preview must not register') }),
+  )
+  await fill()
+  await userEvent.selectOptions(screen.getByLabelText('배차 방식'), 'AUTO')
+  await userEvent.click(screen.getByRole('button', {name:'등록 전 후보 수 확인'}))
+  expect(await screen.findByText('적격 기사 0명')).toBeTruthy()
+  expect(screen.getByText('적격 기사 2명')).toBeTruthy()
+  expect(screen.getByText('상차 시각까지 도착 불가')).toBeTruthy()
+  expect(sent).toHaveLength(1)
+  expect(sent[0]!.dispatch_mode).toBe('AUTO')
 })
