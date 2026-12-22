@@ -1,0 +1,47 @@
+Django backend on isolated PostgreSQL 17.12 + PostGIS 3.5: 98 passed (1 pytest compatibility warning).
+Python model unit suite: 79 passed.
+db-v05
+PASS DB v0.5 DDL and synthetic SQL demo, including 150/10 preview and training-view label checks.
+offer_id, request_id, revision, run_id, deadhead_km, fare_per_km, remaining_min, load_ratio, prefers_destination, label, slack_min
+
+check_io_db
+PASS PostgreSQL 19.0 / PostGIS 3.7.0 · 1042 후보 6명 · 평가 1초 뒤 발송 · B 0초, A 60초, H 180초 예정
+PASS A 59초 NOT_OPEN, 80초 ACCEPTED · 운행·배차·계약 각 1건 · B TAKEN · A ALREADY_ACCEPTED · H 미노출
+PASS 학습 행 1건 · A label=1 response_sec=20 prefers_destination=false
+
+check_slots_db
+PASS 3 requests unchanged / 7 preview runs / 56 candidates / 0 offers, assignments, trips
+
+check_offer_edges
+PASS 등급 조합 ABC
+PASS 등급 조합 AB
+PASS 등급 조합 AC
+PASS 등급 조합 BC
+PASS 등급 조합 A
+PASS 등급 조합 B
+PASS 등급 조합 C
+PASS 등급 조합 후보 없음
+PASS 공개 경계와 앞 등급의 수락 기회 유지
+PASS 조기 공개와 전원 거절 보류, 학습 시간은 실제 공개부터
+PASS 공개 중인 기사가 남으면 다음 등급을 당기지 않음
+PASS 공개 1초 전 콜 수신 중단은 제외, 취소된 제안은 학습에서 제외
+PASS 만료 직전과 정각의 응답, 중복 만료 처리
+PASS 다른 기사 응답·알 수 없는 응답·중복 발송 차단
+PASS 발송 직전 기사 상태가 바뀌면 일부만 발송하지 않음
+PASS 취소한 요청의 이전 조회로 발송 불가
+PASS 점수식의 등급 누락과 점수 역전 차단
+PASS 거리순 대체 시 전원 즉시 공개
+PASS 최종 등급 공개 시각이 만료와 같으면 발송 실패
+PASS 수락과 배차 저장이 분리되면 커밋 차단
+PASS 기사 화면은 공개 정각부터 본인 제안의 허용된 필드만 표시
+PASS 공개 정각 콜 수신 중단 · 목록에서 제외
+PASS 공개 정각 콜 수신 중단 · 목록을 거치지 않은 수락 차단
+PASS 만료 작업이 지연돼도 600초 정각에 전체 제안 종료
+PASS 서버의 일정 재검사로 첫 등급 제외 시 다음 등급 조기 공개
+PASS 먼저 수락한 기사 한 명만 확정하고 공개 전 마감된 제안은 이력에 남기지 않음
+PASS 20 base + 6 guarded cases / no persistent DB
+
+check_consolidation_db
+PASS 원본 시연 SQL · 1~3차 배차 · 경로 후보 5건 저장 · 순위 1061, 1062 · 1063 제안 거부
+PASS 적재량 불일치 전체 롤백 · 4차 2000/3500/5000/3500kg · 기존 계약 3건 보존 · 중복 수락과 이전 제안 차단
+PASS 4차 재검사 · 1062 DELIVERY_DEADLINE · 추천 0건 · 같은 운행에 주문과 계약 각 4건
