@@ -102,9 +102,10 @@ def _check_one(revision, driver, a, now, trips):
     )
     if revision.weight_kg > vehicle.capacity_kg or too_big:
         reasons.append("CAPACITY")
-    if a.deadhead_km is None or a.approach_min is None:
+    if (a.deadhead_km is None or a.approach_min is None
+            or (revision.volume_m3 is not None and vehicle.capacity_volume_m3 is None)):
         reasons.append("MISSING_DATA")
-    else:
+    if a.deadhead_km is not None and a.approach_min is not None:
         if a.deadhead_km > settings.MAX_DEADHEAD_KM:
             reasons.append("DISTANCE_LIMIT")
         if max(a.available_from, now) + timedelta(minutes=a.approach_min) > pickup:
