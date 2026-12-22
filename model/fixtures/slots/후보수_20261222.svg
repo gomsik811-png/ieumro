@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 300" role="img" aria-labelledby="title">
+<title id="title">Request 1042: eligible driver candidates by pickup time (synthetic)</title>
+<rect width="680" height="300" rx="16" fill="#f0f9ff"/>
+<g font-family="system-ui,sans-serif" fill="#16324a">
+<text x="28" y="35" font-size="20" font-weight="bold">1042 · eligible candidates (synthetic)</text>
+<text x="28" y="58" font-size="14">A22 / A33 · same validation request</text>
+<path d="M110 72V238H640" fill="none" stroke="#587189" stroke-width="2"/>
+<g stroke="#bbd1df" stroke-dasharray="3 5"><path d="M110 158H640"/><path d="M110 78H640"/></g>
+<g font-size="14" text-anchor="end"><text x="100" y="243">0</text><text x="100" y="163">1</text><text x="100" y="83">2</text></g>
+<rect x="165" y="234" width="96" height="4" fill="#8297a7"/><rect x="326" y="158" width="96" height="80" fill="#3593c5"/><rect x="487" y="78" width="96" height="160" fill="#1875a6"/>
+<g text-anchor="middle" font-size="16" font-weight="bold"><text x="213" y="224">0</text><text x="374" y="147">1</text><text x="535" y="67">2</text></g>
+<g font-size="16" text-anchor="middle"><text x="213" y="265">10:00</text><text x="374" y="265">10:30</text><text x="535" y="265">11:00</text></g>
+<text x="28" y="288" font-size="12">Counts only; not assignments or measured acceptance.</text>
+</g></svg>

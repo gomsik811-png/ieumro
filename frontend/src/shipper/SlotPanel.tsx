@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api } from '@/shared/api/client'
-import { call } from '@/shared/api/error'
+import { fetchSlots, findMatching } from '@/features/recommendation'
 import type { ShipperRequest } from '@/shared/api/types'
 import type { components } from '@/shared/api/schema'
 import { newId } from '@/shared/state/format'
@@ -30,13 +29,12 @@ export function SlotPanel({request}: {request: ShipperRequest}) {
   const client = useQueryClient()
   const retry = useRef<{key: string; id: string} | null>(null)
   const query = useQuery({queryKey:['requests',request.request_id,'slots',request.revision],
-    queryFn: () => call<components['schemas']['Slots']>(api.GET('/api/requests/{request_id}/slots/', {params:{path:{request_id:request.request_id}}})),
+    queryFn: () => fetchSlots(request.request_id),
   })
   const matching = useMutation({mutationFn: (pickup?: string) => {
     const key = JSON.stringify([request.revision,pickup])
     if (retry.current?.key !== key) retry.current = {key,id:newId()}
-    return call<ShipperRequest>(api.POST('/api/requests/{request_id}/matchings/', {params:{path:{request_id:request.request_id}},
-      body:{expected_revision:request.revision, ...(pickup && {pickup_at:pickup}), submission_id:retry.current.id}}))
+    return findMatching(request.request_id,{expected_revision:request.revision, ...(pickup && {pickup_at:pickup}), submission_id:retry.current.id})
   }, onSuccess: () => { retry.current = null; return refetch(client,'requests') }})
   const choose = (pickup: string) => {
     const same = Date.parse(pickup) === Date.parse(request.pickup_at)

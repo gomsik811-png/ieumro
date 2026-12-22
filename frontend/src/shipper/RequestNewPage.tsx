@@ -1,9 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
-import { api } from '@/shared/api/client'
-import { call } from '@/shared/api/error'
-import type { components } from '@/shared/api/schema'
+import { previewSlots } from '@/features/recommendation'
 import { SlotRows } from './SlotPanel'
 import { useConnection } from '@/features/connection'
 import { useCreateRequest, useHubs } from '@/features/requests'
@@ -76,8 +74,7 @@ function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
 function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
-  const preview = useMutation({mutationFn: (body: Omit<RequestCreate,'submission_id'>) =>
-    call<components['schemas']['UnregisteredSlots']>(api.POST('/api/requests/slots/preview/', {body}))})
+  const preview = useMutation({mutationFn: previewSlots})
   const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form))
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
