@@ -94,7 +94,7 @@ def normal(d):
     assert d.visible("A", 59) == [] and d.respond("A", 59)["result"] == "NOT_OPEN"
     d.capture(59, "기사 A가 1초 일찍 수락을 시도해 거절됐습니다. 제안 3건은 그대로입니다.", waiting)
     card, = d.visible("A", 60)
-    assert card["recommend_reasons"] == RESULT["candidates"][1]["recommend_reasons"]
+    assert "recommend_reasons" not in card
     assert not {"grade", "rank", "score", "priority_until", "driver_id"} & set(card)
     assert d.visible("B", 60) and not d.visible("H", 60)
     d.capture(60, "기사 A에게도 공개했습니다. 먼저 받은 기사 B도 계속 수락할 수 있습니다.",
@@ -167,11 +167,13 @@ def off(d):
     d.capture(0, "기사 A는 60초 뒤에 공개될 예정입니다.", dict(B="OPEN", A="WAITING", H="WAITING"))
     d.conn.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'")
     assert not d.visible("A", 60)
-    assert d.respond("A", 60)["result"] == "INELIGIBLE"
+    assert d.respond("A", 60)["result"] == "OFF_DUTY"
     d.capture(60, "공개 정각에 콜 수신 중단을 확인했습니다. A의 목록과 수락을 모두 차단했습니다.",
-              dict(B="OPEN", A="INELIGIBLE", H="WAITING"))
+              dict(B="OPEN", A="OPEN", H="WAITING"))
+    d.conn.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'")
+    assert d.visible("A", 61)
     d.capture(180, "기사 B가 응답을 기다리는 중이므로 H의 원래 공개 시각을 유지합니다.",
-              dict(B="OPEN", A="INELIGIBLE", H="OPEN"))
+              dict(B="OPEN", A="OPEN", H="OPEN"))
 
 
 SCENARIOS = [

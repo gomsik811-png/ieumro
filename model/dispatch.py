@@ -181,7 +181,9 @@ def recheck(conn, request_id, lookup, *, demo_at=None):
         shifts = {c["driver_id"]: c["feature_snapshot"]["by_availability"] for c in result["candidates"]}
         for oid, driver, shift, vehicle, approach in pending:
             # 더 긴 접근은 이미 잡아 둔 운행 구간을 벗어난다. 새로 계산할 때까지 제외한다.
-            if (shifts.get(driver, {}).get(shift) != [] or live[shift]["vehicle_id"] != vehicle
+            codes = shifts.get(driver, {}).get(shift)
+            if (codes is None or any(code != "OFF_DUTY" for code in codes)
+                    or live[shift]["vehicle_id"] != vehicle
                     or approach is None or live[shift]["approach_min"] > approach):
                 invalid.append(oid)
     conn.execute("SELECT freight.refresh_initial(%s,%s,%s::text[])", (request_id, at, invalid))

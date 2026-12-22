@@ -72,7 +72,7 @@ BEGIN
        AND m.run_id=o.run_id AND (c.run_id,c.driver_id)=(o.run_id,o.driver_id)
        AND a.availability_id=c.availability_id AND d.driver_id=o.driver_id AND v.vehicle_id=o.vehicle_id
        AND (r.request_id,r.revision)=(o.request_id,o.revision)
-       AND (o.offer_id=ANY(p_invalid) OR d.approval_status<>'APPROVED' OR NOT d.accepting_calls
+       AND (o.offer_id=ANY(p_invalid) OR d.approval_status<>'APPROVED'
             OR o.revision<>q.current_revision OR v.vehicle_type<>r.required_type OR v.capacity_kg<r.weight_kg
             OR (r.volume_m3 IS NOT NULL AND (v.capacity_volume_m3 IS NULL OR v.capacity_volume_m3<r.volume_m3))
             OR (a.origin_hub_id,a.destination_hub_id)<>(r.origin_hub_id,r.destination_hub_id)
@@ -86,11 +86,12 @@ BEGIN
 END $$;
 
 -- 시간대 미리보기와 구분한다. 현재 차수의 실제 응답 가능 제안만 기사에게 전달한다.
+DROP FUNCTION IF EXISTS freight.active_initial(text,timestamptz,text[]);
 CREATE OR REPLACE FUNCTION freight.active_initial(
     p_driver text, p_at timestamptz DEFAULT NULL, p_invalid text[] DEFAULT '{}'
 ) RETURNS TABLE(offer_id text,request_id text,revision integer,origin_hub_id text,destination_hub_id text,
     required_type text,weight_kg integer,pickup_at timestamptz,expected_unload_at timestamptz,
-    offered_krw bigint,expires_at timestamptz,recommend_reasons text[])
+    offered_krw bigint,expires_at timestamptz)
 LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
 DECLARE rid text; stamp timestamptz; mode text;
 BEGIN
@@ -105,11 +106,12 @@ BEGIN
     RETURN QUERY
     SELECT f.offer_id,f.request_id,f.revision,r.origin_hub_id,r.destination_hub_id,r.required_type,r.weight_kg,
            f.pickup_at,f.pickup_at+make_interval(mins=>r.load_min+r.drive_min+r.unload_min),
-           f.offered_krw,f.expires_at,f.recommend_reasons
+           f.offered_krw,f.expires_at
       FROM driver_offers(p_driver,stamp) f
       JOIN requests q ON (q.request_id,q.current_revision)=(f.request_id,f.revision)
       JOIN request_revisions r ON (r.request_id,r.revision)=(f.request_id,f.revision)
      WHERE q.status='OFFERING' AND r.dispatch_mode='AUTO' AND f.match_mode='INITIAL' AND f.response='PENDING'
+       AND EXISTS (SELECT FROM drivers d WHERE d.driver_id=p_driver AND d.accepting_calls)
        AND f.open_at<=stamp AND stamp<f.expires_at ORDER BY f.display_order;
 END $$;
 
@@ -168,4 +170,98 @@ BEGIN
         VALUES(tid,1,1,src,dst,r.route_km,r.drive_min);
     UPDATE route_revisions SET confirmed=true WHERE trip_id=tid AND route_revision=1;
     RETURN QUERY SELECT 'ACCEPTED'::text,aid;
+END $$;
+
+-- 공통 함수 수정: 설치 SQL P절 및 새 마이그레이션과 동기화
+CREATE OR REPLACE FUNCTION freight.refresh_offers(p_request_id text,p_at timestamptz) RETURNS void
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE gap interval;
+BEGIN
+    UPDATE offers f SET response='CANCELLED',closed_at=p_at,
+           cancel_reason=CASE WHEN f.match_mode='INITIAL' AND offer_overlaps(f.run_id,f.driver_id,f.vehicle_id)
+                              THEN 'OVERLAP' ELSE 'INELIGIBLE' END
+     WHERE f.request_id=p_request_id AND f.response='PENDING' AND f.open_at>p_at
+       AND (NOT EXISTS (SELECT FROM drivers d WHERE d.driver_id=f.driver_id AND d.approval_status='APPROVED'
+            AND (d.accepting_calls OR (f.match_mode='INITIAL' AND EXISTS (
+                SELECT FROM request_revisions r WHERE (r.request_id,r.revision)=(f.request_id,f.revision)
+                AND r.dispatch_mode='AUTO'))))
+            OR (f.match_mode='INITIAL' AND (offer_overlaps(f.run_id,f.driver_id,f.vehicle_id)
+                OR p_at>lower(offer_window(f.run_id,f.driver_id)))));
+    IF NOT EXISTS (SELECT FROM offers WHERE request_id=p_request_id AND response='PENDING' AND open_at<=p_at) THEN
+        SELECT min(open_at)-p_at INTO gap FROM offers WHERE request_id=p_request_id AND response='PENDING';
+        IF gap IS NOT NULL THEN
+            UPDATE offers SET open_at=open_at-gap WHERE request_id=p_request_id AND response='PENDING';
+        END IF;
+    END IF;
+    UPDATE requests SET status='ON_HOLD' WHERE request_id=p_request_id AND status='OFFERING'
+       AND NOT EXISTS (SELECT FROM offers WHERE request_id=p_request_id AND response IN ('PENDING','ACCEPTED'));
+END $$;
+
+CREATE OR REPLACE FUNCTION freight.driver_offers(p_driver_id text,p_as_of timestamptz DEFAULT clock_timestamp())
+RETURNS TABLE (offer_id text,request_id text,revision integer,match_mode text,pickup_at timestamptz,offered_krw bigint,
+               open_at timestamptz,expires_at timestamptz,response text,cancel_reason text,
+               recommend_reasons text[],priority_until timestamptz,display_order bigint)
+LANGUAGE sql STABLE SET search_path=freight,pg_catalog AS $$
+    SELECT o.offer_id,o.request_id,o.revision,o.match_mode,m.pickup_at,o.offered_krw,o.open_at,o.expires_at,
+           o.response,o.cancel_reason,c.recommend_reasons,
+           CASE WHEN o.response='PENDING' THEN (SELECT min(z.open_at) FROM offers z
+                WHERE z.request_id=o.request_id AND z.response='PENDING' AND z.open_at>p_as_of) END,
+           row_number() OVER (PARTITION BY o.response
+               ORDER BY c.model_score DESC NULLS LAST,c.deadhead_km NULLS LAST,o.offer_id)
+      FROM offers o JOIN match_runs m ON m.run_id=o.run_id
+      JOIN match_candidates c ON c.run_id=o.run_id AND c.driver_id=o.driver_id
+     WHERE o.driver_id=p_driver_id AND o.open_at<=p_as_of
+          AND NOT (o.response='PENDING' AND o.match_mode='INITIAL'
+              AND EXISTS (SELECT FROM request_revisions r WHERE (r.request_id,r.revision)=(o.request_id,o.revision) AND r.dispatch_mode='AUTO')
+              AND NOT EXISTS (SELECT FROM drivers d WHERE d.driver_id=o.driver_id AND d.accepting_calls)) AND (o.closed_at IS NULL OR o.closed_at>=o.open_at)
+$$;
+
+CREATE OR REPLACE FUNCTION freight.respond_offer(p_offer_id text,p_driver_id text,p_response text,p_at timestamptz DEFAULT clock_timestamp())
+RETURNS TABLE (result_code text,confirmed_assignment_id text)
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE o offers%ROWTYPE; rid text; at_time timestamptz:=p_at;
+BEGIN
+    IF p_response IS NULL OR p_response NOT IN ('ACCEPTED','REJECTED') THEN RAISE EXCEPTION 'INVALID_RESPONSE'; END IF;
+    SELECT request_id INTO rid FROM offers WHERE offer_id=p_offer_id AND driver_id=p_driver_id;
+    IF NOT FOUND THEN RAISE EXCEPTION 'OFFER_NOT_FOUND 본인에게 온 제안에만 응답할 수 있습니다.'; END IF;
+    PERFORM 1 FROM requests WHERE request_id=rid FOR UPDATE;
+    SELECT * INTO STRICT o FROM offers WHERE offer_id=p_offer_id FOR UPDATE;
+    IF o.response='ACCEPTED' THEN
+        RETURN QUERY SELECT 'ALREADY_ACCEPTED'::text,b.assignment_id FROM assignments b WHERE b.offer_id=p_offer_id;
+        RETURN;
+    ELSIF o.response='CANCELLED' THEN
+        RETURN QUERY SELECT o.cancel_reason,NULL::text; RETURN;
+    ELSIF o.response<>'PENDING' THEN
+        RETURN QUERY SELECT o.response,NULL::text; RETURN;
+    END IF;
+    IF o.data_mode='REAL' THEN at_time:=clock_timestamp(); END IF;
+    IF at_time>=o.expires_at THEN
+        UPDATE offers SET response='EXPIRED' WHERE offer_id=p_offer_id;
+        PERFORM refresh_offers(rid,at_time);
+        RETURN QUERY SELECT 'EXPIRED'::text,NULL::text; RETURN;
+    END IF;
+    IF at_time<o.open_at THEN
+        RETURN QUERY SELECT 'NOT_OPEN'::text,NULL::text; RETURN;
+    END IF;
+    -- 한 기사가 겹치는 두 요청을 동시에 수락하면 기사 행에서 기다렸다가 앞선 배차를 보고 판단한다.
+    -- 자동 최초 콜은 OFF 중에는 대기 제안을 유지하되 응답을 막는다.
+    -- 기사 행 잠금 뒤에 상태를 다시 읽어 ON/OFF와 수락의 순서를 보장한다.
+    IF o.match_mode='INITIAL' AND EXISTS (
+        SELECT FROM request_revisions r WHERE (r.request_id,r.revision)=(o.request_id,o.revision)
+        AND r.dispatch_mode='AUTO') THEN
+        PERFORM 1 FROM drivers WHERE driver_id=o.driver_id FOR NO KEY UPDATE;
+        IF NOT EXISTS (SELECT FROM drivers WHERE driver_id=o.driver_id AND accepting_calls) THEN
+            RETURN QUERY SELECT 'OFF_DUTY'::text,NULL::text; RETURN;
+        END IF;
+    ELSIF p_response='ACCEPTED' THEN
+        PERFORM 1 FROM drivers WHERE driver_id=o.driver_id FOR NO KEY UPDATE;
+    END IF;
+    IF p_response='ACCEPTED' AND o.match_mode='INITIAL' AND offer_overlaps(o.run_id,o.driver_id,o.vehicle_id) THEN
+        UPDATE offers SET response='CANCELLED',cancel_reason='OVERLAP',closed_at=at_time WHERE offer_id=p_offer_id;
+        PERFORM refresh_offers(rid,at_time);
+        RETURN QUERY SELECT 'OVERLAP'::text,NULL::text; RETURN;
+    END IF;
+    UPDATE offers SET response=p_response,responded_at=at_time WHERE offer_id=p_offer_id;
+    IF p_response='REJECTED' THEN PERFORM refresh_offers(rid,at_time); END IF;
+    RETURN QUERY SELECT p_response,NULL::text;
 END $$;
