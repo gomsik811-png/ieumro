@@ -84,7 +84,10 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(shipper_preview(self.compare(self.drivers["F"]))["slots"][0]["reason_codes"], ["ROUTE"])
         self.assertEqual(shipper_preview(self.compare())["slots"][0]["reason_codes"], [])
         tied = shipper_preview(self.compare(self.drivers["C"], self.a))
-        self.assertEqual(tied["slots"][0]["reason_codes"], ["TOO_EARLY", "TOO_LATE"])
+        self.assertEqual(tied["slots"][0]["reason_codes"], ["TOO_EARLY"])
+        internal = self.compare(self.drivers["C"], self.a)["slots"][0]
+        self.assertEqual(internal["excluded_counts"], {"TOO_LATE": 1, "TOO_EARLY": 1})
+        self.assertEqual(tied, shipper_preview(self.compare(self.a, self.drivers["C"])))
 
     def test_multiple_shifts_and_all_reasons(self):
         wrong = dict(self.a, availability_id="001", origin_hub_id="GN")

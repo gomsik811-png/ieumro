@@ -203,8 +203,6 @@ def preview_slots(request_id, shipper):
     for slot in result["slots"]:
         slot["pickup_at"] = datetime.fromisoformat(slot["pickup_at"])
         slot["expected_unload_at"] = datetime.fromisoformat(slot["expected_unload_at"])
-        if slot["eligible_count"] == 0 and not slot["reason_codes"]:
-            slot["reason_codes"] = ["ROUTE"]  # 조회된 기사가 한 명도 없는 경우
     for key in ("evaluated_at", "selected_pickup_at"):
         result[key] = datetime.fromisoformat(result[key])
     return result

@@ -158,7 +158,7 @@ def test_failure_is_not_shown_as_zero(login, monkeypatch):
 def test_no_drivers_at_all_and_too_many_slots(login, demo):
     shipper = login("shipper")
     sql("UPDATE drivers SET approval_status='SUSPENDED'")
-    assert counts(shipper, "1042") == [(0, ["ROUTE"])] * 3
+    assert counts(shipper, "1042") == [(0, [])] * 3
     wide = cold(shipper, demo, latest_at=(at(demo, 10) + timedelta(days=5)).isoformat())
     response = shipper.get(URL.format(wide))
     assert (response.status_code, response.data["code"]) == (400, "TOO_MANY_SLOTS")

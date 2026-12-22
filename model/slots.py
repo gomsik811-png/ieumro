@@ -96,14 +96,14 @@ def compare_slots(payload: dict, lookup: Callable[[datetime, datetime], list[dic
 
 
 def _leading_reasons(slot):
-    """후보 0명일 때 같은 방향의 기사들 중 최빈 사유를 보여 준다. 동률은 모두 반환."""
+    """후보 0명일 때 같은 방향의 기사들 중 최빈 사유를 보여 준다. 동률은 기존 검사 순서로 한 가지만 반환."""
     if slot["result"]["run"]["eligible_count"]:
         return []
     counts = slot["excluded_counts"]
     most = max((n for key, n in counts.items() if key != "ROUTE"), default=0)
     if not most:
         return ["ROUTE"] if counts else []
-    return [code for code in REASONS if code != "ROUTE" and counts.get(code) == most]
+    return [next(code for code in REASONS if code != "ROUTE" and counts.get(code) == most)]
 
 
 def shipper_preview(comparison: dict) -> dict:
