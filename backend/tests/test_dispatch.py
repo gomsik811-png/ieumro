@@ -8,6 +8,8 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from dispatch import services
+
 ACCEPT = "/api/calls/1041/accept/"
 
 
@@ -77,6 +79,22 @@ def test_accepting_twice_returns_the_same_assignment(login, scalar):
     assert (first.status_code, second.status_code) == (201, 200)
     assert first.data["assignment_id"] == second.data["assignment_id"]
     assert scalar("SELECT count(*) FROM assignments") == 1
+
+
+def test_direct_assignment_uses_accepted_offer_time(login, scalar, monkeypatch):
+    """수락 후 시계가 평가 시각으로 돌아가도 확정 시각은 수락보다 앞설 수 없다."""
+    evaluated_at = scalar("SELECT clock_timestamp() - interval '1 minute'")
+    monkeypatch.setattr(services, "db_now", lambda: evaluated_at)
+
+    response = login("d3").post(ACCEPT)
+
+    assert response.status_code == 201, response.data
+    assert scalar(
+        "SELECT a.assigned_at = o.responded_at AND o.responded_at > %s "
+        "FROM assignments a JOIN offers o USING (offer_id) WHERE a.assignment_id = %s",
+        evaluated_at,
+        response.data["assignment_id"],
+    )
 
 
 def test_auto_request_cannot_be_taken_from_call_list(login):

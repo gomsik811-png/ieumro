@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('dispatch', '0004_schema_v0_5'),
+        ('dispatch', '0005_training_slack_min'),
     ]
 
     operations = [

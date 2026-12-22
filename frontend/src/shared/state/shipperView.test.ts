@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { order } from '@/mocks/db'
+import type { ShipperRequest } from '@/shared/api/types'
+import { canCancel, shipperView } from './shipperView'
+
+const NOW = new Date('2026-12-24T08:00:00+09:00')
+const PICKUP = '2026-12-24T09:00:00+09:00'
+const base = order('1041', 'YI-HS', PICKUP, { required_type: 'DRY', weight_kg: 2000, fare_krw: 110_000, dispatch_mode: 'DIRECT' })
+const signing = (contract_status: string, signed_roles: ('SHIPPER' | 'DRIVER')[]) => ({ assignment_id: 'asg', contract_status, signed_roles })
+const view = (more: Partial<ShipperRequest>, now = NOW) => shipperView({ ...base, assignment: null, ...more }, now)
+
+describe('화주 화면 고르기 (명세서 P6)', () => {
+  it.each([
+    [{ status: 'CANCELLED' }, 'closed', '요청 취소', false],
+    [{ status: 'ON_HOLD' }, 'hold', '확인 필요', true],
+    [{ status: 'OPEN' }, 'open', '콜 목록에 올림', false],
+    [{ status: 'OPEN', dispatch_mode: 'AUTO' }, 'hold', '기사 찾기 전', true],
+    [{ status: 'OFFERING' }, 'open', '기사 찾는 중', false],
+    [{ status: 'ASSIGNED', assignment: signing('PENDING_SIGN', []) }, 'contract', '서명 필요', true],
+    [{ status: 'ASSIGNED', assignment: signing('PENDING_SIGN', ['DRIVER']) }, 'contract', '서명 필요', true],
+    [{ status: 'ASSIGNED', assignment: signing('PENDING_SIGN', ['SHIPPER']) }, 'contract', '기사 서명 대기', false],
+    [{ status: 'ASSIGNED', assignment: signing('SIGNED', ['DRIVER', 'SHIPPER']) }, 'transit', '상차 예정', false],
+    [{ status: 'LOADED' }, 'transit', '상차 완료', false],
+    [{ status: 'IN_TRANSIT' }, 'transit', '운송 중', false],
+    [{ status: 'COMPLETED' }, 'transit', '운송 완료', false],
+  ] as const)('%o', (more, screen, label, todo) => {
+    expect(view(more as Partial<ShipperRequest>)).toMatchObject({ screen, label, todo })
+  })
+
+  it('상차 시각과 같아지면 더 이상 기사를 찾지 않는다', () => {
+    expect(view({ status: 'OPEN' }, new Date(PICKUP)).label).toBe('상차 시각 지남')
+  })
+  it('모르는 상태는 조용히 넘기지 않는다', () => {
+    expect(() => view({ status: 'UNKNOWN' })).toThrow('UNKNOWN')
+  })
+  it('배차가 확정되면 취소할 수 없다', () => {
+    expect(canCancel({ ...base, assignment: null })).toBe(true)
+    expect(canCancel({ ...base, assignment: null, status: 'ASSIGNED' })).toBe(false)
+  })
+})

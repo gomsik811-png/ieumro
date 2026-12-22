@@ -362,9 +362,23 @@ def stored_inputs(d):
     assert saved["A"]["inputs_by_availability"]["av-A"]["prefers_destination"] is False
 
 
+def training_slack(d):
+    # 기사 B는 15시에 하차하고 17시 30분에 근무를 마치지만, 15시 30분 예약지까지 20분을 이동해야 한다.
+    d.drivers["B"].update(driver_state="RESERVED", next_pickup_at="2026-12-24T15:30:00+09:00", transfer_min=20)
+    d.send()
+    assert d.respond("B", 0)["result"] == "ACCEPTED"
+    assert d.conn.execute("SELECT count(*) FROM auto_training_examples").fetchone() == (0,)
+    # 시연 기록은 학습 뷰에 나오지 않는다. 뷰의 값만 보려고 잠깐 실측으로 바꾼다.
+    with d.conn.transaction(force_rollback=True):
+        d.conn.execute("SET LOCAL session_replication_role=replica")
+        d.conn.execute("UPDATE offers SET data_mode='REAL'")
+        assert d.conn.execute(
+            "SELECT remaining_min,slack_min,label FROM auto_training_examples").fetchall() == [(150, 10, 1)]
+
+
 CHECKS = [revision_and_retry, atomic_failure, validation, fresh_conditions, changed_vehicle,
           expiry_before_change, renew, fallback, preview_collision, same_grade, cancelled, empty, late_recheck,
-          stored_inputs]
+          stored_inputs, training_slack]
 
 
 def exercise(conn, case):

@@ -1,0 +1,35 @@
+@import 'tailwindcss';
+
+/* 색은 design/style.css에서 옮겼다. */
+@theme {
+  --color-sign: #00664b;
+  --color-sign-deep: #004c38;
+  --color-sign-tint: #dcece5;
+  --color-plate: #ffc926;
+  --color-plate-deep: #e9b000;
+  --color-road: #e4e9e7;
+  --color-road-line: #c7d0cc;
+  --color-ink: #142b25;
+  --color-sub: #4f615b;
+  --color-brake: #b93018;
+  --color-brake-tint: #fbe9e4;
+  --color-cold: #17589c;
+  --color-cold-tint: #e2edf8;
+  --color-asphalt: #62736d;
+  --font-sans: 'IBM Plex Sans KR', 'Malgun Gothic', 'Apple SD Gothic Neo', sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-road font-sans text-base leading-normal text-ink;
+    word-break: keep-all;
+    font-variant-numeric: tabular-nums;
+  }
+  button {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--color-cold);
+    outline-offset: 2px;
+  }
+}

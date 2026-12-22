@@ -1,0 +1,271 @@
+{
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.5.5",
+    "sklearn": "1.9.1",
+    "lightgbm": "4.7.0"
+  },
+  "features": [
+    "distance_km",
+    "fee_per_km",
+    "slack_min",
+    "load_ratio",
+    "preference"
+  ],
+  "requests_per_run": 2500,
+  "model_seed": 20261214,
+  "split": "각 회차 요청 ID 0~1999 학습, 2000~2499 평가. 같은 요청의 후보는 분리하지 않음.",
+  "state_probabilities": {
+    "EMPTY": 0.5,
+    "RESERVED": 0.2,
+    "CONSOLIDATION": 0.1,
+    "DRIVING": 0.2
+  },
+  "state_assumption": "기존 가상 응답과 독립적으로 상태를 부여. 상태는 점수식에만 사용. 기존 거리·여유·중량을 상태별 판정 후 값으로 간주. 혼적의 중량은 최대 구간 중량으로 가정.",
+  "limits": "기존 적격 조건과 선호 참·거짓을 유지. 접근 시간·운행 겹침과 실제 운행 기록은 생성하지 않음. 상태가 응답에 미치는 영향, 공개 순서와 최종 배차 효과, 실제 수락률은 검증하지 않음.",
+  "top1_pct": "평가 후보 2명 이상인 요청 중 첫 추천 기사의 가상 수락 비율. 동점은 가까운 거리, 숫자 ID 오름차순.",
+  "log_loss": "모든 평가 후보에 대한 확률 예측 오차. 각 회차 소수 넷째 자리 반올림 후 단순 평균. 비확률 방법은 공란.",
+  "digest": "생성 순서대로 [request_id, 입력 5개, accepted]를 little-endian float64 행렬로 변환한 SHA-256.",
+  "checks_passed": [
+    "원래 네 방법의 합계와 분모 일치",
+    "요청별 후보 중복 없음",
+    "학습·평가 요청 분리",
+    "모델 입력과 출력 유한값",
+    "거리 누락 제외",
+    "동점 시 거리와 ID 순",
+    "첫 회차 LightGBM 저장·복원 후 전체 평가 예측 일치",
+    "1042 A·B·H 점수와 등급 일치"
+  ],
+  "per_run": [
+    {
+      "seed": 20261214,
+      "state_seed": 21261214,
+      "train_rows": 9204,
+      "test_rows": 2300,
+      "requests_0": 5,
+      "requests_1": 33,
+      "requests_2plus": 462,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "EMPTY": 1164,
+        "RESERVED": 476,
+        "DRIVING": 447,
+        "CONSOLIDATION": 213
+      },
+      "test_grades": {
+        "A": 867,
+        "B": 1225,
+        "C": 208
+      },
+      "original_inputs_and_labels_sha256": "6268ba8b957aa50b1bebf5bfb0481658d692a99585b5cecafb697027af9caa75"
+    },
+    {
+      "seed": 20261215,
+      "state_seed": 21261215,
+      "train_rows": 9400,
+      "test_rows": 2398,
+      "requests_0": 1,
+      "requests_1": 21,
+      "requests_2plus": 478,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "DRIVING": 445,
+        "EMPTY": 1226,
+        "RESERVED": 479,
+        "CONSOLIDATION": 248
+      },
+      "test_grades": {
+        "C": 200,
+        "B": 1282,
+        "A": 916
+      },
+      "original_inputs_and_labels_sha256": "64a710c02af7500c48f8ec06361fb84fbc61e3f1c1f5442bd8701b6091c6feef"
+    },
+    {
+      "seed": 20261216,
+      "state_seed": 21261216,
+      "train_rows": 9388,
+      "test_rows": 2325,
+      "requests_0": 3,
+      "requests_1": 28,
+      "requests_2plus": 469,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "RESERVED": 445,
+        "EMPTY": 1208,
+        "CONSOLIDATION": 207,
+        "DRIVING": 465
+      },
+      "test_grades": {
+        "B": 1268,
+        "A": 886,
+        "C": 171
+      },
+      "original_inputs_and_labels_sha256": "a1bee369eab043a0449601a34f4b59c80071341e0cc3d5059779e53a2c06f611"
+    },
+    {
+      "seed": 20261217,
+      "state_seed": 21261217,
+      "train_rows": 9607,
+      "test_rows": 2338,
+      "requests_0": 7,
+      "requests_1": 23,
+      "requests_2plus": 470,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "EMPTY": 1162,
+        "CONSOLIDATION": 251,
+        "DRIVING": 473,
+        "RESERVED": 452
+      },
+      "test_grades": {
+        "A": 860,
+        "B": 1250,
+        "C": 228
+      },
+      "original_inputs_and_labels_sha256": "699278f4d00143feb5d88f9698720b5b2b17a9650b74e1bd79b243e80f45f1ab"
+    },
+    {
+      "seed": 20261218,
+      "state_seed": 21261218,
+      "train_rows": 9494,
+      "test_rows": 2352,
+      "requests_0": 9,
+      "requests_1": 21,
+      "requests_2plus": 470,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "RESERVED": 455,
+        "EMPTY": 1174,
+        "DRIVING": 472,
+        "CONSOLIDATION": 251
+      },
+      "test_grades": {
+        "B": 1263,
+        "A": 887,
+        "C": 202
+      },
+      "original_inputs_and_labels_sha256": "492dc67b3e02d9ed4e5ea18acd6dfaea659b962b6b8c453583435dc121763c9a"
+    },
+    {
+      "seed": 20261219,
+      "state_seed": 21261219,
+      "train_rows": 9277,
+      "test_rows": 2379,
+      "requests_0": 7,
+      "requests_1": 22,
+      "requests_2plus": 471,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "RESERVED": 456,
+        "DRIVING": 493,
+        "EMPTY": 1202,
+        "CONSOLIDATION": 228
+      },
+      "test_grades": {
+        "B": 1234,
+        "A": 929,
+        "C": 216
+      },
+      "original_inputs_and_labels_sha256": "44c8e815fc2035b419956a73b261bdc670b467d56cffe77fa49ff4b490627d7c"
+    },
+    {
+      "seed": 20261220,
+      "state_seed": 21261220,
+      "train_rows": 9303,
+      "test_rows": 2323,
+      "requests_0": 11,
+      "requests_1": 23,
+      "requests_2plus": 466,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "RESERVED": 476,
+        "EMPTY": 1184,
+        "DRIVING": 435,
+        "CONSOLIDATION": 228
+      },
+      "test_grades": {
+        "B": 1256,
+        "A": 875,
+        "C": 192
+      },
+      "original_inputs_and_labels_sha256": "2c08454b1ee836b81248a018fdb05ce5f1f420a0858fa927074433cf65d01403"
+    },
+    {
+      "seed": 20261221,
+      "state_seed": 21261221,
+      "train_rows": 9384,
+      "test_rows": 2374,
+      "requests_0": 4,
+      "requests_1": 19,
+      "requests_2plus": 477,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "EMPTY": 1160,
+        "RESERVED": 492,
+        "DRIVING": 479,
+        "CONSOLIDATION": 243
+      },
+      "test_grades": {
+        "A": 827,
+        "B": 1358,
+        "C": 189
+      },
+      "original_inputs_and_labels_sha256": "e9045987ae5414e65b0b6bdc78a48a2ddfbcd4d284e4106b0bd96b37d7a86d98"
+    },
+    {
+      "seed": 20261222,
+      "state_seed": 21261222,
+      "train_rows": 9538,
+      "test_rows": 2416,
+      "requests_0": 3,
+      "requests_1": 20,
+      "requests_2plus": 477,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "CONSOLIDATION": 217,
+        "RESERVED": 512,
+        "EMPTY": 1196,
+        "DRIVING": 491
+      },
+      "test_grades": {
+        "B": 1314,
+        "A": 887,
+        "C": 215
+      },
+      "original_inputs_and_labels_sha256": "85d02cc7a76a5d5f854b55330dc3c30b823ae9ef32c1a784d9c3216f16fba245"
+    },
+    {
+      "seed": 20261223,
+      "state_seed": 21261223,
+      "train_rows": 9487,
+      "test_rows": 2432,
+      "requests_0": 7,
+      "requests_1": 17,
+      "requests_2plus": 476,
+      "split_overlap": 0,
+      "missing_features": 0,
+      "test_states": {
+        "CONSOLIDATION": 248,
+        "EMPTY": 1205,
+        "RESERVED": 507,
+        "DRIVING": 472
+      },
+      "test_grades": {
+        "B": 1318,
+        "A": 894,
+        "C": 220
+      },
+      "original_inputs_and_labels_sha256": "1a4ec1801fc8982d68adc2145f59315bc6e6333f21c5893e941387b53ddf7b44"
+    }
+  ]
+}

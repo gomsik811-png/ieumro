@@ -1,0 +1,150 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+
+// 화주와 기사를 한 브라우저의 다른 탭에서 함께 연다. 시연 자료(seed_demo)를 새로 넣은 상태에서 시작한다.
+const mock = process.env.E2E_MODE === 'mock'
+const password = process.env.DEMO_PASSWORD ?? 'mock'
+
+async function login(context: BrowserContext, username: string, mobile = false) {
+  const page = await context.newPage()
+  if (mobile) await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/login')
+  await page.getByLabel('아이디').fill(username)
+  await page.getByLabel('비밀번호').fill(password)
+  await page.getByRole('button', { name: '로그인' }).click()
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+  return page
+}
+
+const noSideScroll = (page: Page) =>
+  expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+
+test('로그인이 틀리면 서버 문구를 보여 준다', async ({ page }) => {
+  await page.goto('/driver/calls')
+  await expect(page).toHaveURL(/login/)
+  await page.getByLabel('아이디').fill('nobody')
+  await page.getByLabel('비밀번호').fill('wrong')
+  await page.getByRole('button', { name: '로그인' }).click()
+  await expect(page.getByRole('alert')).toHaveText('아이디나 비밀번호가 맞지 않습니다.')
+})
+
+test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간다', async ({ context }) => {
+  const shipper = await login(context, 'shipper')
+  const d1 = await login(context, 'd1', true)
+  const d3 = await login(context, 'd3', true)
+
+  await test.step('적재 한도를 넘는 기사는 이유를 보고 누를 수 없다', async () => {
+    await expect(d1.getByRole('article', { name: '요청 1041, 받을 수 없음' })).toContainText('적재 한도를 넘습니다.')
+    await noSideScroll(d1)
+  })
+
+  let requestId = ''
+  await test.step('화주가 등록하면 한 건만 생기고 기사 콜 목록에 나타난다', async () => {
+    await shipper.getByRole('link', { name: '새 화물 등록' }).click()
+    await shipper.getByLabel('상차지').selectOption('DJ')
+    await shipper.getByLabel('하차지').selectOption('HS')
+    // 1041의 상차일을 그대로 쓴다. 기사의 운행 정보가 시연일에만 있다.
+    const day = await d3.evaluate(async () => {
+      const { access } = JSON.parse(sessionStorage.getItem('ieumro.session')!) as { access: string }
+      const calls = (await (await fetch('/api/calls/', { headers: { Authorization: `Bearer ${access}` } })).json()) as { pickup_at: string }[]
+      return new Date(Date.parse(calls[0]!.pickup_at) + 9 * 3_600_000).toISOString().slice(0, 10)
+    })
+    await shipper.getByLabel('희망 상차 시각').fill(`${day}T09:30`)
+    await shipper.getByLabel('늦어도 이때까지').fill(`${day}T09:30`)
+    await shipper.getByLabel('중량(kg)').fill('500')
+    await shipper.getByLabel('화물 종류').fill('식품')
+    await shipper.getByLabel('운임(원)').fill('90000')
+    await shipper.getByRole('button', { name: '콜 목록에 올리기' }).click()
+    await expect(shipper.getByRole('alert')).toContainText('아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
+    await shipper.getByLabel('상차지').selectOption('YI')
+    await shipper.getByRole('button', { name: '콜 목록에 올리기' }).dblclick()
+    await expect(shipper.getByRole('heading', { name: '기사가 수락하기를 기다리고 있습니다' })).toBeVisible()
+    requestId = shipper.url().split('/').at(-1)!
+    await expect(shipper.getByRole('navigation', { name: '요청 목록' }).getByText(/^요청 2\d+$/)).toHaveCount(1)
+    await expect(d3.getByRole('link', { name: `요청 ${requestId} 자세히 보기` })).toBeVisible()
+  })
+
+  await test.step('확인 창을 연 사이 화주가 취소하면 수락할 수 없다', async () => {
+    await d3.getByRole('link', { name: `요청 ${requestId} 자세히 보기` }).click()
+    await expect(d3.getByRole('article', { name: `요청 ${requestId}` })).toContainText('90,000원')
+    await d3.getByRole('button', { name: '수락하기' }).click()
+    await shipper.getByRole('button', { name: '요청 취소' }).click()
+    await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    await expect(shipper.getByRole('heading', { name: '취소한 요청입니다' })).toBeVisible()
+    await expect(d3.getByRole('alertdialog')).toContainText('방금 마감된 콜입니다.')
+    await expect(d3.getByRole('button', { name: '수락 확정' })).toBeDisabled()
+    await d3.getByRole('button', { name: '닫기' }).click()
+    await expect(d3.getByText('마감되었거나 찾을 수 없는 콜입니다')).toBeVisible()
+    await d3.getByRole('link', { name: '콜 목록으로 돌아가기' }).click()
+  })
+
+  await test.step('수락 응답이 끊겨도 배차가 확정되고 화주의 늦은 취소는 막힌다', async () => {
+    await shipper.goto('/shipper/requests/1041')
+    await shipper.getByRole('button', { name: '요청 취소' }).click()
+    await d3.getByRole('link', { name: '요청 1041 자세히 보기' }).click()
+    await d3.getByRole('button', { name: '수락하기' }).click()
+    let lost = 0
+    if (!mock)
+      await d3.route('**/api/calls/1041/accept/', async (route) => {
+        const response = await route.fetch()
+        if (lost++ === 0) {
+          expect(response.status()).toBe(201)
+          return route.abort()
+        }
+        expect(response.status()).toBe(200)
+        return route.fulfill({ response })
+      })
+    await d3.getByRole('button', { name: '수락 확정' }).click()
+    if (!mock) await expect(d3.getByRole('alertdialog')).toContainText('수락됐는지 확인하고 있습니다.')
+    await expect(d3.getByRole('heading', { name: '계약서 확인' })).toBeVisible()
+    if (!mock) expect(lost).toBe(2)
+    await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    await expect(shipper.getByText('배차가 확정된 요청은 취소할 수 없습니다.')).toBeVisible()
+    await expect(shipper.getByRole('heading', { name: '먼저 수락한 기사로 배차가 확정되었습니다' })).toBeVisible()
+    await expect(shipper.getByRole('link', { name: /요청 1041/ })).toContainText('서명 필요')
+    await expect(d3.getByRole('article')).toContainText('요청 1041')
+  })
+
+  await test.step('기기 시간대와 관계없이 계약서에 한국 시각이 보인다', async () => {
+    for (const page of [shipper, d3]) await expect(page.getByRole('article').last()).toContainText('일 09:00용인시농협')
+    await expect(shipper.getByRole('main')).toContainText('연락처 없음')
+  })
+
+  await test.step('한 명만 서명하면 상차할 수 없고, 둘 다 서명하면 열린다', async () => {
+    await d3.getByRole('button', { name: '계약서에 서명하기' }).click()
+    await d3.getByRole('link', { name: '내 운송으로 가기' }).click()
+    await expect(d3.getByRole('button', { name: '상차 완료하기' })).toBeDisabled()
+    await expect(d3.getByText('화주와 기사가 모두 서명해야 상차를 완료할 수 있습니다.')).toBeVisible()
+    await shipper.getByRole('button', { name: '계약서에 서명하기' }).click()
+    await expect(shipper.getByRole('heading', { name: '두 사람이 서명했습니다. 상차를 기다립니다' })).toBeVisible()
+    await expect(d3.getByText('08:45까지 출발하세요')).toBeVisible()
+  })
+
+  await test.step('콜 받기를 꺼도 운송은 이어지고 두 화면의 단계가 같다', async () => {
+    await d3.getByRole('switch', { name: '콜 받기' }).click()
+    await expect(d3.getByRole('switch', { name: '콜 받기' })).toHaveAttribute('aria-checked', 'false')
+    await d3.getByRole('button', { name: '상차 완료하기' }).click()
+    await expect(shipper.getByRole('heading', { name: '기사가 짐을 모두 실었습니다' })).toBeVisible()
+    await d3.getByRole('button', { name: '운송 시작하기' }).click()
+    await expect(shipper.getByRole('heading', { name: '하차지로 이동하고 있습니다' })).toBeVisible()
+    await d3.reload()
+    await expect(d3.getByText('화성 하차지로 이동 중입니다')).toBeVisible()
+    await d3.getByRole('button', { name: '하차 완료하기' }).click()
+    await d3.getByRole('button', { name: '하차 완료', exact: true }).click()
+    await expect(d3.getByText('진행 중인 운송이 없습니다')).toBeVisible()
+    await expect(shipper.getByRole('heading', { name: '운송을 마쳤습니다' })).toBeVisible()
+    await expect(d3.getByRole('switch', { name: '콜 받기' })).toHaveAttribute('aria-checked', 'false')
+  })
+})
+
+test('서버가 답하지 않으면 콜이 없다고 하지 않는다', async ({ context }) => {
+  test.skip(mock, '모의 서버의 응답은 가로챌 수 없다')
+  const d3 = await login(context, 'd3', true)
+  const api = (url: URL) => url.pathname.startsWith('/api/')
+  await d3.route(api, (route) => route.abort())
+  await d3.reload()
+  await expect(d3.getByRole('alert').first()).toContainText('불러오지 못했습니다')
+  await expect(d3.getByText('올라온 콜이 없습니다')).toHaveCount(0)
+  await d3.unroute(api)
+  await d3.getByRole('button', { name: '다시 불러오기' }).click()
+  await expect(d3.getByRole('heading', { name: '콜 목록' })).toBeVisible()
+})
