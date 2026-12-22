@@ -371,3 +371,62 @@ def test_paused_offer_expires_and_is_not_restored(login, demo, clock):
     assert [c["offer_id"] for c in cards(b, "EXPIRED")] == [card["offer_id"]]
     result = answer(b, card)
     assert (result.status_code, result.data["code"]) == (409, "EXPIRED")
+
+
+def test_off_highest_grade_advances_next_grade_immediately(login, demo, clock, scalar):
+    shipper, a, b = login("shipper"), login("a"), login("b")
+    assert find(shipper, pickup_at=at(demo, 11).isoformat()).status_code == 200
+    card = cards(b)[0]
+    assert cards(a) == []
+    clock.go(seconds=5)
+    assert b.patch("/api/driver/me/", {"accepting_calls": False}).status_code == 200
+    assert cards(b) == []
+    assert len(cards(a)) == 1
+    assert scalar("SELECT response FROM offers WHERE offer_id=%s", card["offer_id"]) == "PENDING"
+    assert grades(shipper.get("/api/requests/1042/").data)["B"] == (1, True)
+    assert b.patch("/api/driver/me/", {"accepting_calls": True}).status_code == 200
+    assert [c["offer_id"] for c in cards(b)] == [card["offer_id"]]
+
+
+def test_only_candidate_off_holds_and_on_restores_same_revision(login, demo, clock, scalar):
+    shipper, a = login("shipper"), login("a")
+    assert find(shipper, pickup_at=at(demo, 10, 30).isoformat()).status_code == 200
+    card = cards(a)[0]
+    clock.go(seconds=5)
+    a.patch("/api/driver/me/", {"accepting_calls": False})
+    held = shipper.get("/api/requests/1042/").data
+    assert (held["status"], held["revision"]) == ("ON_HOLD", 2)
+    assert when(held["hold"]["paused_until"]) == when(card["expires_at"])
+    assert cards(a) == []
+    assert answer(a, card).data["code"] == "OFF_DUTY"
+    retry = find(shipper, revision=2)
+    assert (retry.status_code, retry.data["code"]) == (409, "PAUSED_OFFERS")
+    assert scalar("SELECT count(*) FROM offers WHERE request_id='1042'") == 1
+    a.patch("/api/driver/me/", {"accepting_calls": True})
+    restored = shipper.get("/api/requests/1042/").data
+    assert (restored["status"], restored["revision"], restored["hold"]) == ("OFFERING", 2, None)
+    new_card = cards(a)[0]
+    assert new_card["offer_id"] == card["offer_id"]
+    assert new_card["expires_at"] == card["expires_at"]
+    assert answer(a, new_card).status_code == 201
+
+
+@pytest.mark.parametrize("action", ["expire", "cancel", "revise", "invalid"])
+def test_hold_does_not_restore_closed_or_invalid_offer(login, demo, clock, scalar, action):
+    shipper, a = login("shipper"), login("a")
+    assert find(shipper, pickup_at=at(demo, 10, 30).isoformat()).status_code == 200
+    card = cards(a)[0]
+    a.patch("/api/driver/me/", {"accepting_calls": False})
+    assert shipper.get("/api/requests/1042/").data["status"] == "ON_HOLD"
+    if action == "expire":
+        clock.go(minutes=10)
+        call_command("run_offers", once=True, verbosity=0)
+    elif action == "cancel":
+        assert shipper.post("/api/requests/1042/cancel/").status_code == 200
+    elif action == "revise":
+        assert find(shipper, revision=2, pickup_at=at(demo, 11).isoformat()).status_code == 200
+    else:
+        sql("UPDATE vehicles SET capacity_kg=1 WHERE vehicle_id=(SELECT vehicle_id FROM offers WHERE offer_id=%s)", card["offer_id"])
+    a.patch("/api/driver/me/", {"accepting_calls": True})
+    assert card["offer_id"] not in {c["offer_id"] for c in cards(a)}
+    assert scalar("SELECT response FROM offers WHERE offer_id=%s", card["offer_id"]) in ("EXPIRED", "CANCELLED")

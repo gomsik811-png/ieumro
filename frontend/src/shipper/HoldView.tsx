@@ -18,7 +18,8 @@ const TEXT: Record<string, { title: string; body: string }> = {
 
 /** SH05 지금은 기사를 찾지 않는 요청 */
 export function HoldView({ request, view }: { request: ShipperRequest; view: ShipperView }) {
-  const text = TEXT[view.label]!
+  const pausedUntil = request.hold?.paused_until
+  const text = pausedUntil ? { title: "추천 콜을 일시 보류했습니다", body: "응답 가능한 기사가 없습니다. 기존 콜은 원래 기한까지 보존되며 기사가 다시 켜면 유효한 콜만 자동 복원됩니다." } : TEXT[view.label]!
   return (
     <RequestFrame request={request} step={view.step} title={text.title}>
       <StatePanel
@@ -31,6 +32,7 @@ export function HoldView({ request, view }: { request: ShipperRequest; view: Shi
         }
       >
         {text.body} 이 요청은 취소하기 전까지 목록에 남습니다.
+        {pausedUntil && <span className="block">복원 대기 기한: {new Intl.DateTimeFormat("ko-KR", {timeZone:"Asia/Seoul",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(pausedUntil))}</span>}
       </StatePanel>
       {request.dispatch_mode === 'AUTO' && <SlotPanel request={request} />}
     </RequestFrame>

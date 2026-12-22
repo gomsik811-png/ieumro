@@ -117,12 +117,15 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
             conn.execute("SELECT freight.begin_pickup_change(%s,%s,%s,%s,%s,%s)",
                          (request_id, shipper_id, current, pickup_at, run_id, at))
         else:
-            if status == "OFFERING":
-                conn.execute("SELECT freight.refresh_initial(%s,%s)", (request_id, at))
+            if status in ("OFFERING", "ON_HOLD"):
+                recheck(conn, request_id, lookup, demo_at=demo_at)
                 status = conn.execute("SELECT status FROM freight.requests WHERE request_id=%s",
                                       (request_id,)).fetchone()[0]
                 if status == "OFFERING":
                     raise ContractError("ALREADY_OFFERING", ["request_id"])
+                if conn.execute("SELECT EXISTS (SELECT FROM freight.offers WHERE request_id=%s "
+                                "AND revision=%s AND response='PENDING')", (request_id, current)).fetchone()[0]:
+                    raise ContractError("PAUSED_OFFERS", ["request_id"])
             if status == "ON_HOLD":
                 conn.execute("UPDATE freight.requests SET status='OPEN' WHERE request_id=%s", (request_id,))
 
@@ -163,7 +166,7 @@ def recheck(conn, request_id, lookup, *, demo_at=None):
         "SELECT current_revision,status,data_mode FROM freight.requests WHERE request_id=%s FOR UPDATE",
         (request_id,)
     ).fetchone()
-    if not row or row[1] != "OFFERING":
+    if not row or row[1] not in ("OFFERING", "ON_HOLD"):
         return
     revision, _, mode = row
     at = _stamp(conn, mode, demo_at)

@@ -157,6 +157,7 @@ class HoldSerializer(serializers.Serializer):
         allow_null=True, help_text="기사가 있는 다른 시각의 수. 확인하지 못했으면 null"
     )
     reason_codes = serializers.ListField(child=serializers.CharField(), help_text="지금 시각에 가장 많이 걸린 이유")
+    paused_until = serializers.DateTimeField(allow_null=True, help_text="OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null")
 
 
 class MatchingSerializer(serializers.Serializer):

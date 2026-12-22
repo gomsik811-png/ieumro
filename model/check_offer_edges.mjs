@@ -142,7 +142,7 @@ try {
     assert.equal(await respond("A",61,"ACCEPTED"), "OFF_DUTY");
     assert.equal(await one("SELECT count(*)::int AS v FROM offer_training_examples"), 0);
     assert.equal(await respond("B",70), "REJECTED");
-    assert.deepEqual(await schedule(), [["A",60],["H",180]]);
+    assert.deepEqual(await schedule(), [["A",60],["H",70]]);
     await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
     assert.equal(await visible("A",71), 1);
   });
@@ -254,6 +254,34 @@ try {
       await noAssignment();
     });
   }
+
+  await test("최상위 등급 OFF 후 다음 등급 즉시 공개, 모두 OFF면 즉시 보류 후 같은 콜 복원", async () => {
+    await send();
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id='B'");
+    assert.equal((await active("A",5)).length, 1);
+    assert.deepEqual(await schedule(), [["A",5],["B",0],["H",125]]);
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('A','H')");
+    await active("A",6);
+    assert.equal(await status(), "ON_HOLD");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers WHERE response='PENDING'"), 3);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'");
+    assert.equal((await active("A",7)).length, 1);
+    assert.equal(await status(), "OFFERING");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers"), 3);
+    await noAssignment();
+  });
+
+  await test("모두 OFF 보류 중 수동 만료 후 다시 켜도 복원 안 됨", async () => {
+    await send();
+    await db.exec("UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('A','B','H')");
+    await active("B",5);
+    assert.equal(await status(), "ON_HOLD");
+    await tick(600);
+    await db.exec("UPDATE drivers SET accepting_calls=true WHERE driver_id='B'");
+    assert.deepEqual(await active("B",601), []);
+    assert.equal(await status(), "ON_HOLD");
+    assert.equal(await one("SELECT count(*)::int AS v FROM offers WHERE response='EXPIRED'"), 3);
+  });
 
   await test("OFF 도중 만료된 제안은 ON 후에도 부활하지 않음", async () => {
     await send();

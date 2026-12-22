@@ -1868,13 +1868,12 @@ FROM freight.offer_training_examples
 WHERE data_mode='REAL' AND dispatch_mode='AUTO' AND match_mode='INITIAL';
 COMMENT ON VIEW freight.auto_training_examples IS '실측 최초 자동 제안 중 명시적 응답만. 식별자는 추적·분할용이며 학습 피처에서 제외한다. slack_min은 배송 마감과 다음 예약까지 고려한 여유(분)이고 기록이 없으면 NULL이다.';
 
-COMMIT;
 
 -- P. v0.8 Q5 및 추천 이유 비공개 검토안
 -- Q5: 자동 최초 콜 수신 중단과 사용자 반환 범위 (v0.8 검토안).
 CREATE OR REPLACE FUNCTION freight.refresh_offers(p_request_id text,p_at timestamptz) RETURNS void
 LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
-DECLARE gap interval;
+DECLARE gap interval; auto_initial boolean;
 BEGIN
     UPDATE offers f SET response='CANCELLED',closed_at=p_at,
            cancel_reason=CASE WHEN f.match_mode='INITIAL' AND offer_overlaps(f.run_id,f.driver_id,f.vehicle_id)
@@ -1886,6 +1885,51 @@ BEGIN
                 AND r.dispatch_mode='AUTO'))))
             OR (f.match_mode='INITIAL' AND (offer_overlaps(f.run_id,f.driver_id,f.vehicle_id)
                 OR p_at>lower(offer_window(f.run_id,f.driver_id)))));
+    -- 최초 자동 콜은 OFF 제안을 보존하지만 응답 가능한 공개 그룹 계산에서는 제외한다.
+    SELECT EXISTS (
+        SELECT FROM requests q JOIN request_revisions r ON
+            (r.request_id,r.revision)=(q.request_id,q.current_revision)
+        WHERE q.request_id=p_request_id AND r.dispatch_mode='AUTO'
+          AND q.status IN ('OFFERING','ON_HOLD')
+    ) AND NOT EXISTS (
+        SELECT FROM offers WHERE request_id=p_request_id AND response='PENDING' AND match_mode<>'INITIAL'
+    ) INTO auto_initial;
+    IF auto_initial THEN
+        IF NOT EXISTS (
+            SELECT FROM offers o JOIN drivers d USING(driver_id)
+            JOIN requests q ON q.request_id=o.request_id AND q.current_revision=o.revision
+            WHERE o.request_id=p_request_id AND o.response='PENDING' AND o.expires_at>p_at
+              AND d.accepting_calls AND d.approval_status='APPROVED'
+        ) THEN
+            -- 모든 유효한 콜이 OFF일 때도 원래 만료까지 보존한다. 화면은 즉시 보류.
+            UPDATE requests SET status='ON_HOLD'
+             WHERE request_id=p_request_id AND status='OFFERING'
+               AND NOT EXISTS (SELECT FROM offers WHERE request_id=p_request_id AND response='ACCEPTED');
+            RETURN;
+        END IF;
+        -- ON 복원: 최신 차수의 응답 가능 콜이 남아 있을 때만 재공개.
+        UPDATE requests SET status='OFFERING' WHERE request_id=p_request_id AND status='ON_HOLD';
+        IF NOT EXISTS (
+            SELECT FROM offers o JOIN drivers d USING(driver_id)
+            JOIN requests q ON q.request_id=o.request_id AND q.current_revision=o.revision
+            WHERE o.request_id=p_request_id AND o.response='PENDING' AND o.expires_at>p_at
+              AND o.open_at<=p_at AND d.accepting_calls AND d.approval_status='APPROVED'
+        ) THEN
+            SELECT min(o.open_at)-p_at INTO gap FROM offers o JOIN drivers d USING(driver_id)
+            JOIN requests q ON q.request_id=o.request_id AND q.current_revision=o.revision
+             WHERE o.request_id=p_request_id AND o.response='PENDING' AND o.expires_at>p_at
+               AND d.accepting_calls AND d.approval_status='APPROVED';
+            IF gap IS NOT NULL AND gap>interval '0' THEN
+                -- 이미 공개된 콜은 변경하지 않는다. 뒤의 등급은 간격을 유지하고
+                -- 먼저 예정되었던 OFF 콜은 현재 시각보다 전으로 당기지 않는다.
+                UPDATE offers SET open_at=greatest(p_at,open_at-gap)
+                 WHERE request_id=p_request_id AND response='PENDING' AND open_at>p_at
+                   AND expires_at>p_at;
+            END IF;
+        END IF;
+        RETURN;
+    END IF;
+    -- 혼적 등 기존 경로의 공개 규칙은 수정하지 않는다.
     IF NOT EXISTS (SELECT FROM offers WHERE request_id=p_request_id AND response='PENDING' AND open_at<=p_at) THEN
         SELECT min(open_at)-p_at INTO gap FROM offers WHERE request_id=p_request_id AND response='PENDING';
         IF gap IS NOT NULL THEN
@@ -1903,7 +1947,11 @@ DECLARE q requests%ROWTYPE; stamp timestamptz;
 BEGIN
     SELECT * INTO STRICT q FROM requests WHERE request_id=p_request FOR UPDATE;
     stamp := CASE WHEN q.data_mode='DEMO' THEN coalesce(p_at,clock_timestamp()) ELSE clock_timestamp() END;
-    IF q.status<>'OFFERING' THEN RETURN stamp; END IF;
+    IF q.status NOT IN ('OFFERING','ON_HOLD') THEN RETURN stamp; END IF;
+    IF q.status='ON_HOLD' AND NOT EXISTS (
+        SELECT FROM offers WHERE request_id=p_request AND revision=q.current_revision
+            AND match_mode='INITIAL' AND response='PENDING'
+    ) THEN RETURN stamp; END IF;
     IF NOT EXISTS (SELECT FROM request_revisions WHERE request_id=p_request AND revision=q.current_revision
                    AND dispatch_mode='AUTO') THEN RAISE EXCEPTION 'AUTO_ONLY'; END IF;
     IF EXISTS (SELECT FROM offers WHERE request_id=p_request AND response='PENDING' AND match_mode<>'INITIAL')
@@ -2028,3 +2076,41 @@ BEGIN
     IF p_response='REJECTED' THEN PERFORM refresh_offers(rid,at_time); END IF;
     RETURN QUERY SELECT p_response,NULL::text;
 END $$;
+
+
+-- 수동 SQL 설치에서도 보류된 자동 콜의 원래 만료와 복원 규칙이 적용된다.
+CREATE OR REPLACE FUNCTION freight.expire_offers(p_as_of timestamptz DEFAULT clock_timestamp()) RETURNS integer
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE x record; n integer:=0;
+BEGIN
+    FOR x IN SELECT q.request_id,r.dispatch_mode FROM requests q
+       JOIN request_revisions r ON (r.request_id,r.revision)=(q.request_id,q.current_revision)
+       WHERE (
+           q.status='OFFERING' AND (
+               EXISTS (SELECT FROM offers f WHERE f.request_id=q.request_id AND f.response='PENDING'
+                       AND (f.expires_at<=p_as_of OR f.open_at>p_as_of))
+               OR NOT EXISTS (SELECT FROM offers f WHERE f.request_id=q.request_id AND f.response IN ('PENDING','ACCEPTED'))
+           )
+       ) OR (
+           q.status IN ('OFFERING','ON_HOLD') AND r.dispatch_mode='AUTO'
+           AND EXISTS (SELECT FROM offers f JOIN drivers d USING(driver_id)
+                       WHERE f.request_id=q.request_id AND f.revision=q.current_revision
+                         AND f.match_mode='INITIAL' AND f.response='PENDING'
+                         AND (q.status='ON_HOLD' OR NOT d.accepting_calls))
+       ) FOR UPDATE OF q SKIP LOCKED
+    LOOP
+        IF x.dispatch_mode='AUTO' AND NOT EXISTS (
+            SELECT FROM offers WHERE request_id=x.request_id AND response='PENDING' AND match_mode<>'INITIAL'
+        ) THEN
+            PERFORM refresh_initial(x.request_id,p_as_of);
+        ELSE
+            UPDATE offers SET response='EXPIRED'
+             WHERE request_id=x.request_id AND response='PENDING' AND expires_at<=p_as_of;
+            PERFORM refresh_offers(x.request_id,p_as_of);
+        END IF;
+        n:=n+1;
+    END LOOP;
+    RETURN n;
+END $$;
+
+COMMIT;

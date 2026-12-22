@@ -72,6 +72,7 @@ class Demo:
                 SELECT driver_id,grade,model_score,extract(epoch FROM open_at-offered_at)::int,
                     CASE WHEN response='CANCELLED' THEN cancel_reason
                          WHEN response<>'PENDING' THEN response
+                         WHEN NOT EXISTS (SELECT FROM drivers d WHERE d.driver_id=offers.driver_id AND d.accepting_calls) THEN 'PAUSED'
                          WHEN open_at<=%s THEN 'OPEN' ELSE 'WAITING' END
                   FROM offers JOIN match_candidates USING(run_id,driver_id)
                  WHERE request_id='1042' AND revision=%s ORDER BY grade,driver_id
@@ -169,7 +170,7 @@ def off(d):
     assert not d.visible("A", 60)
     assert d.respond("A", 60)["result"] == "OFF_DUTY"
     d.capture(60, "공개 정각에 콜 수신을 껐습니다. A의 목록과 수락은 차단하되 기존 제안은 내부 대기 상태로 보존합니다.",
-              dict(B="OPEN", A="OPEN", H="WAITING"))
+              dict(B="OPEN", A="PAUSED", H="WAITING"))
     d.conn.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'")
     assert d.visible("A", 61)
     d.capture(61, "콜을 다시 켜자 아직 만료되지 않은 A의 기존 제안이 돌아왔습니다.",
@@ -178,12 +179,35 @@ def off(d):
               dict(B="OPEN", A="OPEN", H="OPEN"))
 
 
+def paused_all(d):
+    d.send()
+    d.capture(0, "A등급 B 기사에게 먼저 공개합니다.", dict(B="OPEN", A="WAITING", H="WAITING"))
+    d.conn.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id='B'")
+    assert d.visible("A", 5)
+    d.capture(5, "B 기사가 수신을 중단하자 B등급 A 기사에게 즉시 공개합니다.", dict(B="PAUSED", A="OPEN", H="WAITING"))
+    d.conn.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id IN ('A','H')")
+    assert not d.visible("A", 6)
+    d.capture(6, "응답 가능한 기사가 없어 즉시 보류합니다. 원래 만료는 그대로입니다.",
+              dict(B="PAUSED", A="PAUSED", H="PAUSED"), "ON_HOLD")
+    d.conn.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id='A'")
+    assert d.visible("A", 7)
+    d.capture(7, "A 기사가 ON으로 돌아와 같은 콜을 복원합니다.",
+              dict(B="PAUSED", A="OPEN", H="PAUSED"))
+    d.conn.execute("UPDATE drivers SET accepting_calls=false WHERE driver_id='A'")
+    d.capture(8, "전체 OFF로 다시 보류합니다.", dict(B="PAUSED", A="PAUSED", H="PAUSED"), "ON_HOLD")
+    d.capture(600, "공통 만료 정각에 모두 마감합니다.", dict(B="EXPIRED", A="EXPIRED", H="EXPIRED"), "ON_HOLD")
+    d.conn.execute("UPDATE drivers SET accepting_calls=true WHERE driver_id IN ('A','B','H')")
+    assert not d.visible("A", 601)
+    d.capture(601, "만료 뒤 ON이어도 제안이 복원되지 않습니다.", dict(B="EXPIRED", A="EXPIRED", H="EXPIRED"), "ON_HOLD")
+
+
 SCENARIOS = [
     (normal, "첫 수락 확정", "기사 B가 먼저 봐도, 60초부터는 기사 A도 수락할 수 있습니다."),
     (early, "조기 공개", "공개된 기사가 모두 거절하면 이후 등급의 대기 시간을 함께 줄입니다."),
     (rematch, "시간 변경", "기사 H를 제외한 기본 시연입니다. 미리보기만으로는 차수가 바뀌지 않습니다."),
     (expiry, "공통 만료", "마지막 등급이 공개된 뒤에도 모든 제안은 같은 시각에 마감합니다."),
     (off, "수신 중단", "제안이 열리는 순간과 수락 직전에 운행 조건을 다시 확인합니다."),
+    (paused_all, "즉시 보류와 자동 복원", "OFF 기사는 공개를 막지 않으며 전체 OFF일 때는 공통 만료를 유지해 보류합니다."),
 ]
 
 

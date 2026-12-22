@@ -74,6 +74,7 @@ p,footer,.meta,.legend,.driver span{color:#53687d;font-size:14px}
 .result{font-size:13px;padding:6px 3px;text-align:center;border-radius:8px;font-weight:700;
         color:#526579;background:#eff3f7}
 .result[data-state=OPEN]{background:#d7f5ec;color:#005c4f}
+.result[data-state=PAUSED]{background:#fff1d3;color:#79530b}
 .result[data-state=ACCEPTED]{background:#00695c;color:white}
 .result[data-state=REJECTED],.result[data-state=EXPIRED],.result[data-state=INELIGIBLE]{
     background:#fff1e0;color:#94510c}
@@ -154,7 +155,7 @@ const node = (tag, text, cls = "") => {
   el.className = cls;
   return el;
 };
-const states = {WAITING:"공개 대기", OPEN:"응답 가능", ACCEPTED:"수락 · 확정", REJECTED:"거절",
+const states = {WAITING:"공개 대기", OPEN:"응답 가능", PAUSED:"수신 중단", ACCEPTED:"수락 · 확정", REJECTED:"거절",
   EXPIRED:"기한 만료", TAKEN:"다른 기사 확정", INELIGIBLE:"조건 미충족", REVISED:"시간 변경", OVERLAP:"일정 겹침"};
 const statusNames = {OPEN:"등록", ON_HOLD:"배차 보류", OFFERING:"응답 대기", ASSIGNED:"배차 확정"};
 const time = sec => sec < 0 ? (-sec)+"초 전" : sec+"초";
@@ -212,9 +213,9 @@ function show(i) {
     const rating = grade ? grade+"등급 · "+score+"점" : "등급 없음";
     const rail = node("div","","rail");
     const closed = current.steps.slice(0,i+1).find(s => s.revision === step.revision &&
-       s.offers.some(o => o.driver === driver && !["OPEN","WAITING"].includes(o.state)));
+       s.offers.some(o => o.driver === driver && !["OPEN","WAITING","PAUSED"].includes(o.state)));
     const notShown = state === "INELIGIBLE" || (closed && closed.sec < opens);
-    const label = notShown ? "공개 취소" : state === "WAITING" ? "공개 예정" : "공개";
+    const label = notShown ? "공개 취소" : state === "WAITING" ? "공개 예정" : state === "PAUSED" ? "일시 중단" : "공개";
     info.append(node("b","기사 "+driver),node("span",rating+" · "+time(opens)+" "+label));
     rail.style.setProperty("--opening",percent(opens));
     rail.style.setProperty("--duration",percent((closed?.sec ?? step.sec)-opens));

@@ -631,6 +631,11 @@ export interface components {
             available_slot_count: number | null;
             /** @description 지금 시각에 가장 많이 걸린 이유 */
             reason_codes: string[];
+            /**
+             * Format: date-time
+             * @description OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null
+             */
+            paused_until: string | null;
         };
         Hub: {
             hub_id: string;

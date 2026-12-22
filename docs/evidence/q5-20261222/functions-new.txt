@@ -1,0 +1,43 @@
+active_initial(p_driver text, p_at timestamp with time zone, p_invalid text[])|4a4e10ac9c61dd2bcc02852b85dc7775
+begin_pickup_change(p_request text, p_shipper text, p_expected integer, p_pickup timestamp with time zone, p_submission text, p_at timestamp with time zone)|130fd4b33c72692c166bd3899f7117b7
+check_accepted_offer()|b57e05d520536b551bce72dec0cc1b6d
+check_after_service()|4a0d82557e352ef92ae485790cdaa533
+check_assignment()|72c96a058dcc0d282b74db97289a38da
+check_broadcast()|a634b2a2b07ae076d2db80e3254d485b
+check_item_totals()|227a3ee437df8c754dc40934f424b504
+check_loading()|8f81f0cb6b63bb0169a34ac50831fa31
+check_offer()|e69611310b1e0d74c55ebdee56fb4e8c
+check_run_policy()|8261d42429d7087968f7f43beb42c4e0
+check_settlement()|1916de3a0285a0ae5524b0a8a86cac0f
+check_signature()|7ed4b7ef4b6636c57a85a1c9b381c631
+close_other_offers()|f6b5fcfecf7cbaea8fb745a9bce8b5bc
+confirm_route()|f6301f4dc400f9421e4b64fd952bb670
+contract_terms(p_assignment_id text)|c4535b48f2da28ef824fac297a406f46
+create_first_contract()|f2981ea23ab9bc859fc3ac819517ced1
+driver_offers(p_driver_id text, p_as_of timestamp with time zone)|0da1483d73382c85b4cccdf94fce47d7
+expire_offers(p_as_of timestamp with time zone)|ffa189c8afd0353d27c3a667051cf5f5
+finish_signing()|a5d751c9c2c21d577dcdec05e924c65b
+guard_contract()|18a3874161c753ea08371d1f4da814dc
+guard_evaluation()|d2735f26220d38b10f86e50e45f14337
+guard_fare_item()|1c9dfd17e8eb3f92f4452001d948df2b
+guard_order_data()|7aa639b994bd3305b559a034ab1f5cb9
+guard_route_rows()|911240b444b7e808f9c9806b660ec5f3
+lock_publication_run()|34f3166ef66b1c246a24becaccf43566
+nearby_add_on_routes(p_request_id text, p_as_of timestamp with time zone, p_corridor_m double precision, p_max_age interval)|a2dace7fe8f0f8c14e16d26f0fec9765
+nearby_drivers(p_request_id text, p_as_of timestamp with time zone, p_radius_m double precision, p_max_age interval)|9f1e7c4c1f13f5e7563fb52ee2227d06
+offer_overlaps(p_run_id text, p_driver_id text, p_vehicle_id text)|3dd04dfbc34356472c1a2636668d66af
+offer_window(p_run_id text, p_driver_id text)|c5f44019d2a530257ea3889574b093b6
+prepare_contract()|ef0bbc6dccb633f0a32b3cac7dcb5cf5
+reference_fare(p_rule_version text, p_vehicle_type text, p_route_km numeric, p_on date)|6d332da57742216b705fe3107617a0d7
+refresh_initial(p_request text, p_at timestamp with time zone, p_invalid text[])|26fa0e511753ae7e7a2a6168606a4159
+refresh_offers(p_request_id text, p_at timestamp with time zone)|ec489de39b0209ea34a9f254e04d12d1
+refresh_settlement()|b2b464c1fe38fc56b9ed9fb7f1965199
+respond_initial(p_offer_id text, p_driver_id text, p_response text, p_at timestamp with time zone, p_invalid text[])|225c6888e3d3298bae917cb92f683375
+respond_offer(p_offer_id text, p_driver_id text, p_response text, p_at timestamp with time zone)|68f9d89a8b32b7a525cc9940ead61a59
+send_offers(p_run_id text, p_expires_at timestamp with time zone, p_offered_at timestamp with time zone, p_a_hold interval, p_b_hold interval)|348fadaac779cb1662969b1329e8c18e
+settlement_amount(p_assignment_id text)|b70854515fb91bff3276891b4b7de9bb
+snapshot_slack_min(snapshot jsonb)|8cc3e33ab5d26bc60020914867d58669
+sync_request_revision()|626ae6f830dc8f9c58484d2c6c0a3431
+validate_evaluation(m freight.match_runs, c freight.match_candidates)|d0ac2cd296df66104c2eeb5ae468ad81
+verify_current_trip()|8696f19ca590e36ceb7815673df32049
+write_segment_loads()|98b810ca2aed55cafd5c5f26d4e8a416

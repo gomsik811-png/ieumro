@@ -516,7 +516,7 @@
               "grade": "B",
               "score": 67.3,
               "opens": 60,
-              "state": "OPEN"
+              "state": "PAUSED"
             },
             {
               "driver": "H",
@@ -588,6 +588,237 @@
               "score": 29.8,
               "opens": 180,
               "state": "OPEN"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "paused_all",
+      "title": "즉시 보류와 자동 복원",
+      "note": "OFF 기사는 공개를 막지 않으며 전체 OFF일 때는 공통 만료를 유지해 보류합니다.",
+      "steps": [
+        {
+          "sec": 0,
+          "event": "A등급 B 기사에게 먼저 공개합니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "OFFERING",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "OPEN"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 60,
+              "state": "WAITING"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 180,
+              "state": "WAITING"
+            }
+          ]
+        },
+        {
+          "sec": 5,
+          "event": "B 기사가 수신을 중단하자 B등급 A 기사에게 즉시 공개합니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "OFFERING",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "OPEN"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "WAITING"
+            }
+          ]
+        },
+        {
+          "sec": 6,
+          "event": "응답 가능한 기사가 없어 즉시 보류합니다. 원래 만료는 그대로입니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "ON_HOLD",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "PAUSED"
+            }
+          ]
+        },
+        {
+          "sec": 7,
+          "event": "A 기사가 ON으로 돌아와 같은 콜을 복원합니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "OFFERING",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "OPEN"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "PAUSED"
+            }
+          ]
+        },
+        {
+          "sec": 8,
+          "event": "전체 OFF로 다시 보류합니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "ON_HOLD",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "PAUSED"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "PAUSED"
+            }
+          ]
+        },
+        {
+          "sec": 600,
+          "event": "공통 만료 정각에 모두 마감합니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "ON_HOLD",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "EXPIRED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "EXPIRED"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "EXPIRED"
+            }
+          ]
+        },
+        {
+          "sec": 601,
+          "event": "만료 뒤 ON이어도 제안이 복원되지 않습니다.",
+          "revision": 2,
+          "pickup": "11:00",
+          "status": "ON_HOLD",
+          "assignments": 0,
+          "contracts": 0,
+          "offers": [
+            {
+              "driver": "B",
+              "grade": "A",
+              "score": 91.5,
+              "opens": 0,
+              "state": "EXPIRED"
+            },
+            {
+              "driver": "A",
+              "grade": "B",
+              "score": 67.3,
+              "opens": 5,
+              "state": "EXPIRED"
+            },
+            {
+              "driver": "H",
+              "grade": "C",
+              "score": 29.8,
+              "opens": 125,
+              "state": "EXPIRED"
             }
           ]
         }
