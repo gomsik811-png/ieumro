@@ -4,7 +4,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import F, Prefetch
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import extend_schema
+from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -13,7 +13,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, proofs, recommend, services
+from . import eligibility, offers, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
@@ -23,6 +23,7 @@ from .models import (
     DeliveryProof,
     Driver,
     Hub,
+    Request,
     RequestRevision,
     Shipper,
     Vehicle,
@@ -71,9 +72,19 @@ def request_data(request, request_id=None):
     rows = list(rows)
     found = with_signing(Assignment.objects.filter(request_id__in=[r.request_id for r in rows]))
     assignments = {a.request_id: add_signing(a) for a in found}
+    offering = offers.offering_summary([r for r in rows if r.request.status == "OFFERING"])
     for row in rows:
         row.assignment = assignments.get(row.request_id)
+        row.offering = offering.get(row.request_id)
+        row.hold = offers.hold_summary(row, request.member) if row.request.status == "ON_HOLD" else None
     return s.RequestSerializer(rows, many=True).data
+
+
+def refresh_if_due(request, request_id):
+    """정리 작업이 늦어도 화주가 보고 있는 요청은 만료되는 즉시 보류로 바뀌게 한다."""
+    row = Request.objects.filter(pk=request_id, shipper=request.member, status="OFFERING").first()
+    if row is not None and offers.due_for_refresh(row):
+        offers.refresh(request_id)
 
 
 def one_request(request, request_id):
@@ -159,7 +170,10 @@ class RequestListView(APIView):
     @extend_schema(
         tags=["화주"],
         summary="화물 등록",
-        description="같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다.",
+        description=(
+            "같은 submission_id로 다시 보내면 200과 처음 등록한 요청을 돌려줍니다. "
+            "자동 추천(AUTO)이면 기사 찾기까지 한 번에 처리합니다."
+        ),
         request=s.RequestCreateSerializer,
         responses={201: s.RequestSerializer, 200: s.RequestSerializer},
     )
@@ -167,6 +181,8 @@ class RequestListView(APIView):
         data = parse(s.RequestCreateSerializer, request)
         check_hubs(data)
         row, created = services.create_request(request.member, data)
+        if row.status == "OPEN" and data["dispatch_mode"] == "AUTO":
+            offers.find_after_signup(row, request.member)
         return Response(one_request(request, row.request_id), status=201 if created else 200)
 
 
@@ -175,6 +191,7 @@ class RequestDetailView(APIView):
 
     @extend_schema(tags=["화주"], summary="요청 상세", responses=s.RequestSerializer)
     def get(self, request, request_id):
+        refresh_if_due(request, request_id)
         return Response(one_request(request, request_id))
 
 
@@ -201,6 +218,66 @@ class RequestSlotsView(APIView):
     )
     def get(self, request, request_id):
         return Response(s.SlotsSerializer(recommend.preview_slots(request_id, request.member)).data)
+
+
+class RequestMatchingView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["화주"],
+        summary="기사 찾기와 재매칭",
+        description=(
+            "pickup_at을 보내면 상차 시각을 바꾸고 차수를 올린 뒤 찾습니다. 요청 번호는 그대로입니다. "
+            "pickup_at이 없으면 같은 시각으로 다시 찾습니다. 후보가 없으면 ON_HOLD가 됩니다. "
+            "503이면 시각과 이전 콜이 모두 그대로입니다."
+        ),
+        request=s.MatchingSerializer,
+        responses={200: s.RequestSerializer, 409: s.ErrorSerializer, 503: s.ErrorSerializer},
+    )
+    def post(self, request, request_id):
+        data = parse(s.MatchingSerializer, request)
+        offers.find_drivers(request_id, request.member, **data)
+        return Response(one_request(request, request_id))
+
+
+class OfferListView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="추천 콜 목록",
+        description=(
+            "나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. "
+            "점수와 등급은 보내지 않습니다."
+        ),
+        responses=s.OfferCardSerializer(many=True),
+    )
+    def get(self, request):
+        return Response(s.OfferSerializer(offers.driver_offers(request.member), many=True).data)
+
+
+class OfferRespondView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="추천 콜 수락·거절",
+        description="먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.",
+        request=s.RespondSerializer,
+        responses={
+            201: s.AssignmentSerializer,
+            200: PolymorphicProxySerializer(
+                "OfferResult", [s.AssignmentSerializer, s.RejectedSerializer], resource_type_field_name=None
+            ),
+            409: s.ErrorSerializer,
+        },
+    )
+    def post(self, request, offer_id):
+        response = parse(s.RespondSerializer, request)["response"]
+        assignment_id, created = offers.respond(request.member, offer_id, response)
+        if assignment_id is None:
+            return Response({"offer_id": offer_id, "response": "REJECTED"})
+        return Response(one_assignment(request, assignment_id), status=201 if created else 200)
 
 
 class DriverMeView(APIView):

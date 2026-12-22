@@ -134,8 +134,38 @@ class SlotsSerializer(serializers.Serializer):
     slots = SlotSerializer(many=True)
 
 
+class GradeSerializer(serializers.Serializer):
+    grade = serializers.ChoiceField(["A", "B", "C"])
+    count = serializers.IntegerField(help_text="이 등급의 기사 수")
+    opened = serializers.BooleanField()
+    open_at = serializers.DateTimeField(allow_null=True)
+
+
+class OfferingSerializer(serializers.Serializer):
+    expires_at = serializers.DateTimeField(help_text="응답 기한")
+    grades = GradeSerializer(many=True)
+    pending_count = serializers.IntegerField()
+    rejected_count = serializers.IntegerField()
+
+
+class HoldSerializer(serializers.Serializer):
+    checked_at = serializers.DateTimeField()
+    available_slot_count = serializers.IntegerField(
+        allow_null=True, help_text="기사가 있는 다른 시각의 수. 확인하지 못했으면 null"
+    )
+    reason_codes = serializers.ListField(child=serializers.CharField(), help_text="지금 시각에 가장 많이 걸린 이유")
+
+
+class MatchingSerializer(serializers.Serializer):
+    expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_INT, help_text="화면에서 보고 있던 차수")
+    pickup_at = serializers.DateTimeField(required=False, help_text="새 상차 시각. 빼면 같은 시각으로 다시 찾기")
+    submission_id = serializers.CharField(max_length=100, help_text="같은 번호로 다시 보내면 콜을 또 보내지 않는다")
+
+
 class RequestSerializer(OrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
+    offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
+    hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -199,6 +229,32 @@ class AvailabilitySerializer(serializers.ModelSerializer):
         if data["available_from"] >= data["available_to"]:
             raise serializers.ValidationError({"available_to": "근무 시작보다 늦어야 합니다."})
         return data
+
+
+class OfferSerializer(serializers.Serializer):
+    """추천 콜. 요청의 공통 모양에 제안 정보와 fit을 더한다. 점수, 등급, 추천 이유, 공개 시각은 보내지 않는다."""
+
+    offer_id = serializers.CharField()
+    response = serializers.CharField(help_text="PENDING, EXPIRED, CANCELLED")
+    cancel_reason = serializers.CharField(allow_null=True, help_text="CANCELLED일 때의 이유. 예: TAKEN")
+    expires_at = serializers.DateTimeField(help_text="응답 기한")
+    fit = FitSerializer()
+
+    def to_representation(self, offer):
+        return {**OrderSerializer(offer.order).data, **super().to_representation(offer)}
+
+
+class OfferCardSerializer(OrderSerializer, OfferSerializer):
+    """문서용. 실제 응답은 OfferSerializer가 만든다."""
+
+
+class RespondSerializer(serializers.Serializer):
+    response = serializers.ChoiceField(["ACCEPTED", "REJECTED"])
+
+
+class RejectedSerializer(serializers.Serializer):
+    offer_id = serializers.CharField()
+    response = serializers.CharField()
 
 
 class DriverUpdateSerializer(serializers.Serializer):
