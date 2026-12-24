@@ -4,6 +4,7 @@ type Schemas = components['schemas']
 
 export type Me = Schemas['Me']
 export type Signup = Schemas['Signup']
+export type UsernameCheck = Schemas['UsernameCheck']
 export type Role = Schemas['RoleEnum']
 export type Hub = Schemas['Hub']
 /** 화주의 요청, 기사의 콜, 배차가 함께 쓰는 화물 정보 */

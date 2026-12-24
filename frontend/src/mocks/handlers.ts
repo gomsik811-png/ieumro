@@ -105,6 +105,14 @@ export const handlers = [
     writeDb(db)
     return HttpResponse.json(me, { status: 201 })
   }),
+  http.get('*/api/auth/username-check/', ({ request }) => {
+    const username = new URL(request.url).searchParams.get('username') ?? ''
+    if (!/^[\w.@+-]{1,150}$/.test(username))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { username: ['영문, 숫자, @ . + - _ 만 쓸 수 있습니다.'] } })
+    return readDb().members[username]
+      ? HttpResponse.json({ available: false, code: 'USERNAME_TAKEN', message: '이미 사용 중인 아이디입니다.' })
+      : HttpResponse.json({ available: true })
+  }),
   http.post('*/api/auth/refresh/', () => reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')),
   http.post('*/api/auth/logout/', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/me/', as(null, ({ me }) => HttpResponse.json(me))),

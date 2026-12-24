@@ -86,3 +86,52 @@ it('비밀번호 확인이 다르면 보내지 않는다', async () => {
   expect(await screen.findByText('비밀번호가 서로 다릅니다.')).toBeTruthy()
   expect(called).toBe(false)
 })
+
+const toSignup = async () => {
+  open()
+  await userEvent.click(await screen.findByRole('link', { name: '가입하기' }))
+}
+const checkButton = () => screen.getByRole('button', { name: '중복 확인' })
+
+it('중복 확인으로 쓸 수 있는 아이디를 알려 주고, 아이디를 고치면 결과를 지운다', async () => {
+  await toSignup()
+  expect(checkButton()).toHaveProperty('disabled', true)
+  await userEvent.type(screen.getByLabelText('아이디'), 'newdriver')
+  await userEvent.click(checkButton())
+  expect(await screen.findByText('사용할 수 있는 아이디입니다.')).toBeTruthy()
+  await userEvent.type(screen.getByLabelText('아이디'), '2')
+  expect(screen.queryByText('사용할 수 있는 아이디입니다.')).toBeNull()
+})
+
+it('이미 있는 아이디는 가입하기 전에 칸 아래에 알린다', async () => {
+  await toSignup()
+  await userEvent.type(screen.getByLabelText('아이디'), 'd3')
+  await userEvent.click(checkButton())
+  expect((await screen.findByText('이미 사용 중인 아이디입니다.')).parentElement?.textContent).toContain('아이디')
+  expect(screen.getByLabelText('아이디').getAttribute('aria-invalid')).toBe('true')
+  expect(screen.queryByText('사용할 수 있는 아이디입니다.')).toBeNull()
+})
+
+it('형식이 틀린 아이디는 서버에 묻지 않는다', async () => {
+  let asked = false
+  server.use(http.get('*/api/auth/username-check/', () => { asked = true; return HttpResponse.json({ available: true }) }))
+  await toSignup()
+  await userEvent.type(screen.getByLabelText('아이디'), '이음 로')
+  await userEvent.click(checkButton())
+  expect(asked).toBe(false)
+  expect(screen.queryByText('사용할 수 있는 아이디입니다.')).toBeNull()
+})
+
+it('서버가 거절하면 그 이유를 아이디 칸 아래에 보여 준다', async () => {
+  await toSignup()
+  await userEvent.type(screen.getByLabelText('아이디'), 'newdriver')
+  server.use(http.get('*/api/auth/username-check/', () =>
+    HttpResponse.json({ code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fields: { username: ['150자 이하로 입력해 주세요.'] } }, { status: 400 })))
+  await userEvent.click(checkButton())
+  expect(await screen.findByText('150자 이하로 입력해 주세요.')).toBeTruthy()
+
+  server.use(http.get('*/api/auth/username-check/', () =>
+    HttpResponse.json({ code: 'THROTTLED', message: '요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.' }, { status: 429 })))
+  await userEvent.click(checkButton())
+  expect(await screen.findByText('요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.')).toBeTruthy()
+})
