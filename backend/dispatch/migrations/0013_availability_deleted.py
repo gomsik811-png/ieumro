@@ -8,5 +8,5 @@ SQL = Path(__file__).resolve().parent.parent / "sql" / "0013_availability_delete
 class Migration(migrations.Migration):
     """운행 정보를 지운 시각을 남긴다."""
 
-    dependencies = [("dispatch", "0012_fare_items")]
+    dependencies = [("dispatch", "0008_payments")]
     operations = [migrations.RunSQL([SQL.read_text(encoding="utf-8")])]

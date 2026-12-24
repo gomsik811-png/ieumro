@@ -374,3 +374,43 @@ class FareItem(models.Model):
     class Meta:
         managed = False
         db_table = "fare_items"
+
+
+class Settlement(models.Model):
+    """배차 한 건의 정산. 금액은 기사 몫이며 SQL 트리거가 채우고 고친다."""
+
+    settlement_id = models.TextField(primary_key=True)
+    assignment = models.OneToOneField(Assignment, ONE, related_name="settlement")
+    amount_krw = models.BigIntegerField()
+    status = models.TextField(default="PENDING")
+    created_at = models.DateTimeField(db_default=Now())
+    settled_at = models.DateTimeField(null=True)
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "settlements"
+
+
+class Payment(models.Model):
+    """결제 시도 한 번. 승인되면 SQL 트리거가 정산을 완료한다."""
+
+    payment_id = models.TextField(primary_key=True)
+    settlement = models.ForeignKey(Settlement, ONE, related_name="payments")
+    payment_key = models.TextField()
+    provider = models.TextField(default="MOCK")
+    method = models.TextField()
+    settlement_krw = models.BigIntegerField()
+    fee_rate = models.DecimalField(max_digits=5, decimal_places=4)
+    fee_krw = models.BigIntegerField()
+    total_krw = models.BigIntegerField()
+    status = models.TextField(default="REQUESTED")
+    transaction_id = models.TextField(null=True)
+    failure_reason = models.TextField(null=True)
+    requested_at = models.DateTimeField(db_default=Now())
+    responded_at = models.DateTimeField(null=True)
+    data_mode = models.TextField()
+
+    class Meta:
+        managed = False
+        db_table = "payments"
