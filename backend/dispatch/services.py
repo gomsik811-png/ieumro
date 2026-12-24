@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.db.models import F
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from . import eligibility
 from .errors import Conflict
@@ -64,6 +65,11 @@ def create_request(shipper, data):
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
     route_km, drive_min = lane
+    deadline = data.get("delivery_deadline_at")
+    work = timedelta(minutes=data["load_min"] + drive_min + data["unload_min"])
+    if deadline and data["preferred_at"] + work > deadline:
+        # 받을 수 있는 기사가 없는 요청이다. 다른 입력 오류처럼 칸 아래에 보여 줄 수 있게 알린다.
+        raise ValidationError({"delivery_deadline_at": ["예상 하차 시각보다 빠를 수 없습니다."]})
     cargo = data.pop("cargo")
     number = _one("SELECT nextval('freight.request_number_seq')", [])[0]
     request = Request.objects.create(request_id=str(number), shipper=shipper, data_mode=settings.DATA_MODE)
@@ -289,7 +295,9 @@ def change_status(assignment, status):
         return request
     if NEXT_STATUS.get(request.status) != status:
         raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
-    now = db_now()
+    # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
+    steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
+    now = max(db_now(), assignment.assigned_at, *steps.values_list("occurred_at", flat=True))
     TransportEvent.objects.create(
         event_id=new_id("event"),
         assignment=assignment,
@@ -303,7 +311,11 @@ def change_status(assignment, status):
         Trip.objects.filter(pk=assignment.trip_id).update(status="IN_TRANSIT")
     elif status == "COMPLETED":
         Assignment.objects.filter(pk=assignment.pk).update(completed_at=now)
-        Trip.objects.filter(pk=assignment.trip_id).update(status="COMPLETED")
+        # 함께 실은 화물을 모두 내려야 운행이 끝난다. 동시에 내려도 놓치지 않게 운행을 잠그고 센다.
+        trip = Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+        if not Assignment.objects.filter(trip=trip, completed_at=None).exists():
+            trip.status = "COMPLETED"
+            trip.save(update_fields=["status"])
     return request
 
 

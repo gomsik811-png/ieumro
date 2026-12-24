@@ -65,6 +65,8 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "ROTATE_REFRESH_TOKENS": True,
     "BLACKLIST_AFTER_ROTATION": True,
+    # 서버 시계가 조금 뒤로 보정돼도 방금 발급한 토큰을 '아직 유효하지 않음'으로 거절하지 않는다.
+    "LEEWAY": timedelta(seconds=10),
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "이음로 API",
