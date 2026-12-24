@@ -20,6 +20,7 @@ from .errors import Conflict
 from .models import (
     Assignment,
     Availability,
+    CargoCategory,
     Contract,
     DeliveryProof,
     Driver,
@@ -67,7 +68,7 @@ def add_signing(assignment):
 def request_data(request, request_id=None):
     """화주의 요청들. 배차된 요청에는 배차 번호와 서명 상태를 붙인다."""
     rows = (
-        RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+        RequestRevision.objects.with_order()
         .filter(request__shipper=request.member, revision=F("request__current_revision"))
         .order_by("-request__created_at", "-request_id")
     )
@@ -183,6 +184,13 @@ class HubListView(APIView):
     @extend_schema(tags=["거점"], summary="거점 목록", responses=s.HubSerializer(many=True))
     def get(self, request):
         return Response(s.HubSerializer(Hub.objects.order_by("hub_id"), many=True).data)
+
+
+class CargoCategoryListView(APIView):
+    @extend_schema(tags=["화물 종류"], summary="화물 종류 목록", responses=s.CargoCategorySerializer(many=True))
+    def get(self, request):
+        rows = CargoCategory.objects.filter(active=True).order_by("sort_order", "code")
+        return Response(s.CargoCategorySerializer(rows, many=True).data)
 
 
 class RequestListView(APIView):
@@ -384,7 +392,7 @@ class CallListView(APIView):
 
 
 def assignment_data(assignments):
-    found = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").filter(
+    found = RequestRevision.objects.with_order().filter(
         request_id__in=[a.request_id for a in assignments]
     )
     revisions = {(r.request_id, r.revision): r for r in found}

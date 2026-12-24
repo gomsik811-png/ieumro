@@ -117,6 +117,15 @@ class Request(models.Model):
         db_table = "requests"
 
 
+class RequestRevisionQuerySet(models.QuerySet):
+    def with_order(self):
+        """OrderSerializer로 보낼 때 필요한 거점과 화물 종류 코드를 함께 읽는다."""
+        item = CargoItem.objects.filter(request_id=models.OuterRef("request_id"), revision=models.OuterRef("revision"))
+        return self.select_related("request", "origin_hub", "destination_hub").annotate(
+            category_code=models.Subquery(item.order_by("cargo_item_id").values("category_id")[:1])
+        )
+
+
 class RequestRevision(models.Model):
     pk = models.CompositePrimaryKey("request_id", "revision")
     request = models.ForeignKey(Request, ONE, related_name="revisions")
@@ -142,6 +151,8 @@ class RequestRevision(models.Model):
     dispatch_mode = models.TextField(default="AUTO")
     submission_id = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=Now())
+
+    objects = RequestRevisionQuerySet.as_manager()
 
     class Meta:
         managed = False

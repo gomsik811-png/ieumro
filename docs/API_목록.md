@@ -35,7 +35,7 @@
 요청(2장), 콜(3장), 배차 안의 `request`(4장)는 아래 값을 똑같이 씁니다.
 
 - `request_id`, `revision`, `status`, `dispatch_mode`, `origin`, `destination`
-- `required_type`, `cargo_category`, `weight_kg`, `volume_m3`, `allow_consolidation`
+- `required_type`, `cargo_category`(품명), `category_code`(화물 종류 코드, 없으면 `null`), `weight_kg`, `volume_m3`, `allow_consolidation`
 - `preferred_at`, `latest_at`, `pickup_at`(지금 적용된 상차 시각), `delivery_deadline_at`
 - `load_min`, `drive_min`, `unload_min`, `total_min`, `route_km`, `fare_krw`, `fare_per_km`(소수 첫째 자리까지)
 
@@ -63,6 +63,7 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
+| GET | `/api/cargo-categories/` | 고를 수 있는 화물 종류 목록(기사도 사용) |
 | GET | `/api/requests/` | 내 요청 목록 |
 | POST | `/api/requests/` | 화물 등록 |
 | GET | `/api/requests/{요청 번호}/` | 요청 상세 |
@@ -78,7 +79,8 @@
   "origin_hub_id": "YI",
   "destination_hub_id": "HS",
   "required_type": "DRY",
-  "cargo_category": "식품",
+  "cargo_category": "사과",
+  "category_code": "PRODUCE",
   "weight_kg": 2000,
   "preferred_at": "2026-12-24T09:00:00+09:00",
   "latest_at": "2026-12-24T09:00:00+09:00",
@@ -91,6 +93,16 @@
 ```
 
 `submission_id`는 등록 화면을 열 때 한 번 만들고, 응답이 없어 다시 보낼 때도 같은 값을 씁니다. 처음이면 201, 같은 번호가 이미 있으면 200과 처음 등록한 요청이 옵니다. 이때 바뀐 입력값은 반영하지 않으므로, 내용을 고쳐 새로 등록할 때는 새 번호를 만듭니다. 번호를 보내지 않으면 매번 새로 등록됩니다.
+
+화물 종류 목록은 화면에 보여 줄 순서대로 오고, `group_name`으로 묶어 보여 줍니다.
+
+```json
+[{"code": "AMBIENT_FOOD", "name": "상온 식품", "group_name": "식품"}]
+```
+
+- 고른 종류의 `code`를 등록할 때 `category_code`로 보냅니다. 지금은 선택이며, 목록에 없거나 숨긴 코드를 보내면 400 `INVALID_INPUT`입니다.
+- `cargo_category`는 자세한 품명이며 계속 필수입니다. 품명을 따로 받지 않으면 고른 종류의 `name`을 보냅니다.
+- 종류를 골라도 차종이나 배차 결과는 바뀌지 않습니다. 혼적 규칙과 냉장·위험물 조건은 아직 연결하지 않았습니다(#32).
 
 화물의 부피는 크기나 부피 중 하나로 보냅니다. 둘 다 비워 둘 수도 있습니다.
 

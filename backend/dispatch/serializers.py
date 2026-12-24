@@ -7,7 +7,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import Availability, Hub, Vehicle
+from .models import Availability, CargoCategory, Hub, Vehicle
 
 VEHICLE_TYPES = [("DRY", "일반"), ("COLD", "냉장")]
 ROLES = [("SHIPPER", "화주"), ("DRIVER", "기사")]
@@ -68,6 +68,14 @@ class HubSerializer(serializers.ModelSerializer):
         fields = ["hub_id", "name", "address", "area", "lat", "lon"]
 
 
+class CargoCategorySerializer(serializers.ModelSerializer):
+    group_name = serializers.CharField(allow_null=True, help_text="목록에서 묶어 보여 줄 이름")
+
+    class Meta:
+        model = CargoCategory
+        fields = ["code", "name", "group_name"]
+
+
 SIZES = {"length_cm": "length_m", "width_cm": "width_m", "height_cm": "height_m"}
 MAX_VOLUME_M3 = Decimal("99999999.9999")
 
@@ -87,7 +95,13 @@ class RequestCreateSerializer(serializers.Serializer):
     origin_hub_id = serializers.CharField()
     destination_hub_id = serializers.CharField()
     required_type = serializers.ChoiceField(VEHICLE_TYPES)
-    cargo_category = serializers.CharField(max_length=50)
+    cargo_category = serializers.CharField(max_length=50, help_text="자세한 품명")
+    category_code = serializers.CharField(
+        required=False,
+        allow_null=True,
+        allow_blank=True,
+        help_text="화물 종류 코드. 화물 종류 목록에서 고른다",
+    )
     weight_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
     volume_m3 = serializers.DecimalField(
         12,
@@ -123,9 +137,17 @@ class RequestCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
         return self.with_volume(data)
 
+    def validate_category_code(self, code):
+        if not code:
+            return None
+        if not CargoCategory.objects.filter(pk=code, active=True).exists():
+            raise serializers.ValidationError("목록에 있는 화물 종류를 골라 주세요.")
+        return code
+
     @staticmethod
     def with_volume(data):
-        """크기와 수량을 cargo로 묶고, 크기가 있으면 부피를 계산해 넣는다."""
+        """종류, 크기, 수량을 cargo로 묶고, 크기가 있으면 부피를 계산해 넣는다."""
+        category_id = data.pop("category_code", None)
         cargo = {"quantity": data.pop("quantity")}
         sizes = {name: data.pop(name) for name in SIZES if name in data}
         if sizes:
@@ -138,7 +160,7 @@ class RequestCreateSerializer(serializers.Serializer):
                 raise serializers.ValidationError({"quantity": "크기와 수량을 확인해 주세요."})
             data["volume_m3"] = volume
             cargo |= {SIZES[name]: value / 100 for name, value in sizes.items()}
-        return {**data, "cargo": cargo}
+        return {**data, "cargo": {**cargo, "category_id": category_id}}
 
 
 class OrderSerializer(serializers.Serializer):
@@ -151,7 +173,8 @@ class OrderSerializer(serializers.Serializer):
     origin = HubSerializer(source="origin_hub")
     destination = HubSerializer(source="destination_hub")
     required_type = serializers.CharField()
-    cargo_category = serializers.CharField()
+    cargo_category = serializers.CharField(help_text="자세한 품명")
+    category_code = serializers.CharField(allow_null=True, help_text="화물 종류 코드. 고르지 않은 요청은 null")
     weight_kg = serializers.IntegerField()
     volume_m3 = serializers.DecimalField(12, 4, allow_null=True)
     preferred_at = serializers.DateTimeField()
