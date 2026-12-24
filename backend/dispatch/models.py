@@ -163,6 +163,7 @@ class RequestRevision(models.Model):
 class CargoCategory(models.Model):
     code = models.TextField(primary_key=True)
     name = models.TextField(unique=True)
+    group_name = models.TextField(null=True)
     default_mixing = models.TextField(default="REVIEW")
     sort_order = models.IntegerField()
     active = models.BooleanField(default=True)
