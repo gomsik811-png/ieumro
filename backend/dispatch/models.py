@@ -347,3 +347,20 @@ class DeliveryProof(models.Model):
     class Meta:
         managed = False
         db_table = "delivery_proofs"
+
+
+class FareItem(models.Model):
+    fare_item_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="fare_items")
+    item_type = models.TextField()
+    amount_krw = models.BigIntegerField()
+    reason = models.TextField()
+    registered_by = models.TextField()
+    status = models.TextField(default="PENDING")
+    created_at = models.DateTimeField(db_default=Now())
+    decided_at = models.DateTimeField(null=True)
+    reject_reason = models.TextField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "fare_items"

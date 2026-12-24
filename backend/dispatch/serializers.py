@@ -432,3 +432,34 @@ class ContractSerializer(serializers.Serializer):
 
 class SignSerializer(serializers.Serializer):
     content_sha256 = serializers.CharField()
+
+
+class FareItemSerializer(serializers.Serializer):
+    fare_item_id = serializers.CharField()
+    item_type = serializers.CharField()
+    amount_krw = serializers.IntegerField()
+    reason = serializers.CharField()
+    status = serializers.CharField(help_text="PENDING, APPROVED, REJECTED")
+    reject_reason = serializers.CharField(allow_null=True)
+
+
+class FareItemCreateSerializer(serializers.Serializer):
+    item_type = serializers.CharField(max_length=50, help_text="항목 이름. 예: 대기료")
+    amount_krw = serializers.IntegerField(min_value=1, max_value=MAX_INT)
+    reason = serializers.CharField(max_length=500)
+    submission_id = serializers.CharField(
+        max_length=100, required=False, help_text="화면이 만든 번호. 같은 번호로 다시 보내면 처음 올린 비용을 돌려준다"
+    )
+
+
+class FareItemDecideSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(["APPROVED", "REJECTED"])
+    reject_reason = serializers.CharField(max_length=500, required=False, help_text="반려할 때만 보내며 필수")
+
+    def validate(self, data):
+        rejected = data["status"] == "REJECTED"
+        if rejected and "reject_reason" not in data:
+            raise serializers.ValidationError({"reject_reason": "반려 사유를 입력해 주세요."})
+        if not rejected and "reject_reason" in data:
+            raise serializers.ValidationError({"reject_reason": "승인할 때는 보내지 않습니다."})
+        return data
