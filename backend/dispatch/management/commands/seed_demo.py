@@ -68,7 +68,8 @@ class Command(BaseCommand):
             # 코드표와 혼적 규칙은 마이그레이션이 채우므로 남긴다.
             cursor.execute(
                 "SELECT string_agg(format('freight.%I', tablename), ',') FROM pg_tables"
-                " WHERE schemaname='freight' AND tablename NOT IN ('cargo_categories','cargo_compatibility')"
+                " WHERE schemaname='freight' AND tablename NOT IN"
+                " ('cargo_categories','cargo_compatibility','body_types','tonnage_classes')"
             )
             cursor.execute(f"TRUNCATE {cursor.fetchone()[0]}")
         User.objects.filter(pk__in=[int(a) for a in accounts if a.isdigit()]).delete()
@@ -117,6 +118,8 @@ class Command(BaseCommand):
                 vehicle_id=f"V-{key}",
                 plate_no=f"시연{number:02d}가{number:04d}",
                 vehicle_type=row["vehicle_type"],
+                body_type_id=row["body_type"],
+                tonnage_class_id=row["tonnage_class"],
                 capacity_kg=int(row["capacity_kg"]),
                 capacity_volume_m3=row["capacity_volume_m3"],
             )
