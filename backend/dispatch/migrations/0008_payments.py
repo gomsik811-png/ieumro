@@ -7,29 +7,14 @@ SQL = Path(__file__).resolve().parent.parent / "sql" / "0008_payments.sql"
 
 
 class Migration(migrations.Migration):
-    """모의 결제 시도와 수수료를 저장하고, 결제 중에는 정산액이 바뀌지 않게 막는다."""
+    """모의 결제 시도와 수수료를 저장하고, 결제 중에는 정산액이 바뀌지 않게 막는다.
 
-    dependencies = [("dispatch", "0007_initial_offer_visibility")]
+    번호는 0008이지만 추가 비용 모델이 먼저 있어야 해서 0012 다음에 적용한다.
+    """
+
+    dependencies = [("dispatch", "0012_fare_items")]
     operations = [
         migrations.RunSQL([SQL.read_text(encoding="utf-8")]),
-        migrations.CreateModel(
-            name="FareItem",
-            fields=[
-                ("fare_item_id", models.TextField(primary_key=True, serialize=False)),
-                ("item_type", models.TextField()),
-                ("amount_krw", models.BigIntegerField()),
-                ("reason", models.TextField()),
-                ("registered_by", models.TextField()),
-                ("status", models.TextField(default="PENDING")),
-                ("created_at", models.DateTimeField(db_default=Now())),
-                ("decided_at", models.DateTimeField(null=True)),
-                ("reject_reason", models.TextField(null=True)),
-            ],
-            options={
-                "db_table": "fare_items",
-                "managed": False,
-            },
-        ),
         migrations.CreateModel(
             name="Payment",
             fields=[
