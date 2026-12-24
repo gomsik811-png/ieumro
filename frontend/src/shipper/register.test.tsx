@@ -7,9 +7,12 @@ import { Route, Routes } from 'react-router'
 import { handlers } from '@/mocks/handlers'
 import { renderAs } from '@/mocks/testing'
 import type { RequestCreate } from '@/shared/api/types'
+import { toLocalInput } from '@/shared/state/format'
 import ShipperRoutes from './routes'
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }))
+// 상차 시각은 지금보다 늦어야 입력된다. 날짜를 고정하면 그날이 지나면서 시험이 깨진다.
+const TOMORROW = toLocalInput(new Date(Date.now() + 24 * 3_600_000)).slice(0, 10)
 const server = setupServer(...handlers)
 beforeAll(() => server.listen())
 afterEach(() => { cleanup(); server.resetHandlers() })
@@ -19,7 +22,7 @@ async function fill() {
   renderAs('shipper', '/shipper/requests/new', <Routes><Route path="/shipper/*" element={<ShipperRoutes />} /></Routes>)
   await userEvent.selectOptions(await screen.findByLabelText('상차지'), 'YI')
   await userEvent.selectOptions(screen.getByLabelText('하차지'), 'HS')
-  fireEvent.change(screen.getByLabelText('희망 상차 시각'), { target: { value: '2026-12-24T09:00' } })
+  fireEvent.change(screen.getByLabelText('희망 상차 시각'), { target: { value: `${TOMORROW}T09:00` } })
   await userEvent.type(screen.getByLabelText('중량(kg)'), '500')
   await userEvent.type(screen.getByLabelText('화물 종류'), '식품')
   await userEvent.type(screen.getByLabelText('운임(원)'), '110000')
@@ -35,7 +38,7 @@ it('응답이 없으면 같은 번호로, 내용을 고치면 새 번호로 보�
   // 자동으로 두 번 더 보낸 것도 모두 같은 번호다.
   expect(sent).toHaveLength(3)
   expect(new Set(sent.map((body) => body.submission_id)).size).toBe(1)
-  expect(sent[0]).toMatchObject({ preferred_at: '2026-12-24T09:00:00+09:00', weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15 })
+  expect(sent[0]).toMatchObject({ preferred_at: `${TOMORROW}T09:00:00+09:00`, weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15 })
   expect(sent[0]).not.toHaveProperty('volume_m3')
 
   // 연결이 돌아오면 버튼이 열린다.

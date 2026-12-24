@@ -13,6 +13,7 @@ import { Button } from '@/shared/ui/base/button'
 import { Input, NativeSelect } from '@/shared/ui/base/input'
 import { CargoFare } from '@/shared/ui/CargoFare'
 import { Field } from '@/shared/ui/Field'
+import { HubSelect } from '@/shared/ui/HubSelect'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { TwoColumns } from './Frame'
@@ -63,6 +64,8 @@ function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
     required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
     cargo_category: form.category.trim(),
     weight_kg: Number(form.weight),
+    // 화면에서 수량을 아직 받지 않는다. 서버 기본값과 같은 1을 보낸다(크기 입력은 #31).
+    quantity: 1,
     fare_krw: Number(form.fare),
     load_min: Number(form.load),
     unload_min: Number(form.unload),
@@ -211,18 +214,5 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
         </Button>
       </form>
     </TwoColumns>
-  )
-}
-
-function HubSelect({ hubs, except, ...props }: { hubs: Hub[]; except: string } & React.ComponentProps<'select'>) {
-  return (
-    <NativeSelect required {...props}>
-      <option value="">선택하세요</option>
-      {hubs.map((hub) => (
-        <option key={hub.hub_id} value={hub.hub_id} disabled={hub.hub_id === except}>
-          {hub.area}, {hub.name}
-        </option>
-      ))}
-    </NativeSelect>
   )
 }

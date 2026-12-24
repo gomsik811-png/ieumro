@@ -211,6 +211,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/username-check/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 아이디 중복 확인
+         * @description 버튼으로 미리 확인할 때만 쓴다. 확인한 뒤에도 다른 사람이 먼저 가입할 수 있어 가입 때 다시 검사한다.
+         */
+        get: operations["auth_username_check_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/calls/": {
         parameters: {
             query?: never;
@@ -853,8 +873,31 @@ export interface components {
             required_type: components["schemas"]["VehicleTypeEnum"];
             cargo_category: string;
             weight_kg: number;
-            /** Format: decimal */
+            /**
+             * Format: decimal
+             * @description 화물 전체의 부피. 크기를 모를 때만 보낸다. 크기를 보내면 서버가 계산한다
+             */
             volume_m3?: string;
+            /**
+             * Format: decimal
+             * @description 화물 한 개의 가로(cm). 세 변을 함께 보낸다
+             */
+            length_cm?: string;
+            /**
+             * Format: decimal
+             * @description 화물 한 개의 세로(cm). 세 변을 함께 보낸다
+             */
+            width_cm?: string;
+            /**
+             * Format: decimal
+             * @description 화물 한 개의 높이(cm). 세 변을 함께 보낸다
+             */
+            height_cm?: string;
+            /**
+             * @description 같은 크기의 화물 수
+             * @default 1
+             */
+            quantity: number;
             /**
              * Format: date-time
              * @description 희망 상차 시각
@@ -903,6 +946,7 @@ export interface components {
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
         };
+        /** @description 가입과 중복 확인이 같은 형식 검사를 쓰게 한다. */
         Signup: {
             username: string;
             password: string;
@@ -969,10 +1013,37 @@ export interface components {
             selected_pickup_at: string;
             slots: components["schemas"]["Slot"][];
         };
+        UsernameCheck: {
+            available: boolean;
+            /** @description 쓸 수 없을 때만. USERNAME_TAKEN */
+            code?: string;
+            /** @description 쓸 수 없을 때만 */
+            message?: string;
+        };
         Vehicle: {
             plate_no: string;
             vehicle_type: components["schemas"]["VehicleTypeEnum"];
             capacity_kg: number;
+            /**
+             * Format: decimal
+             * @description 적재 부피. 비어 있으면 부피를 입력한 화물을 받을 수 없다
+             */
+            capacity_volume_m3?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 길이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_length_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 너비(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 높이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_height_m?: string | null;
         };
         /**
          * @description * `DRY` - 일반
@@ -1274,6 +1345,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    auth_username_check_retrieve: {
+        parameters: {
+            query: {
+                username: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameCheck"];
+                };
+            };
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
