@@ -1,8 +1,11 @@
 """화물 크기로 부피를 계산하고, 기사가 차량의 적재 부피를 등록한다."""
 
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
+from django.db import connection
 
 from dispatch.models import Availability, Vehicle
 
@@ -165,3 +168,23 @@ def test_wrong_bay_size_is_refused(login, demo, bay, fields):
     errors = response.data["fields"]
     assert set(errors.get("vehicle", errors)) == fields
     assert Vehicle.objects.count() == before
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_two_registrations_at_once_do_not_overwrite_the_size(login, demo, scalar, attempt):
+    d3 = login("d3")
+    register(d3, demo)
+    barrier = Barrier(2)
+
+    def run(length):
+        try:
+            barrier.wait(timeout=10)
+            return register(d3, demo, **{**BAY, "cargo_bay_length_m": length})
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(run, ["4.2", "6"]))
+    assert sorted(r.status_code for r in results) == [201, 409]
+    kept = next(r for r in results if r.status_code == 201).data["vehicle"]["cargo_bay_length_m"]
+    assert scalar("SELECT cargo_bay_length_m FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(kept)

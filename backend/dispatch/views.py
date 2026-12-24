@@ -342,7 +342,8 @@ class AvailabilityView(APIView):
 
     @staticmethod
     def vehicle(driver, data):
-        vehicle, created = Vehicle.objects.get_or_create(
+        # 차량을 잠가, 동시에 등록해도 먼저 저장한 적재 부피와 크기를 덮어쓰지 않게 한다.
+        vehicle, created = Vehicle.objects.select_for_update(no_key=True).get_or_create(
             plate_no=data["plate_no"], defaults={"vehicle_id": services.new_id("vehicle"), **data}
         )
         if created:
