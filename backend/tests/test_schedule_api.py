@@ -1,8 +1,13 @@
 """운행 일정 수정·삭제와 내 정보: 확정된 배차는 지키고, 받은 추천 콜은 새 조건으로 다시 검사한다."""
 
+from threading import Thread
+
 import pytest
+from django.db import connection
 
 from dispatch.models import Availability, Driver
+
+from model import dispatch as rules
 
 from .test_api import login_as, signup
 from .test_dispatch import ACCEPT, at, race
@@ -120,6 +125,32 @@ def test_accept_and_delete_at_once(login, attempt):
     d3 = login("d3")
     accepted, deleted = race([(d3, ACCEPT), (Send(d3.delete), D3)])
     assert (accepted.status_code, deleted.status_code) in {(201, 409), (422, 204)}
+
+
+def test_delete_between_offer_check_and_confirm(login, demo, clock, monkeypatch):  # noqa: F811
+    """추천 콜 수락이 일정을 확인한 뒤 확정하기 전에 삭제가 끼어들지 못한다."""
+    b, deleted, recheck = login("b"), [], rules.recheck
+    find(login("shipper"), pickup_at=at(demo, 11).isoformat())
+    card = cards(b)[0]
+
+    def delete():
+        try:
+            deleted.append(b.delete(f"{LIST}AV-B/"))
+        finally:
+            connection.close()
+
+    thread = Thread(target=delete)
+
+    def paused(*args, **kwargs):
+        recheck(*args, **kwargs)
+        if thread.ident is None:
+            thread.start()
+            thread.join(1)  # 막혀 있지 않으면 이 사이에 삭제가 끝난다.
+
+    monkeypatch.setattr(rules, "recheck", paused)
+    accepted = answer(b, card)
+    thread.join(20)
+    assert (accepted.status_code, deleted[0].status_code) == (201, 409)
 
 
 def test_register_with_my_vehicle_and_submission_id(login, demo):
