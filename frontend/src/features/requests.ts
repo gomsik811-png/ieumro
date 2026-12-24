@@ -3,11 +3,19 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
 import { call, isNoReply } from '@/shared/api/error'
-import type { Hub, RequestCreate, ShipperRequest } from '@/shared/api/types'
+import type { CargoCategory, Hub, RequestCreate, ShipperRequest } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
 export const useHubs = () =>
   useQuery({ queryKey: keys.hubs, queryFn: () => call<Hub[]>(api.GET('/api/hubs/')), staleTime: Infinity })
+
+/** A34 화물 종류 목록. 화면 순서대로 오고 group_name으로 묶어 보여 준다. */
+export const useCargoCategories = () =>
+  useQuery({
+    queryKey: keys.cargoCategories,
+    queryFn: () => call<CargoCategory[]>(api.GET('/api/cargo-categories/')),
+    staleTime: Infinity,
+  })
 
 export const useRequests = () =>
   useQuery({

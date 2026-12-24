@@ -24,7 +24,8 @@ async function fill() {
   await userEvent.selectOptions(screen.getByLabelText('하차지'), 'HS')
   fireEvent.change(screen.getByLabelText('희망 상차 시각'), { target: { value: `${TOMORROW}T09:00` } })
   await userEvent.type(screen.getByLabelText('중량(kg)'), '500')
-  await userEvent.type(screen.getByLabelText('화물 종류'), '식품')
+  await userEvent.selectOptions(screen.getByLabelText('화물 종류'), 'AMBIENT_FOOD')
+  await userEvent.type(screen.getByLabelText('품명 (선택)'), '식품')
   await userEvent.type(screen.getByLabelText('운임(원)'), '110000')
 }
 const submit = () => userEvent.click(screen.getByRole('button', { name: '콜 목록에 올리기' }))
@@ -38,12 +39,12 @@ it('응답이 없으면 같은 번호로, 내용을 고치면 새 번호로 보�
   // 자동으로 두 번 더 보낸 것도 모두 같은 번호다.
   expect(sent).toHaveLength(3)
   expect(new Set(sent.map((body) => body.submission_id)).size).toBe(1)
-  expect(sent[0]).toMatchObject({ preferred_at: `${TOMORROW}T09:00:00+09:00`, weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15 })
+  expect(sent[0]).toMatchObject({ preferred_at: `${TOMORROW}T09:00:00+09:00`, weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15, category_code: 'AMBIENT_FOOD', cargo_category: '식품' })
   expect(sent[0]).not.toHaveProperty('volume_m3')
 
   // 연결이 돌아오면 버튼이 열린다.
   await waitFor(() => expect(screen.getByRole('button', { name: '콜 목록에 올리기' })).toHaveProperty('disabled', false), { timeout: 12_000 })
-  await userEvent.type(screen.getByLabelText('화물 종류'), ' 상자')
+  await userEvent.type(screen.getByLabelText('품명 (선택)'), ' 상자')
   await submit()
   // 마지막 재시도까지 끝낸 뒤 다음 테스트로 넘어간다.
   await waitFor(() => expect(sent.length).toBe(6), { timeout: 12_000 })
@@ -90,4 +91,33 @@ it('자동 추천의 등록 전 미리보기는 등록하지 않고 0명과 후�
   expect(screen.getByText('상차 시각까지 도착 불가')).toBeTruthy()
   expect(sent).toHaveLength(1)
   expect(sent[0]!.dispatch_mode).toBe('AUTO')
+})
+
+it('화물 종류를 묶음별 목록에서 고르고, 품명을 비우면 종류 이름을 품명으로 보낸다', async () => {
+  const sent: RequestCreate[] = []
+  server.use(http.post('*/api/requests/', async ({ request }) => {
+    sent.push((await request.json()) as RequestCreate)
+    return HttpResponse.json({ code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fields: { category_code: ['목록에 없는 화물 종류입니다.'] } }, { status: 400 })
+  }))
+  await fill()
+  const kind = screen.getByLabelText<HTMLSelectElement>('화물 종류')
+  // 서버 목록의 묶음이 그대로 optgroup이 된다.
+  expect([...kind.querySelectorAll('optgroup')].map((group) => group.label)).toEqual(['식품', '공산품', '산업·자재', '주의 화물'])
+  await userEvent.selectOptions(kind, 'SEAFOOD')
+  await userEvent.clear(screen.getByLabelText('품명 (선택)'))
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject({ category_code: 'SEAFOOD', cargo_category: '수산물' })
+  // 서버가 종류를 거부하면 화물 종류 칸 아래에 보여 준다.
+  expect((await screen.findByText('목록에 없는 화물 종류입니다.')).parentElement?.textContent).toContain('화물 종류')
+})
+
+it('화물 종류를 고르지 않으면 보내지 않는다', async () => {
+  let called = false
+  server.use(http.post('*/api/requests/', () => { called = true; return HttpResponse.json({}, { status: 201 }) }))
+  await fill()
+  await userEvent.selectOptions(screen.getByLabelText('화물 종류'), '')
+  await submit()
+  expect(called).toBe(false)
+  expect(screen.getByLabelText<HTMLSelectElement>('화물 종류').validity.valueMissing).toBe(true)
 })
