@@ -125,6 +125,15 @@ class RequestCreateSerializer(serializers.Serializer):
     fare_krw = serializers.IntegerField(min_value=0, max_value=1_000_000_000)
     dispatch_mode = serializers.ChoiceField(DISPATCH_MODES)
     allow_consolidation = serializers.BooleanField(default=False)
+    payment_due_on = serializers.DateField(
+        required=False, allow_null=True, help_text="지급 예정일(YYYY-MM-DD). 기사가 수락하기 전에 보이고 계약서에 들어간다"
+    )
+    loading_requester_name = serializers.CharField(
+        max_length=50, required=False, allow_null=True, help_text="화물적재요청자. 화주와 다를 때만 보낸다"
+    )
+    loading_requester_phone = serializers.CharField(
+        max_length=20, required=False, allow_null=True, help_text="화물적재요청자의 연락처. 이름과 함께 보낸다"
+    )
     submission_id = serializers.CharField(
         max_length=100,
         required=False,
@@ -138,6 +147,10 @@ class RequestCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"latest_at": "희망 시각보다 빠를 수 없습니다."})
         if data.get("delivery_deadline_at") and data["delivery_deadline_at"] < data["latest_at"]:
             raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
+        if data.get("payment_due_on") and data["payment_due_on"] < timezone.localdate():
+            raise serializers.ValidationError({"payment_due_on": "오늘 이후의 날짜를 입력해 주세요."})
+        if data.get("loading_requester_phone") and not data.get("loading_requester_name"):
+            raise serializers.ValidationError({"loading_requester_name": "화물적재요청자의 이름을 입력해 주세요."})
         return self.with_volume(data)
 
     def validate_category_code(self, code):
@@ -192,6 +205,7 @@ class OrderSerializer(serializers.Serializer):
     fare_krw = serializers.IntegerField()
     fare_per_km = serializers.FloatField(allow_null=True, help_text="운임 ÷ 거리. 소수 첫째 자리까지")
     allow_consolidation = serializers.BooleanField()
+    payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 화주가 정하지 않았으면 null")
 
 
 class SigningSerializer(serializers.Serializer):
@@ -500,17 +514,29 @@ class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(["LOADED", "IN_TRANSIT", "COMPLETED"])
 
 
+class SignatureSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(ROLES, source="signer_role")
+    signed_at = serializers.DateTimeField()
+
+
 class ContractSerializer(serializers.Serializer):
     contract_id = serializers.CharField()
     version = serializers.IntegerField()
     status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
     contract_fare_krw = serializers.IntegerField()
     content_sha256 = serializers.CharField(help_text="서명할 때 그대로 보낸다")
+    payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 정하지 않았으면 null")
+    created_at = serializers.DateTimeField(help_text="계약서를 만든 시각")
     signed_roles = serializers.SerializerMethodField()
+    signatures = serializers.SerializerMethodField(help_text="서명한 쪽과 시각. 서명한 순서")
     terms = serializers.JSONField(help_text="수락 시점의 조건 사본")
 
     def get_signed_roles(self, contract) -> list[str]:
         return sorted(contract.signatures.values_list("signer_role", flat=True))
+
+    @extend_schema_field(SignatureSerializer(many=True))
+    def get_signatures(self, contract):
+        return SignatureSerializer(contract.signatures.order_by("signed_at", "signer_role"), many=True).data
 
 
 class SignSerializer(serializers.Serializer):
