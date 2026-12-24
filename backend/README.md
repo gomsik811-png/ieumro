@@ -63,6 +63,12 @@ cp .env.example .env
 .venv/bin/python manage.py seed_demo --reset --date 2027-01-07
 ```
 
+혼적 시연(기획서 시나리오 6)은 `--add-ons`를 붙입니다. 08:00에 출발하는 기사 `g`의 운행 1건과 추가 요청 5건(화주 `shipper2`)을 넣습니다. 출발 전에만 화물을 더할 수 있으므로 시연일은 내일 이후로 정합니다.
+
+```sh
+.venv/bin/python manage.py seed_demo --reset --add-ons --date 2027-01-07
+```
+
 **`--reset`은 요청, 배차, 계약, 인수증 사진, 화주·기사 계정을 모두 지웁니다.** `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
 
 ## 구조
@@ -78,7 +84,8 @@ cp .env.example .env
 | `dispatch/mock_pg.py` | 모의 PG. 시험 카드별로 정해진 결과를 돌려줌 |
 | `dispatch/offers.py` | 기사 찾기, 등급별 공개, 추천 콜 응답. `model/dispatch.py`를 호출 |
 | `dispatch/recommend.py` | 근무·운행 기록을 읽어 `model/`의 추천 모듈에 전달. 시간대 비교 |
-| `dispatch/lanes.py` | 시연 구간 3개의 거리와 주행 시간 |
+| `dispatch/add_ons.py` | 함께 실을 화물 찾기, 보기, 수락. `model/consolidation.py`를 호출 |
+| `dispatch/lanes.py` | 시연 구간 3개의 거리와 주행 시간, 혼적의 추가 운행 비용 |
 | `dispatch/views.py`, `serializers.py` | API 입력과 출력 |
 
 - 선착순 확정, 중복 배차 차단, 계약서 생성은 SQL의 함수와 트리거가 맡습니다. `offers`를 직접 고치지 말고 `services.py`를 거칩니다.
