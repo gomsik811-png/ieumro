@@ -57,6 +57,8 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "EXCEPTION_HANDLER": "dispatch.errors.exception_handler",
+    # 가입된 아이디를 대량으로 알아내지 못하게 한다. 접속 주소마다 센다.
+    "DEFAULT_THROTTLE_RATES": {"username_check": "30/min"},
 }
 SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),

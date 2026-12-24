@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { previewSlots } from '@/features/recommendation'
@@ -12,6 +12,7 @@ import { fromLocalInput, newId, toLocalInput } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { Input, NativeSelect } from '@/shared/ui/base/input'
 import { CargoFare } from '@/shared/ui/CargoFare'
+import { Field } from '@/shared/ui/Field'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { TwoColumns } from './Frame'
@@ -210,16 +211,6 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
         </Button>
       </form>
     </TwoColumns>
-  )
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
-  return (
-    <label className="grid content-start gap-1.5 text-[15px] font-semibold">
-      {label}
-      {children}
-      {error && <span role="alert" className="text-sm font-medium text-brake">{error}</span>}
-    </label>
   )
 }
 

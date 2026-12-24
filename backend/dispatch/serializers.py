@@ -20,8 +20,23 @@ class ErrorSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
-class SignupSerializer(serializers.Serializer):
+class UsernameSerializer(serializers.Serializer):
+    """가입과 중복 확인이 같은 형식 검사를 쓰게 한다."""
+
     username = serializers.CharField(max_length=150, validators=[User.username_validator])
+
+    def validate_username(self, value):
+        # create_user()도 이렇게 바꿔 저장한다. 전각 문자로 쓴 같은 아이디를 놓치지 않는다.
+        return User.normalize_username(value)
+
+
+class UsernameCheckSerializer(serializers.Serializer):
+    available = serializers.BooleanField()
+    code = serializers.CharField(required=False, help_text="쓸 수 없을 때만. USERNAME_TAKEN")
+    message = serializers.CharField(required=False, help_text="쓸 수 없을 때만")
+
+
+class SignupSerializer(UsernameSerializer):
     password = serializers.CharField(write_only=True)
     role = serializers.ChoiceField(ROLES)
     display_name = serializers.CharField(max_length=50, help_text="화주는 상호, 기사는 이름")

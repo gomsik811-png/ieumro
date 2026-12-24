@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest } from '@/shared/api/types'
+import type { Assignment, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup } from '@/shared/api/types'
 import { addMinutes, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
@@ -85,6 +85,24 @@ export const handlers = [
     return readDb().members[username]
       ? HttpResponse.json({ access: username, refresh: username })
       : reject(401, 'NO_ACTIVE_ACCOUNT', '아이디나 비밀번호가 맞지 않습니다.')
+  }),
+  http.post('*/api/auth/signup/', async ({ request }) => {
+    const input = (await request.json()) as Signup
+    const db = readDb()
+    if (db.members[input.username]) return reject(409, 'USERNAME_TAKEN', '이미 사용 중인 아이디입니다.')
+    // 서버의 비밀번호 검사 중 길이와 숫자만 흉내 낸다.
+    const password = [
+      ...(input.password.length < 8 ? ['이 비밀번호는 너무 짧습니다. 최소 8자 이상이어야 합니다.'] : []),
+      ...(/^\d+$/.test(input.password) ? ['비밀번호가 전부 숫자로 되어 있습니다.'] : []),
+    ]
+    if (password.length) return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { password } })
+    const { username, role, display_name } = input
+    const me: Me = role === 'DRIVER'
+      ? { username, role, display_name, accepting_calls: false, driver_status: 'OFF' }
+      : { username, role, display_name }
+    db.members[username] = me
+    writeDb(db)
+    return HttpResponse.json(me, { status: 201 })
   }),
   http.post('*/api/auth/refresh/', () => reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')),
   http.post('*/api/auth/logout/', () => new HttpResponse(null, { status: 204 })),

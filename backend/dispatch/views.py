@@ -9,6 +9,7 @@ from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -31,8 +32,11 @@ from .models import (
 from .permissions import IsDriver, IsMember, IsShipper, account_id, member
 
 
-def parse(serializer_class, request):
-    serializer = serializer_class(data=request.data)
+USERNAME_TAKEN = {"code": "USERNAME_TAKEN", "message": "이미 사용 중인 아이디입니다."}
+
+
+def parse(serializer_class, request, data=None):
+    serializer = serializer_class(data=request.data if data is None else data)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
 
@@ -128,9 +132,30 @@ class SignupView(APIView):
                     )
         except IntegrityError as exc:
             if User.objects.filter(username=data["username"]).exists():
-                raise Conflict("USERNAME_TAKEN", "이미 사용 중인 아이디입니다.") from exc
+                raise Conflict(**USERNAME_TAKEN) from exc
             raise
         return Response(me_data(user), status=201)
+
+
+class UsernameCheckView(APIView):
+    """버튼으로 미리 확인할 때만 쓴다. 확인한 뒤에도 다른 사람이 먼저 가입할 수 있어 가입 때 다시 검사한다."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "username_check"
+
+    @extend_schema(
+        tags=["회원"],
+        summary="아이디 중복 확인",
+        parameters=[s.UsernameSerializer],
+        responses={200: s.UsernameCheckSerializer, 400: s.ErrorSerializer, 429: s.ErrorSerializer},
+    )
+    def get(self, request):
+        username = parse(s.UsernameSerializer, request, request.query_params)["username"]
+        if User.objects.filter(username=username).exists():
+            return Response({"available": False, **USERNAME_TAKEN})
+        return Response({"available": True})
 
 
 class LogoutView(APIView):

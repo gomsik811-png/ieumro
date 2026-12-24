@@ -12,7 +12,7 @@
 ## 공통 규칙
 
 - 주소는 모두 `/api/`로 시작하고 `/`로 끝납니다. 본문은 JSON입니다.
-- 로그인, 토큰 갱신, 가입을 빼고 모두 `Authorization: Bearer <access>` 헤더가 필요합니다.
+- 로그인, 토큰 갱신, 가입, 아이디 중복 확인을 빼고 모두 `Authorization: Bearer <access>` 헤더가 필요합니다.
 - 시각은 `2026-12-24T09:00:00+09:00`처럼 시간대를 붙입니다. 무게는 kg, 거리는 km, 시간은 분, 금액은 원입니다.
 - 차종은 `DRY`(일반)와 `COLD`(냉장), 배차 방식은 `DIRECT`(직접 배차)와 `AUTO`(자동 추천)입니다.
 
@@ -44,10 +44,19 @@
 | 방법 | 주소 | 사용자 | 내용 |
 | --- | --- | --- | --- |
 | POST | `/api/auth/signup/` | 누구나 | 화주 또는 기사로 가입 |
+| GET | `/api/auth/username-check/?username=` | 누구나 | 아이디 중복 확인. 접속 주소마다 1분에 30번까지 |
 | POST | `/api/auth/login/` | 누구나 | `access`(30분)와 `refresh`(7일) 발급 |
 | POST | `/api/auth/refresh/` | 누구나 | 새 토큰 발급. 쓴 `refresh`는 다시 쓸 수 없으므로 새 값으로 교체 |
 | POST | `/api/auth/logout/` | 회원 | `refresh` 차단 |
 | GET | `/api/me/` | 회원 | 역할, 이름. 기사는 콜 받기 여부와 상태 포함 |
+
+아이디 중복 확인은 쓸 수 있으면 `{"available": true}`, 이미 있으면 200과 아래 값을 보냅니다. 형식이 틀리면 가입과 같은 400 `INVALID_INPUT`, 너무 자주 부르면 429 `THROTTLED`입니다. 대소문자는 구분합니다.
+
+```json
+{"available": false, "code": "USERNAME_TAKEN", "message": "이미 사용 중인 아이디입니다."}
+```
+
+확인한 뒤 다른 사람이 먼저 가입할 수 있으므로 가입할 때 서버가 다시 검사합니다. 화면은 가입의 409 `USERNAME_TAKEN`도 계속 처리해야 합니다.
 
 ## 2. 화주
 
