@@ -6,6 +6,7 @@ from itertools import combinations, product
 from .consolidation_route import MINUTE, Issues, locate, replay
 from .consolidation_types import Batch, demo_source
 from .recommendation import ContractError, validate_input
+from .loading_fit import dimension_limits
 
 
 def _state(batch, issues):
@@ -26,7 +27,7 @@ def _state(batch, issues):
         issues.review("화물 호환 규칙의 버전을 확인해 주세요.")
 
 
-def _cargo(trip, order, issues):
+def _cargo(trip, order, issues, *, rotate_floor=False):
     rid = order.request_id
     if not order.allow_consolidation:
         issues.add("CONSOLIDATION_NOT_ALLOWED", f"{rid}번 화주의 혼적 동의가 없습니다.", request_id=rid)
@@ -38,12 +39,14 @@ def _cargo(trip, order, issues):
         info = dict(request_id=rid, item_seq=n)
         if i.cargo_category is None:
             issues.review(f"{rid}번의 품목 분류가 없습니다.", field="cargo_category", **info)
-        limits = [(i.length_m, trip.cargo_bay_length_m), (i.width_m, trip.cargo_bay_width_m),
-                  (i.height_m, trip.cargo_bay_height_m), (i.width_m, trip.door_width_m),
-                  (i.height_m, trip.door_height_m)]
-        if any(a is None or b is None for a, b in limits):
+        missing, exceeds = dimension_limits(
+            (i.length_m, i.width_m, i.height_m),
+            (trip.cargo_bay_length_m, trip.cargo_bay_width_m, trip.cargo_bay_height_m),
+            door=(trip.door_width_m, trip.door_height_m), rotate_floor=rotate_floor,
+        )
+        if missing:
             issues.review(f"{rid}번 품목·적재함·출입구의 치수가 불완전합니다.", **info)
-        if any(a > b for a, b in limits if a is not None and b is not None):
+        if exceeds:
             issues.add("CARGO_DIMENSIONS", f"{rid}번 품목이 적재함 또는 출입구보다 큽니다.", **info)
         if i.mixing_restriction:
             issues.review(f"{rid}번 품목에 별도의 혼적 제한 문구가 있습니다.", field="mixing_restriction", **info)
@@ -114,7 +117,7 @@ def _db_minutes(value):
     return value
 
 
-def _candidate(batch, request, legs, baseline, common, rules):
+def _candidate(batch, request, legs, baseline, common, rules, *, rotate_floor=False):
     trip, r = batch.trip, request
     issues = Issues(common)
     if r.status != "OPEN":
@@ -124,7 +127,7 @@ def _candidate(batch, request, legs, baseline, common, rules):
         issues.add("STALE_REQUEST", "요청이 수정되었습니다. 최신 조건으로 다시 조회하세요.")
     if not max(batch.evaluated_at, trip.available_from) <= r.selected_pickup_at <= trip.available_to:
         issues.add("TIME_WINDOW", "선택한 상차 시각이 이미 지났거나 근무 범위 밖입니다.")
-    _cargo(trip, r, issues)
+    _cargo(trip, r, issues, rotate_floor=rotate_floor)
     leg = locate(trip, r, issues)
     if r.delivery_deadline_at is None and (not leg or not baseline):
         issues.review(f"{r.request_id}번 배송 마감이 없습니다.", request_id=r.request_id)
@@ -166,13 +169,13 @@ def _candidate(batch, request, legs, baseline, common, rules):
     return dict(result, eligible=not issues, reason_codes=issues.codes, issues=list(issues))
 
 
-def _evaluate(batch):
+def _evaluate(batch, *, rotate_floor=False):
     t = batch.trip
     issues = Issues()
     _state(batch, issues)
     legs = []
     for order in t.orders:
-        _cargo(t, order, issues)
+        _cargo(t, order, issues, rotate_floor=rotate_floor)
         leg = locate(t, order, issues)
         if not leg:
             raise ContractError("INVALID_BASE_ROUTE", ["trip.orders", "trip.stops"])
@@ -181,7 +184,8 @@ def _evaluate(batch):
     baseline = None
     if all(s.segment_min is not None for s in t.segments):
         baseline = replay(t, legs, Issues())
-    rows = [_candidate(batch, r, legs, baseline, issues, rules) for r in batch.requests]
+    rows = [_candidate(batch, r, legs, baseline, issues, rules, rotate_floor=rotate_floor)
+            for r in batch.requests]
     ranked = sorted((row for row in rows if row["eligible"]),
                     key=lambda row: (-row["additional_profit_krw"], row["detour_min"], row["request_id"]))
     for rank, row in enumerate(ranked, 1):
@@ -200,6 +204,15 @@ def evaluate_add_ons(payload: dict) -> dict:
     batch = validate_input(Batch, payload)
     try:
         return _evaluate(batch)
+    except OverflowError:
+        raise ContractError("TIME_RANGE", ["trip", "requests"]) from None
+
+
+def evaluate_add_ons_loading_preview(payload: dict, *, rotate_floor) -> dict:
+    """#31 비교 전용. 기존 혼적 확정 재검사와 구간별 부피 기준은 유지한다."""
+    batch = validate_input(Batch, payload)
+    try:
+        return dict(_evaluate(batch, rotate_floor=rotate_floor), review_only=True)
     except OverflowError:
         raise ContractError("TIME_RANGE", ["trip", "requests"]) from None
 

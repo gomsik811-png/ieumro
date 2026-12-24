@@ -5,7 +5,7 @@ from itertools import combinations, product
 import json
 import unittest
 
-from model.consolidation import evaluate_add_ons, recheck_add_on
+from model.consolidation import evaluate_add_ons, evaluate_add_ons_loading_preview, recheck_add_on
 from model.consolidation_examples import OUT, at, scenario, scenario_after, scenario_input
 from model.recommendation import ContractError
 
@@ -335,6 +335,17 @@ class ConsolidationTests(unittest.TestCase):
         self.trip["temperature_c"] = 0
         item["mixing_restriction"] = "별도 확인"
         self.assertIsNone(self.assert_excluded("REVIEW_REQUIRED")["cargo_compatible"])
+
+    def test_review_rotation_does_not_change_current_consolidation_policy(self):
+        self.r["items"][0].update(length_m=1.2, width_m=4, height_m=1.2)
+        self.assert_excluded("CARGO_DIMENSIONS")
+        review = evaluate_add_ons_loading_preview(self.data, rotate_floor=True)
+        self.assertTrue(review["review_only"])
+        self.assertTrue(review["candidates"][0]["eligible"])
+        self.trip["door_width_m"] = 1.199
+        review = evaluate_add_ons_loading_preview(self.data, rotate_floor=True)
+        self.assertIn("CARGO_DIMENSIONS", review["candidates"][0]["reason_codes"])
+        self.assert_excluded("CARGO_DIMENSIONS")
 
     def test_consent_and_multiple_reasons(self):
         del self.r["allow_consolidation"]

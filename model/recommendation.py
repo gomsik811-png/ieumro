@@ -3,11 +3,13 @@
 from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
+from typing import Literal
 
 from pydantic import ValidationError
 
 from . import scoring
-from .io_types import Availability, Candidate, Evaluation, Result, RuleViolation, Run, Snapshot
+from .loading_fit import EMPTY_DIMENSIONS, fit_reasons
+from .io_types import Availability, Candidate, Evaluation, Reason, Result, RuleViolation, Run, Snapshot
 
 
 class ContractError(ValueError):
@@ -23,12 +25,30 @@ class ContractError(ValueError):
         return {"error": {"code": self.code, "fields": self.fields, "details": self.details}}
 
 
+# 기존 recommendation.v1 계약에는 합의되지 않은 사유를 노출하지 않는다.
+_LoadingReason = Reason | Literal["CARGO_DIMENSIONS"]
+
+
+class _LoadingSnapshot(Snapshot):
+    by_availability: dict[str, list[_LoadingReason]]
+
+
+class _LoadingCandidate(Candidate):
+    reason_codes: list[_LoadingReason]
+    feature_snapshot: _LoadingSnapshot
+
+
+class _LoadingResult(Result):
+    candidates: list[_LoadingCandidate]
+    review_only: Literal[True] = True
+
+
 def _minutes(delta):
     # 경계는 초까지 비교하고 점수·저장용으로만 소수 분을 내린다.
     return delta // timedelta(minutes=1)
 
 
-def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
+def _check(batch: Evaluation, item: Availability, finish, loading=None) -> Candidate:
     r, c = batch.request, item
     reasons = []
     if not c.accepting_calls:
@@ -37,17 +57,26 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         reasons.append("ROUTE")
     if c.vehicle_type != r.required_type:
         reasons.append("TYPE")
-    if r.weight_kg > c.capacity_kg or (
-        r.volume_m3 is not None and c.capacity_volume_m3 is not None
-        and r.volume_m3 > c.capacity_volume_m3
-    ):
+    if loading is None:
+        load_codes = []
+        if r.volume_m3 is not None:
+            if c.capacity_volume_m3 is None:
+                load_codes.append("MISSING_DATA")
+            elif r.volume_m3 > c.capacity_volume_m3:
+                load_codes.append("CAPACITY")
+    else:
+        load_codes = loading(r, c)
+
+    if r.weight_kg > c.capacity_kg or "CAPACITY" in load_codes:
         reasons.append("CAPACITY")
+    if "CARGO_DIMENSIONS" in load_codes:
+        reasons.append("CARGO_DIMENSIONS")
     if c.deadhead_km is not None and c.deadhead_km > 30:
         reasons.append("DISTANCE_LIMIT")
 
     missing = (
         c.deadhead_km is None or c.approach_min is None or c.has_overlap is None
-        or (r.volume_m3 is not None and c.capacity_volume_m3 is None)
+        or "MISSING_DATA" in load_codes
         or (c.driver_state == "DRIVING" and c.current_unload_at is None)
     )
     # 운송 중이면 접근 출발점은 마지막 하차지다. 이동 분은 서버가 그 지점에서 산출한다.
@@ -81,13 +110,16 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
     ratio = (Decimal(r.weight_kg) / c.capacity_kg).quantize(
         Decimal("0.000001"), rounding=ROUND_HALF_UP
     )
-    return Candidate(
+    candidate_type, snapshot_type = (Candidate, Snapshot) if loading is None else (
+        _LoadingCandidate, _LoadingSnapshot
+    )
+    return candidate_type(
         run_id=batch.run_id, driver_id=c.driver_id, availability_id=c.availability_id,
         vehicle_id=c.vehicle_id, eligible=not reasons, reason_codes=reasons,
         driver_state=c.driver_state, deadhead_km=c.deadhead_km, approach_min=c.approach_min,
         remaining_min=remaining, load_ratio=float(ratio) if ratio < 1_000_000 else None,
         prefers_destination=c.prefers_destination,
-        feature_snapshot=Snapshot(
+        feature_snapshot=snapshot_type(
             schema_version=batch.schema_version, purpose=batch.purpose, weight_kg=r.weight_kg,
             capacity_kg=c.capacity_kg, slack_min=slack, by_availability={},
         ),
@@ -116,7 +148,7 @@ def _score(row):
     if not result["eligible"]:
         # 두 단계의 조건 불일치를 장애로 간주해 거리순으로 되살리면 안 된다.
         raise RuntimeError("조건 검사와 점수 계산의 적격 여부 불일치")
-    return Candidate.model_validate({
+    return type(row).model_validate({
         **row.model_dump(),
         **{k: result[k] for k in ("score", "grade", "score_parts", "recommend_reasons")},
     })
@@ -152,13 +184,31 @@ def expected_unload_at(r, pickup_at):
 
 def recommend(payload: dict) -> dict:
     """부작용 없는 내부 인터페이스. 정상 0명도 조회 한 건이다."""
+    return _recommend(validate_input(Evaluation, payload))
+
+
+def recommend_loading_preview(payload: dict, *, items_m, bays_m, utilization, rotate_floor) -> dict:
+    """#31 조건 합의용 오프라인 비교 전용. DB 저장할 수 있는 실행으로 취급하지 않는다."""
     batch = validate_input(Evaluation, payload)
+    if batch.purpose != "PREVIEW":
+        raise ContractError("LOADING_REVIEW_ONLY", ["purpose"])
+    items = tuple(tuple(dimensions) for dimensions in items_m)
+
+    def loading(request, candidate):
+        return fit_reasons(request.volume_m3, candidate.capacity_volume_m3, items,
+                           bays_m.get(candidate.vehicle_id, EMPTY_DIMENSIONS),
+                           utilization=utilization, rotate_floor=rotate_floor)
+
+    return _recommend(batch, loading)
+
+
+def _recommend(batch, loading=None):
     r = batch.request
     groups = defaultdict(list)
     finish = expected_unload_at(r, batch.pickup_at)
     try:
         for item in batch.candidates:
-            groups[item.driver_id].append(_check(batch, item, finish))
+            groups[item.driver_id].append(_check(batch, item, finish) if loading is None else _check(batch, item, finish, loading))
     except OverflowError:
         raise ContractError("TIME_RANGE", ["$"]) from None
 
@@ -182,7 +232,8 @@ def recommend(payload: dict) -> dict:
         data_mode=batch.data_mode, policy=policy, model_version=version, fallback_reason=fallback,
         max_deadhead_km=30, eligible_count=len(scored),
     )
-    return Result(
+    result_type = Result if loading is None else _LoadingResult
+    return result_type(
         schema_version=batch.schema_version, purpose=batch.purpose, expected_unload_at=finish,
         run=run, candidates=scored + rejected,
     ).model_dump(mode="json")
@@ -190,6 +241,8 @@ def recommend(payload: dict) -> dict:
 
 def to_db_rows(result: dict):
     """recommend 결과에서 SQL v0.5의 match_runs, match_candidates 열만 복사한다."""
+    if result.get("review_only"):
+        raise ContractError("LOADING_REVIEW_ONLY", ["review_only"])
     rows = []
     for item in result["candidates"]:
         row = item.copy()
