@@ -1,4 +1,4 @@
-import type { Assignment, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
+import type { Assignment, Availability, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -7,9 +7,11 @@ export type Db = {
   assignments: StoredAssignment[]
   submissions: Record<string, string>
   members: Record<string, Me>
+  /** 아이디별 운행 정보 */
+  availability: Record<string, Availability[]>
 }
 
-const KEY = 'ieumro.mock.v2'
+const KEY = 'ieumro.mock.v3'
 
 const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
 export const HUBS = [
@@ -70,11 +72,30 @@ function seed(): Db {
     ],
     assignments: [],
     submissions: {},
+    // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
+    availability: {
+      d1: [shift('av-d1', at('08:00'), at('12:00'), { plate_no: '시연01가0001', vehicle_type: 'DRY', capacity_kg: 1000, capacity_volume_m3: '7.0000' }, 3, 10)],
+      d3: [shift('av-d3', at('08:00'), at('12:00'), { plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000, capacity_volume_m3: '20.0000' }, 6, 15)],
+    },
     members: {
       shipper: { username: 'shipper', role: 'SHIPPER', display_name: '시연 화주' },
       d1: driver('d1'),
       d3: driver('d3'),
     },
+  }
+}
+
+function shift(id: string, from: string, to: string, vehicle: Availability['vehicle'], km: number, minutes: number): Availability {
+  return {
+    availability_id: id,
+    vehicle,
+    origin_hub_id: 'YI',
+    destination_hub_id: 'HS',
+    available_from: from,
+    available_to: to,
+    deadhead_km: `${km}.000`,
+    approach_min: minutes,
+    prefers_destination: true,
   }
 }
 

@@ -5,7 +5,7 @@ import { api } from '@/shared/api/client'
 import { call } from '@/shared/api/error'
 import { session } from '@/shared/api/session'
 import type { Tokens } from '@/shared/api/session'
-import type { Me, Signup } from '@/shared/api/types'
+import type { Me, Signup, UsernameCheck } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
 export const useLoggedIn = () => useSyncExternalStore(session.subscribe, () => session.get() !== null)
@@ -27,6 +27,16 @@ export function useLogin() {
     },
   })
 }
+
+/**
+ * 아이디 중복 확인. 확인한 뒤에도 다른 사람이 먼저 가입할 수 있어 서버가 가입 때 다시 검사한다.
+ * 쓸 수 없는 아이디도 200(available: false)으로 오고, 형식 오류는 400, 너무 자주 부르면 429다.
+ */
+export const useUsernameCheck = () =>
+  useMutation({
+    mutationFn: (username: string) =>
+      call<UsernameCheck>(api.GET('/api/auth/username-check/', { params: { query: { username } } })),
+  })
 
 /** 가입 응답에는 토큰이 없다. 성공하면 로그인 화면으로 보낸다. */
 export const useSignup = () =>
