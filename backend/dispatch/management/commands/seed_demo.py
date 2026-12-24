@@ -65,10 +65,10 @@ class Command(BaseCommand):
         ]
         photos = list(DeliveryProof.objects.values_list("file_path", flat=True))
         with connection.cursor() as cursor:
-            # 코드표는 마이그레이션이 채우므로 남긴다.
+            # 코드표와 혼적 규칙은 마이그레이션이 채우므로 남긴다.
             cursor.execute(
                 "SELECT string_agg(format('freight.%I', tablename), ',') FROM pg_tables"
-                " WHERE schemaname='freight' AND tablename <> 'cargo_categories'"
+                " WHERE schemaname='freight' AND tablename NOT IN ('cargo_categories','cargo_compatibility')"
             )
             cursor.execute(f"TRUNCATE {cursor.fetchone()[0]}")
         User.objects.filter(pk__in=[int(a) for a in accounts if a.isdigit()]).delete()
