@@ -5,8 +5,8 @@ ALTER TABLE freight.vehicles ADD COLUMN IF NOT EXISTS door_height_m numeric(8,3)
 COMMENT ON COLUMN freight.vehicles.door_width_m IS '적재함 문의 너비(m). 화물이 문을 지날 수 있는지 확인한다.';
 COMMENT ON COLUMN freight.vehicles.door_height_m IS '적재함 문의 높이(m)';
 
--- 2) 경로를 확정할 때 혼적 규칙을 자유롭게 적는 품명(cargo_category) 대신 종류 코드(category_code)로 찾는다.
---    규칙 CARGO-v1이 코드로 적혀 있다. 코드가 없는 화물은 규칙을 찾지 못해 확정할 수 없다. 나머지는 처음과 같다.
+-- 2) 경로를 확정할 때 혼적 규칙을 종류 코드(category_code)로 찾는다. CARGO-v1이 코드로 적혀 있기 때문이다.
+--    코드가 없는 화물은 예전처럼 품명(cargo_category)으로 찾는다. 규칙이 없으면 확정할 수 없다. 나머지는 처음과 같다.
 CREATE OR REPLACE FUNCTION freight.confirm_route() RETURNS trigger LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
 DECLARE
     tid text := NEW.trip_id; rev integer := NEW.route_revision; tr trips%ROWTYPE;
@@ -106,7 +106,7 @@ BEGIN
     -- 같은 구간에 동시에 실리는 서로 다른 주문의 모든 품목 쌍만 확인한다.
     IF rev>1 AND EXISTS (
         WITH on_board AS (
-            SELECT x.request_id,i.category_code,
+            SELECT x.request_id,COALESCE(i.category_code,i.cargo_category) AS category,
                    int4range(sp.stop_seq,sd.stop_seq,'[)') AS covered
             FROM trip_stop_actions x JOIN trip_stops sp USING(stop_id)
             JOIN trip_stop_actions y ON (y.trip_id,y.route_revision,y.request_id)=(x.trip_id,x.route_revision,x.request_id)
@@ -117,8 +117,8 @@ BEGIN
         )
         SELECT FROM on_board a JOIN on_board b ON a.request_id<b.request_id AND a.covered && b.covered
         LEFT JOIN cargo_compatibility k ON k.rule_version=ver
-          AND k.cargo_category_a=least(a.category_code COLLATE "C",b.category_code COLLATE "C")
-          AND k.cargo_category_b=greatest(a.category_code COLLATE "C",b.category_code COLLATE "C")
+          AND k.cargo_category_a=least(a.category COLLATE "C",b.category COLLATE "C")
+          AND k.cargo_category_b=greatest(a.category COLLATE "C",b.category COLLATE "C")
         WHERE k.decision IS DISTINCT FROM 'ALLOW'
     ) THEN RAISE EXCEPTION 'CARGO_INCOMPATIBLE 혼적 금지 또는 미확인 규칙입니다.'; END IF;
     UPDATE trips SET current_route_revision=rev WHERE trip_id=tid;

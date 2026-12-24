@@ -1,7 +1,7 @@
 -- 이음로 DB v0.5 신규 설치용. 기존 v0.4에는 upgrade_v0_4_to_v0_5.sql을 실행한다.
 -- PostgreSQL 19.0 / PostGIS 3.7.0 기준. 자동 배차와 재매칭 함수는 M절, 평가 검증 및 학습 뷰는 N~O절을 참조한다.
 -- 화물 등급별 공개 매칭과 경로 기반 혼적 / PostgreSQL / 공통 데이터 명세서 v0.5, 기획서 v0.7
--- 한글 논리 테이블 34개(권장인 인수증 사진과 선택인 추천 노출 포함). 테이블 설명은 K절의 한글 주석에서 확인한다.
+-- 한글 논리 테이블 37개(권장인 인수증 사진과 선택인 추천 노출 포함). 테이블 설명은 K절의 한글 주석에서 확인한다.
 -- 빈 freight 스키마를 새로 만드는 초기 설치본이다. 기존 비교용 테이블과 데이터를 변경하지 않는다.
 -- PostgreSQL 15 이상 권장. DB에 스키마를 만들 권한과 btree_gist 및 postgis 확장 사용 권한이 필요하다.
 -- 예: psql -X -v ON_ERROR_STOP=1 -d 내DB -f freight_matching_postgis.sql
@@ -2353,6 +2353,64 @@ ON CONFLICT (assignment_id) DO NOTHING;
 ALTER TABLE freight.driver_availability ADD COLUMN IF NOT EXISTS deleted_at timestamptz;
 COMMENT ON COLUMN freight.driver_availability.deleted_at IS '기사가 일정을 지운 시각. 값이 있으면 후보 조회와 수락 검사에서 뺀다.';
 
+-- 차량의 적재함 형태와 톤급 목록, 기사가 등록한 차량(이슈 #32). 배차 판정에는 아직 쓰지 않는다.
+-- 목록은 이수성 의견을 반영한 첫 버전이다. 이름, 순서, 사용 여부는 행을 고쳐 바꾼다.
+CREATE TABLE IF NOT EXISTS freight.body_types (
+    code text PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z0-9_]*$'),
+    name text NOT NULL UNIQUE CHECK (btrim(name) <> ''),
+    sort_order integer NOT NULL, active boolean NOT NULL DEFAULT true
+);
+CREATE TABLE IF NOT EXISTS freight.tonnage_classes (
+    code text PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z0-9_]*$'),
+    name text NOT NULL UNIQUE CHECK (btrim(name) <> ''),
+    size_rank integer NOT NULL UNIQUE, active boolean NOT NULL DEFAULT true
+);
+INSERT INTO freight.body_types(code,name,sort_order) VALUES
+    ('CARGO','카고',10),('TARP','호루',20),('BOX','탑차',30),('WING','윙바디',40),('TRAILER','트레일러',50)
+ON CONFLICT (code) DO NOTHING;
+INSERT INTO freight.tonnage_classes(code,name,size_rank) VALUES
+    ('T0_5','0.5톤',10),('T1','1톤',20),('T1_4','1.4톤',30),('T2_5','2.5톤',40),
+    ('T3_5','3.5톤',50),('T5','5톤',60),('T11','11톤',70)
+ON CONFLICT (code) DO NOTHING;
+
+ALTER TABLE freight.vehicles
+    ADD COLUMN IF NOT EXISTS tonnage_class text REFERENCES freight.tonnage_classes,
+    DROP CONSTRAINT IF EXISTS vehicles_body_type_fkey;
+ALTER TABLE freight.vehicles
+    ADD CONSTRAINT vehicles_body_type_fkey FOREIGN KEY (body_type) REFERENCES freight.body_types;
+
+CREATE TABLE IF NOT EXISTS freight.driver_vehicles (
+    driver_id text NOT NULL REFERENCES freight.drivers,
+    vehicle_id text NOT NULL REFERENCES freight.vehicles,
+    registered_at timestamptz NOT NULL DEFAULT now(), active boolean NOT NULL DEFAULT true,
+    PRIMARY KEY (driver_id,vehicle_id)
+);
+CREATE INDEX IF NOT EXISTS ix_driver_vehicles_vehicle ON freight.driver_vehicles(vehicle_id);
+
+-- 차량 등록 API가 생기기 전까지 일정에 쓴 차량을 기사의 차량으로 남긴다.
+CREATE OR REPLACE FUNCTION freight.link_driver_vehicle() RETURNS trigger
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+BEGIN
+    INSERT INTO driver_vehicles(driver_id,vehicle_id) VALUES (NEW.driver_id,NEW.vehicle_id) ON CONFLICT DO NOTHING;
+    RETURN NULL;
+END $$;
+CREATE OR REPLACE TRIGGER availability_vehicle_link AFTER INSERT OR UPDATE OF driver_id,vehicle_id ON freight.driver_availability
+    FOR EACH ROW EXECUTE FUNCTION freight.link_driver_vehicle();
+INSERT INTO freight.driver_vehicles(driver_id,vehicle_id)
+SELECT DISTINCT driver_id,vehicle_id FROM freight.driver_availability
+ON CONFLICT DO NOTHING;
+
+COMMENT ON TABLE freight.body_types IS '적재함 형태 · 차량 등록 화면에서 고르는 형태 하나. 냉장·냉동은 형태가 아니다.';
+COMMENT ON TABLE freight.tonnage_classes IS '톤급 · 차량 등록 화면에서 고르는 톤급 하나. 적재 가능 무게는 vehicles.capacity_kg로 판단한다.';
+COMMENT ON TABLE freight.driver_vehicles IS '기사 차량 · 기사가 등록한 차량 한 대. 한 기사가 여러 대를 가질 수 있다.';
+COMMENT ON COLUMN freight.body_types.active IS 'false면 새로 고를 수 없다. 이미 쓴 코드는 지우지 않고 숨긴다.';
+COMMENT ON COLUMN freight.tonnage_classes.size_rank IS '작은 차부터 매긴 순서';
+COMMENT ON COLUMN freight.tonnage_classes.active IS 'false면 새로 고를 수 없다. 이미 쓴 코드는 지우지 않고 숨긴다.';
+COMMENT ON COLUMN freight.vehicles.body_type IS '적재함 형태 코드. 비어 있으면 등록하지 않은 차량이다.';
+COMMENT ON COLUMN freight.vehicles.tonnage_class IS '톤급 코드. 비어 있으면 등록하지 않은 차량이다.';
+COMMENT ON COLUMN freight.driver_vehicles.registered_at IS '연결한 시각. 이 표가 생기기 전의 차량은 이관한 시각이다.';
+COMMENT ON COLUMN freight.driver_vehicles.active IS 'false면 기사가 목록에서 뺀 차량이다.';
+
 -- 혼적 수락에 필요한 두 가지.
 -- 1) 차량의 문 크기. 비어 있으면 혼적을 제안하지 않는다.
 ALTER TABLE freight.vehicles ADD COLUMN IF NOT EXISTS door_width_m numeric(8,3) CHECK (door_width_m > 0);
@@ -2360,8 +2418,8 @@ ALTER TABLE freight.vehicles ADD COLUMN IF NOT EXISTS door_height_m numeric(8,3)
 COMMENT ON COLUMN freight.vehicles.door_width_m IS '적재함 문의 너비(m). 화물이 문을 지날 수 있는지 확인한다.';
 COMMENT ON COLUMN freight.vehicles.door_height_m IS '적재함 문의 높이(m)';
 
--- 2) 경로를 확정할 때 혼적 규칙을 자유롭게 적는 품명(cargo_category) 대신 종류 코드(category_code)로 찾는다.
---    규칙 CARGO-v1이 코드로 적혀 있다. 코드가 없는 화물은 규칙을 찾지 못해 확정할 수 없다. 나머지는 처음과 같다.
+-- 2) 경로를 확정할 때 혼적 규칙을 종류 코드(category_code)로 찾는다. CARGO-v1이 코드로 적혀 있기 때문이다.
+--    코드가 없는 화물은 예전처럼 품명(cargo_category)으로 찾는다. 규칙이 없으면 확정할 수 없다. 나머지는 처음과 같다.
 CREATE OR REPLACE FUNCTION freight.confirm_route() RETURNS trigger LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
 DECLARE
     tid text := NEW.trip_id; rev integer := NEW.route_revision; tr trips%ROWTYPE;
@@ -2461,7 +2519,7 @@ BEGIN
     -- 같은 구간에 동시에 실리는 서로 다른 주문의 모든 품목 쌍만 확인한다.
     IF rev>1 AND EXISTS (
         WITH on_board AS (
-            SELECT x.request_id,i.category_code,
+            SELECT x.request_id,COALESCE(i.category_code,i.cargo_category) AS category,
                    int4range(sp.stop_seq,sd.stop_seq,'[)') AS covered
             FROM trip_stop_actions x JOIN trip_stops sp USING(stop_id)
             JOIN trip_stop_actions y ON (y.trip_id,y.route_revision,y.request_id)=(x.trip_id,x.route_revision,x.request_id)
@@ -2472,8 +2530,8 @@ BEGIN
         )
         SELECT FROM on_board a JOIN on_board b ON a.request_id<b.request_id AND a.covered && b.covered
         LEFT JOIN cargo_compatibility k ON k.rule_version=ver
-          AND k.cargo_category_a=least(a.category_code COLLATE "C",b.category_code COLLATE "C")
-          AND k.cargo_category_b=greatest(a.category_code COLLATE "C",b.category_code COLLATE "C")
+          AND k.cargo_category_a=least(a.category COLLATE "C",b.category COLLATE "C")
+          AND k.cargo_category_b=greatest(a.category COLLATE "C",b.category COLLATE "C")
         WHERE k.decision IS DISTINCT FROM 'ALLOW'
     ) THEN RAISE EXCEPTION 'CARGO_INCOMPATIBLE 혼적 금지 또는 미확인 규칙입니다.'; END IF;
     UPDATE trips SET current_route_revision=rev WHERE trip_id=tid;

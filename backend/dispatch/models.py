@@ -39,10 +39,33 @@ class Driver(models.Model):
         db_table = "drivers"
 
 
+class BodyType(models.Model):
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    sort_order = models.IntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "body_types"
+
+
+class TonnageClass(models.Model):
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    size_rank = models.IntegerField(unique=True)
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "tonnage_classes"
+
+
 class Vehicle(models.Model):
     vehicle_id = models.TextField(primary_key=True)
     plate_no = models.TextField(null=True, unique=True)
-    body_type = models.TextField(null=True)
+    body_type = models.ForeignKey(BodyType, ONE, db_column="body_type", null=True)
+    tonnage_class = models.ForeignKey(TonnageClass, ONE, db_column="tonnage_class", null=True)
     vehicle_type = models.TextField()
     capacity_kg = models.IntegerField()
     capacity_volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
