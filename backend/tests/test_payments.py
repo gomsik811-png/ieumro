@@ -87,6 +87,28 @@ def test_estimate_before_unloading_then_settlement(signed, scalar):
     assert scalar("SELECT count(*) FROM settlements") == 1
 
 
+def test_cost_api_and_payment_api_work_together(delivered):
+    """기사가 비용을 올리고 화주가 승인한 뒤 결제한다. 화면이 부르는 주소만 쓴다."""
+    d3, shipper, base = delivered
+    cost = {"item_type": "대기료", "amount_krw": 20_000, "reason": "하차지에서 40분 대기"}
+    item = d3.post(f"{base}/fare-items/", cost).data
+    assert shipper.get(f"{base}/settlement/").data["fare_items"] == [item]
+    assert shipper.post(f"{base}/payments/", body()).data["code"] == "FARE_ITEM_PENDING"
+    decided = shipper.post(f"/api/fare-items/{item['fare_item_id']}/decide/", {"status": "APPROVED"})
+    assert decided.status_code == 200
+    assert shipper.post(f"{base}/payments/", body()).data["code"] == "AMOUNT_CHANGED"
+
+    waiting = body("k2", "NO_RESPONSE", total=136_500)
+    assert shipper.post(f"{base}/payments/", waiting).status_code == 202
+    blocked = d3.post(f"{base}/fare-items/", cost)
+    assert (blocked.status_code, blocked.data["code"]) == (409, "PAYMENT_IN_PROGRESS")
+    assert shipper.post(f"{base}/payments/", waiting).data["status"] == "APPROVED"
+    closed = d3.post(f"{base}/fare-items/", cost)
+    assert (closed.status_code, closed.data["code"]) == (409, "SETTLED")
+    bill = d3.get(f"{base}/settlement/").data
+    assert (bill["status"], bill["settlement_krw"], len(bill["fare_items"])) == ("COMPLETED", 130_000, 1)
+
+
 def test_1042_settles_332000(login, demo):
     """기획서 시나리오 4: 재매칭 → 계약 → 하차 → 대기료 승인 → 정산 332,000원 → 결제."""
     shipper, a = login("shipper"), login("a")
