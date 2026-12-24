@@ -19,7 +19,7 @@ from model.recommendation import ContractError
 from model.schedule import snapshot_lookup
 
 from .errors import Conflict, from_database
-from .models import MatchCandidate, Offer, Request, RequestRevision
+from .models import Driver, MatchCandidate, Offer, Request, RequestRevision
 from .recommend import preview_slots, shifts_for
 from .services import current_revision, db_now
 
@@ -257,13 +257,23 @@ def driver_offers(driver):
 
 @_translated
 def _respond(driver, offer_id, response):
+    def locked_lookup(request_id):
+        """일정을 읽기 전에 기사를 잠근다. 확인한 뒤 확정하기 전에 일정이 바뀌거나 지워지지 않는다."""
+        lookup = lookup_for(request_id)
+
+        def read(pickup, finish):
+            Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
+            return lookup(pickup, finish)
+
+        return read
+
     with _rules_connection() as conn:
         return rules.respond(
             conn,
             driver_id=driver.driver_id,
             offer_id=offer_id,
             response=response,
-            lookup_for=lookup_for,
+            lookup_for=locked_lookup,
             demo_at=demo_clock(),
         )
 

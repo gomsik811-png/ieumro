@@ -84,6 +84,11 @@ class Hub(models.Model):
         db_table = "hubs"
 
 
+class ActiveAvailability(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at=None)
+
+
 class Availability(models.Model):
     """기사가 등록한 운행 정보 한 건: 구간, 차량, 근무 시간, 상차지까지의 거리."""
 
@@ -98,6 +103,11 @@ class Availability(models.Model):
     approach_min = models.IntegerField(null=True)
     prefers_destination = models.BooleanField(null=True)
     data_mode = models.TextField()
+    deleted_at = models.DateTimeField(null=True)
+
+    # 지운 일정은 기본 조회에서 뺀다. 추천 이력에서 따라가는 조회는 지운 일정도 읽는다.
+    objects = ActiveAvailability()
+    with_deleted = models.Manager()
 
     class Meta:
         managed = False

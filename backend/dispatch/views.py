@@ -1,3 +1,5 @@
+import hashlib
+
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, connection, transaction
@@ -5,6 +7,7 @@ from django.db.models import F, OuterRef, Prefetch, Subquery
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
+from rest_framework.exceptions import ValidationError
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
@@ -49,7 +52,12 @@ def me_data(user):
     if role == "DRIVER":
         with connection.cursor() as cursor:
             cursor.execute("SELECT status FROM v_driver_status WHERE driver_id=%s", [person.driver_id])
-            data.update(accepting_calls=person.accepting_calls, driver_status=cursor.fetchone()[0])
+            data.update(
+                contact_phone=person.contact_phone,
+                approval_status=person.approval_status,
+                accepting_calls=person.accepting_calls,
+                driver_status=cursor.fetchone()[0],
+            )
     return data
 
 
@@ -317,11 +325,12 @@ class OfferRespondView(APIView):
 class DriverMeView(APIView):
     permission_classes = [IsDriver]
 
-    @extend_schema(tags=["기사"], summary="콜 받기 켜기·끄기", request=s.DriverUpdateSerializer, responses=s.MeSerializer)
+    @extend_schema(tags=["기사"], summary="콜 받기, 이름, 연락처 바꾸기", request=s.DriverUpdateSerializer, responses=s.MeSerializer)
     def patch(self, request):
         data = parse(s.DriverUpdateSerializer, request)
         Driver.objects.filter(pk=request.member.pk).update(**data)
-        offers.refresh_driver(request.member)
+        if "accepting_calls" in data:
+            offers.refresh_driver(request.member)
         return Response(me_data(request.user))
 
 
@@ -334,20 +343,39 @@ class AvailabilityView(APIView):
         return Response(s.AvailabilitySerializer(rows, many=True).data)
 
     @extend_schema(
-        tags=["기사"], summary="운행 정보 등록", request=s.AvailabilitySerializer, responses={201: s.AvailabilitySerializer}
+        tags=["기사"],
+        summary="운행 정보 등록",
+        request=s.AvailabilityCreateSerializer,
+        responses={201: s.AvailabilitySerializer, 200: s.AvailabilitySerializer, 409: s.ErrorSerializer},
     )
     def post(self, request):
-        data = parse(s.AvailabilitySerializer, request)
+        data = parse(s.AvailabilityCreateSerializer, request)
         check_hubs(data)
+        driver = request.member
+        availability_id = services.new_id("av")
         with transaction.atomic():
+            if submission_id := data.pop("submission_id", None):
+                Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
+                key = f"{driver.pk}\n{submission_id}".encode()
+                availability_id = f"av-{hashlib.sha256(key).hexdigest()[:32]}"
+                if done := Availability.with_deleted.filter(pk=availability_id).first():
+                    return Response(s.AvailabilitySerializer(done).data)
+            if "vehicle_id" in data:
+                vehicle = self.own_vehicle(driver, data.pop("vehicle_id"))
+            else:
+                vehicle = self.vehicle(driver, data.pop("vehicle"))
             row = Availability.objects.create(
-                availability_id=services.new_id("av"),
-                driver=request.member,
-                vehicle=self.vehicle(request.member, data.pop("vehicle")),
-                data_mode=request.member.data_mode,
-                **data,
+                availability_id=availability_id, driver=driver, vehicle=vehicle, data_mode=driver.data_mode, **data
             )
         return Response(s.AvailabilitySerializer(row).data, status=201)
+
+    @staticmethod
+    def own_vehicle(driver, vehicle_id):
+        mine = Availability.with_deleted.filter(driver=driver).values("vehicle_id")
+        vehicle = Vehicle.objects.filter(pk=vehicle_id).filter(pk__in=mine).first()
+        if vehicle is None:
+            raise ValidationError({"vehicle_id": ["등록한 내 차량을 골라 주세요."]})
+        return vehicle
 
     @staticmethod
     def vehicle(driver, data):
@@ -357,7 +385,8 @@ class AvailabilityView(APIView):
         )
         if created:
             return vehicle
-        others = Availability.objects.filter(vehicle=vehicle).exclude(driver=driver).exists()
+        # 일정을 지워도 차량의 등록자는 그대로다.
+        others = Availability.with_deleted.filter(vehicle=vehicle).exclude(driver=driver).exists()
         sent = {k: data[k] for k in ("capacity_volume_m3", *s.BAY_SIZES) if data.get(k) is not None}
         if (
             others
@@ -371,6 +400,47 @@ class AvailabilityView(APIView):
                 setattr(vehicle, k, sent[k])
             vehicle.save(update_fields=empty)
         return vehicle
+
+
+class AvailabilityDetailView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="운행 정보 수정",
+        description="바꿀 값만 보냅니다. 확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막고, 받은 추천 콜은 새 조건으로 다시 검사합니다.",
+        request=s.AvailabilityUpdateSerializer(partial=True),
+        responses={200: s.AvailabilitySerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def patch(self, request, availability_id):
+        with transaction.atomic():
+            row = services.lock_schedule(request.member, availability_id)
+            form = s.AvailabilityUpdateSerializer(row, data=request.data, partial=True)
+            form.is_valid(raise_exception=True)
+            hubs = ("origin_hub_id", "destination_hub_id")
+            check_hubs({k: form.validated_data.get(k, getattr(row, k)) for k in hubs})
+            for name, value in form.validated_data.items():
+                setattr(row, name, value)
+            row.save(update_fields=list(form.validated_data))
+        offers.refresh_driver(request.member)
+        return Response(s.AvailabilitySerializer(row).data)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="운행 정보 삭제",
+        description="확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막습니다. 이 일정으로 받은 추천 콜은 마감됩니다.",
+        responses={204: None, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def delete(self, request, availability_id):
+        gone = Availability.with_deleted.filter(driver=request.member, pk=availability_id).exclude(deleted_at=None)
+        if gone.exists():  # 응답을 못 받아 다시 보낸 요청
+            return Response(status=204)
+        with transaction.atomic():
+            row = services.lock_schedule(request.member, availability_id)
+            row.deleted_at = services.db_now()
+            row.save(update_fields=["deleted_at"])
+        offers.refresh_driver(request.member)
+        return Response(status=204)
 
 
 class CallListView(APIView):

@@ -24,6 +24,7 @@ urlpatterns = [
     path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
     path("driver/me/", v.DriverMeView.as_view()),
     path("driver/availability/", v.AvailabilityView.as_view()),
+    path("driver/availability/<str:availability_id>/", v.AvailabilityDetailView.as_view()),
     path("offers/", v.OfferListView.as_view()),
     path("offers/<str:offer_id>/respond/", v.OfferRespondView.as_view()),
     path("calls/", v.CallListView.as_view()),
