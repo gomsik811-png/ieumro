@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { useCalls } from '@/features/calls'
 import { useConnection } from '@/features/connection'
 import { useMe, useToggleCalling } from '@/features/session'
@@ -14,6 +15,7 @@ export function CallListPage() {
   const { online } = useConnection()
   const open = calls.data?.filter((call) => call.can_accept) ?? []
   const blocked = calls.data?.filter((call) => !call.can_accept) ?? []
+  const missing = blocked.some((call) => call.reasons.some((reason) => reason.code === 'MISSING_DATA'))
 
   return (
     <DriverPage title="콜 목록">
@@ -23,6 +25,14 @@ export function CallListPage() {
           action={<Button className="w-full" disabled={toggle.isPending || !online} onClick={() => toggle.mutate(true)}>콜 받기 켜기</Button>}
         >
           켜면 조건에 맞는 콜을 수락할 수 있습니다. 진행 중인 운송은 그대로 이어집니다.
+        </StatePanel>
+      )}
+      {missing && (
+        <StatePanel
+          title="운행 정보가 부족합니다"
+          action={<Button asChild className="w-full"><Link to="/driver/me/schedule/new">운행 일정 등록</Link></Button>}
+        >
+          근무 시간과 차량을 등록하면 조건에 맞는 콜을 받을 수 있습니다.
         </StatePanel>
       )}
       {calls.isPending && <Loading />}
