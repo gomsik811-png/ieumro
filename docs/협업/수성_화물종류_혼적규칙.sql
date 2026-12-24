@@ -1,0 +1,133 @@
+-- 이수성 | 화물 종류 목록과 혼적 규칙 초안 (이슈 #32) · 2026-12-24
+-- 설명: 수성_화물종류_혼적규칙_초안.md
+-- 상태: 초안. 팀 합의 전이며 서비스 DB에 적용하지 않는다.
+-- 승민_조건_카테고리_설계.sql 의 cargo_categories 를 만든 뒤 실행하는 것을 전제로 한다.
+-- 승민안의 INSERT 8행을 아래 14행으로 바꾼다.
+
+SET search_path = freight, public;
+
+DELETE FROM cargo_categories;
+INSERT INTO cargo_categories(code,name,default_condition,default_mixing,sort_order) VALUES
+    ('AMBIENT_FOOD','상온 식품',NULL,'REVIEW',1),
+    ('PRODUCE','상온 농산물',NULL,'REVIEW',2),
+    ('CHILLED_FOOD','냉장 식품','CHILLED','REVIEW',3),
+    ('FROZEN_FOOD','냉동식품','FROZEN','REVIEW',4),
+    ('SEAFOOD','수산물','CHILLED','REVIEW',5),
+    ('GENERAL','생활용품·잡화',NULL,'REVIEW',6),
+    ('APPLIANCE','가전·전자제품',NULL,'REVIEW',7),
+    ('FURNITURE','가구·대형 물품',NULL,'REVIEW',8),
+    ('MACHINERY','기계·금속 부품',NULL,'REVIEW',9),
+    ('BUILDING','건축자재',NULL,'REVIEW',10),
+    ('FEED_FERTILIZER','비료·사료',NULL,'REVIEW',11),
+    ('CHEMICAL','일반 화학제품',NULL,'REVIEW',12),
+    ('HAZARDOUS','위험물','HAZMAT','DENY',13),
+    ('OTHER','기타',NULL,'REVIEW',14);
+
+-- 105쌍(같은 종류끼리 포함)을 모두 적는다. 지금 confirm_route()는 행이 없으면 ALLOW가 아닌 것으로 보기 때문이다.
+-- 쌍은 C 정렬 순서. 주석은 판정을 정한 규칙 번호(초안 문서 3장).
+INSERT INTO cargo_compatibility(cargo_category_a,cargo_category_b,rule_version,decision) VALUES
+    ('AMBIENT_FOOD','AMBIENT_FOOD','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','PRODUCE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4
+    ('AMBIENT_FOOD','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('AMBIENT_FOOD','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('AMBIENT_FOOD','GENERAL','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','APPLIANCE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','FURNITURE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','MACHINERY','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','BUILDING','CARGO-v1','REVIEW'),  -- R8
+    ('AMBIENT_FOOD','FEED_FERTILIZER','CARGO-v1','DENY'),  -- R6
+    ('AMBIENT_FOOD','CHEMICAL','CARGO-v1','DENY'),  -- R5
+    ('AMBIENT_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('AMBIENT_FOOD','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('PRODUCE','PRODUCE','CARGO-v1','ALLOW'),
+    ('CHILLED_FOOD','PRODUCE','CARGO-v1','REVIEW'),  -- R4
+    ('FROZEN_FOOD','PRODUCE','CARGO-v1','DENY'),  -- R3
+    ('PRODUCE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('GENERAL','PRODUCE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','PRODUCE','CARGO-v1','ALLOW'),
+    ('FURNITURE','PRODUCE','CARGO-v1','ALLOW'),
+    ('MACHINERY','PRODUCE','CARGO-v1','ALLOW'),
+    ('BUILDING','PRODUCE','CARGO-v1','REVIEW'),  -- R8
+    ('FEED_FERTILIZER','PRODUCE','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','PRODUCE','CARGO-v1','DENY'),  -- R5
+    ('HAZARDOUS','PRODUCE','CARGO-v1','DENY'),  -- R1
+    ('OTHER','PRODUCE','CARGO-v1','REVIEW'),  -- R2
+    ('CHILLED_FOOD','CHILLED_FOOD','CARGO-v1','ALLOW'),
+    ('CHILLED_FOOD','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('CHILLED_FOOD','SEAFOOD','CARGO-v1','REVIEW'),  -- R7
+    ('CHILLED_FOOD','GENERAL','CARGO-v1','REVIEW'),  -- R4
+    ('APPLIANCE','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4
+    ('CHILLED_FOOD','FURNITURE','CARGO-v1','REVIEW'),  -- R4
+    ('CHILLED_FOOD','MACHINERY','CARGO-v1','REVIEW'),  -- R4
+    ('BUILDING','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4,R8
+    ('CHILLED_FOOD','FEED_FERTILIZER','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','CHILLED_FOOD','CARGO-v1','DENY'),  -- R5
+    ('CHILLED_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('CHILLED_FOOD','OTHER','CARGO-v1','REVIEW'),  -- R2,R4
+    ('FROZEN_FOOD','FROZEN_FOOD','CARGO-v1','ALLOW'),
+    ('FROZEN_FOOD','SEAFOOD','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','GENERAL','CARGO-v1','DENY'),  -- R3
+    ('APPLIANCE','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','FURNITURE','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','MACHINERY','CARGO-v1','DENY'),  -- R3
+    ('BUILDING','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('FEED_FERTILIZER','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3,R6
+    ('CHEMICAL','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3,R5
+    ('FROZEN_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1,R3
+    ('FROZEN_FOOD','OTHER','CARGO-v1','DENY'),  -- R3
+    ('SEAFOOD','SEAFOOD','CARGO-v1','ALLOW'),
+    ('GENERAL','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('APPLIANCE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('FURNITURE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('MACHINERY','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('BUILDING','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7,R8
+    ('FEED_FERTILIZER','SEAFOOD','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','SEAFOOD','CARGO-v1','DENY'),  -- R5
+    ('HAZARDOUS','SEAFOOD','CARGO-v1','DENY'),  -- R1
+    ('OTHER','SEAFOOD','CARGO-v1','REVIEW'),  -- R2,R4,R7
+    ('GENERAL','GENERAL','CARGO-v1','ALLOW'),
+    ('APPLIANCE','GENERAL','CARGO-v1','ALLOW'),
+    ('FURNITURE','GENERAL','CARGO-v1','ALLOW'),
+    ('GENERAL','MACHINERY','CARGO-v1','ALLOW'),
+    ('BUILDING','GENERAL','CARGO-v1','ALLOW'),
+    ('FEED_FERTILIZER','GENERAL','CARGO-v1','REVIEW'),  -- R10
+    ('CHEMICAL','GENERAL','CARGO-v1','ALLOW'),
+    ('GENERAL','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('GENERAL','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('APPLIANCE','APPLIANCE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','FURNITURE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','MACHINERY','CARGO-v1','REVIEW'),  -- R9
+    ('APPLIANCE','BUILDING','CARGO-v1','REVIEW'),  -- R8
+    ('APPLIANCE','FEED_FERTILIZER','CARGO-v1','REVIEW'),  -- R10
+    ('APPLIANCE','CHEMICAL','CARGO-v1','ALLOW'),
+    ('APPLIANCE','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('APPLIANCE','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('FURNITURE','FURNITURE','CARGO-v1','ALLOW'),
+    ('FURNITURE','MACHINERY','CARGO-v1','REVIEW'),  -- R9
+    ('BUILDING','FURNITURE','CARGO-v1','REVIEW'),  -- R8
+    ('FEED_FERTILIZER','FURNITURE','CARGO-v1','REVIEW'),  -- R10
+    ('CHEMICAL','FURNITURE','CARGO-v1','REVIEW'),  -- R10
+    ('FURNITURE','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('FURNITURE','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('MACHINERY','MACHINERY','CARGO-v1','ALLOW'),
+    ('BUILDING','MACHINERY','CARGO-v1','ALLOW'),
+    ('FEED_FERTILIZER','MACHINERY','CARGO-v1','ALLOW'),
+    ('CHEMICAL','MACHINERY','CARGO-v1','ALLOW'),
+    ('HAZARDOUS','MACHINERY','CARGO-v1','DENY'),  -- R1
+    ('MACHINERY','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('BUILDING','BUILDING','CARGO-v1','ALLOW'),
+    ('BUILDING','FEED_FERTILIZER','CARGO-v1','ALLOW'),
+    ('BUILDING','CHEMICAL','CARGO-v1','ALLOW'),
+    ('BUILDING','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('BUILDING','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('FEED_FERTILIZER','FEED_FERTILIZER','CARGO-v1','ALLOW'),
+    ('CHEMICAL','FEED_FERTILIZER','CARGO-v1','REVIEW'),  -- R10
+    ('FEED_FERTILIZER','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('FEED_FERTILIZER','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('CHEMICAL','CHEMICAL','CARGO-v1','ALLOW'),
+    ('CHEMICAL','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('CHEMICAL','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('HAZARDOUS','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('HAZARDOUS','OTHER','CARGO-v1','DENY'),  -- R1
+    ('OTHER','OTHER','CARGO-v1','REVIEW');  -- R2
