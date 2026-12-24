@@ -280,9 +280,10 @@ class CallSerializer(OrderSerializer):
 
 
 BAY_SIZES = ("cargo_bay_length_m", "cargo_bay_width_m", "cargo_bay_height_m")
+DOOR_SIZES = ("door_width_m", "door_height_m")
 
 
-def bay_field(name):
+def bay_field(name, part="적재함 안쪽", together="세 값"):
     # 상한은 cm나 mm로 잘못 보낸 값을 막는다.
     return serializers.DecimalField(
         8,
@@ -291,7 +292,7 @@ def bay_field(name):
         allow_null=True,
         min_value=Decimal("0.001"),
         max_value=Decimal(30),
-        help_text=f"적재함 안쪽의 {name}(m). 세 값을 함께 보낸다",
+        help_text=f"{part}의 {name}(m). {together}을 함께 보낸다",
     )
 
 
@@ -311,15 +312,20 @@ class VehicleSerializer(serializers.ModelSerializer):
     cargo_bay_length_m = bay_field("길이")
     cargo_bay_width_m = bay_field("너비")
     cargo_bay_height_m = bay_field("높이")
+    door_width_m = bay_field("너비", "적재함 문", "두 값")
+    door_height_m = bay_field("높이", "적재함 문", "두 값")
 
     class Meta:
         model = Vehicle
-        fields = ["vehicle_id", "plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES]
+        fields = ["vehicle_id", "plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES, *DOOR_SIZES]
 
     def validate(self, data):
         missing = [name for name in BAY_SIZES if data.get(name) is None]
         if 0 < len(missing) < len(BAY_SIZES):
             raise serializers.ValidationError(dict.fromkeys(missing, "길이, 너비, 높이를 모두 입력해 주세요."))
+        missing = [name for name in DOOR_SIZES if data.get(name) is None]
+        if len(missing) == 1:
+            raise serializers.ValidationError(dict.fromkeys(missing, "문의 너비와 높이를 모두 입력해 주세요."))
         return data
 
 
@@ -384,6 +390,35 @@ class AvailabilityUpdateSerializer(AvailabilitySerializer):
         return super().validate(data)
 
 
+class AddOnSegmentSerializer(serializers.Serializer):
+    from_hub = serializers.CharField()
+    to_hub = serializers.CharField()
+    before_weight_kg = serializers.IntegerField(help_text="지금 실을 무게")
+    after_weight_kg = serializers.IntegerField(help_text="이 화물까지 실은 무게")
+
+
+class AddOnSerializer(serializers.Serializer):
+    trip_id = serializers.CharField()
+    additional_profit_krw = serializers.IntegerField(help_text="추가 순수익 = 운임 - 예상 운행 비용")
+    additional_cost_krw = serializers.IntegerField(help_text="예상 운행 비용. 화주가 승인하는 추가 비용과 다르다")
+    detour_min = serializers.IntegerField(help_text="운행이 끝나는 시각이 늦어지는 시간")
+    delivery_slack_min = serializers.IntegerField(help_text="함께 실은 뒤 기존 화물의 배송 마감까지 남는 가장 짧은 시간")
+    load_at = serializers.DateTimeField(help_text="이 화물의 예상 상차 시작 시각")
+    trip_ends_at = serializers.DateTimeField(help_text="함께 실었을 때 운행이 끝나는 시각")
+    segments = AddOnSegmentSerializer(many=True, help_text="구간별 실은 무게. 방문 순서")
+
+
+class AddOnSearchSerializer(serializers.Serializer):
+    submission_id = serializers.CharField(
+        max_length=100, required=False, help_text="화면이 만든 번호. 같은 번호로 다시 보내면 다시 찾지 않는다"
+    )
+
+
+class AddOnResultSerializer(serializers.Serializer):
+    trip_id = serializers.CharField()
+    offer_count = serializers.IntegerField(help_text="지금 받을 수 있는 혼적 제안 수. 내용은 GET /offers/?trip_id=로 본다")
+
+
 class OfferSerializer(serializers.Serializer):
     """추천 콜. 요청의 공통 모양에 제안 정보와 fit을 더한다. 점수, 등급, 추천 이유, 공개 시각은 보내지 않는다."""
 
@@ -392,6 +427,7 @@ class OfferSerializer(serializers.Serializer):
     cancel_reason = serializers.CharField(allow_null=True, help_text="CANCELLED일 때의 이유. 예: TAKEN")
     expires_at = serializers.DateTimeField(help_text="응답 기한")
     fit = FitSerializer()
+    add_on = AddOnSerializer(required=False, help_text="혼적 제안에만 있다")
 
     def to_representation(self, offer):
         return {**OrderSerializer(offer.order).data, **super().to_representation(offer)}

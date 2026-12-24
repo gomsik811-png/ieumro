@@ -8,13 +8,14 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
 
-from dispatch import proofs, services
+from dispatch import add_ons, proofs, services
 from dispatch.models import (
     Availability,
     CargoItem,
     DeliveryProof,
     Driver,
     Hub,
+    Offer,
     Request,
     RequestRevision,
     Shipper,
@@ -25,6 +26,22 @@ from dispatch.models import (
 DATA = Path(__file__).resolve().parents[2] / "demo"
 CSV_DATE = date(2026, 12, 24)
 MARKETS = {"DJ", "GJ"}
+# 기획서 시나리오 6. 서울·천안·대구는 정한 거점이 없어 주소와 좌표가 없는 가상 거점을 쓴다.
+ADD_ON_HUBS = {"SE": "서울", "CA": "천안", "DG": "대구"}
+ADD_ON_LEGS = [("CA", 90, 80), ("DJ", 75, 60), ("DG", 150, 120), ("BS", 110, 90)]
+# 요청, 상차지, 하차지, 중량, 상차 시작, 상차 마감, 배송 마감, 운임, 종류
+ADD_ON_ORDERS = [
+    ("1051", "SE", "BS", 2000, "08:00", "08:30", "16:00", 230000, "AMBIENT_FOOD"),
+    ("1052", "CA", "DG", 1000, "09:30", "10:30", "14:30", 130000, "AMBIENT_FOOD"),
+    ("1053", "DJ", "BS", 1500, "10:30", "11:30", "16:00", 150000, "AMBIENT_FOOD"),
+]
+ADD_ON_REQUESTS = [
+    ("1061", "CA", "DG", 500, "09:00", "12:00", "18:00", 80000, "AMBIENT_FOOD"),
+    ("1062", "DG", "BS", 1000, "12:00", "15:00", "18:00", 60000, "AMBIENT_FOOD"),
+    ("1063", "CA", "DG", 501, "09:00", "12:00", "18:00", 82000, "AMBIENT_FOOD"),
+    ("1064", "DG", "DJ", 300, "12:00", "15:00", "18:00", 50000, "AMBIENT_FOOD"),
+    ("1065", "DJ", "BS", 200, "10:00", "13:00", "18:00", 40000, "CHEMICAL"),
+]
 PREFERENCES = {"1": True, "0": False, "": None}  # 빈칸은 비선호가 아니라 미설정
 
 
@@ -40,11 +57,15 @@ class Command(BaseCommand):
         parser.add_argument("--date", type=date.fromisoformat, default=CSV_DATE, help="시연일. 기본값 2026-12-24")
         parser.add_argument("--reset", action="store_true", help="업무 데이터를 모두 지우고 다시 넣는다. 되돌릴 수 없다.")
 
+        parser.add_argument("--add-ons", action="store_true", help="혼적 시연(시나리오 6)의 기사 G, 운행 1건, 요청 8건도 넣는다.")
+
     def handle(self, *args, **options):
         if settings.DATA_MODE != "DEMO":
             raise CommandError("DATA_MODE가 DEMO일 때만 실행할 수 있습니다.")
         if not settings.DEMO_PASSWORD:
             raise CommandError(".env의 DEMO_PASSWORD를 입력하세요.")
+        if options["add_ons"] and options["date"] <= timezone.localdate():
+            raise CommandError("혼적 시연은 출발 전 운행이 필요합니다. --date에 내일 이후를 적으세요.")
         self.shift = options["date"] - CSV_DATE
         with transaction.atomic():
             if options["reset"]:
@@ -52,7 +73,11 @@ class Command(BaseCommand):
             elif Request.objects.filter(request_id__in=["1041", "1042", "1043"]).exists():
                 raise CommandError("이미 시연 자료가 있습니다. 처음부터 다시 넣으려면 --reset을 붙이세요.")
             self.seed()
+            if options["add_ons"]:
+                self.seed_add_ons()
         self.stdout.write(f"시연일 {options['date']}. 화주 shipper, 기사 d1 d3 a b c d e f 계정을 만들었습니다.")
+        if options["add_ons"]:
+            self.stdout.write("혼적 시연: 기사 g, 추가 요청의 화주 shipper2 계정을 만들었습니다.")
         if options["date"] <= timezone.localdate():
             self.stdout.write(self.style.WARNING("시연일이 오늘이거나 지났습니다. 지난 상차 시각의 콜은 수락할 수 없습니다."))
 
@@ -167,3 +192,59 @@ class Command(BaseCommand):
                 cargo_category="식품",
                 weight_kg=int(row["weight_kg"]),
             )
+
+    def seed_add_ons(self):
+        """확정된 주문 3건의 운행을 실제 수락과 같은 함수로 만들고, 함께 실을 수 있는지 볼 요청 5건을 넣는다."""
+        for key, name in ADD_ON_HUBS.items():
+            Hub.objects.create(
+                hub_id=key, hub_type="WAREHOUSE", name=f"{name} 가상 거점", address=f"{name} (가상)", area=name, data_mode="DEMO"
+            )
+        driver = Driver.objects.create(
+            driver_id="G", display_name="기사 G", account_id=self.user("g"),
+            accepting_calls=True, approval_status="APPROVED", data_mode="DEMO",
+        )  # fmt: skip
+        vehicle = Vehicle.objects.create(
+            vehicle_id="V-G", plate_no="시연09가0009", vehicle_type="DRY", capacity_kg=5000, capacity_volume_m3=30,
+            cargo_bay_length_m=7, cargo_bay_width_m="2.3", cargo_bay_height_m="2.3",
+            door_width_m="2.2", door_height_m="2.1",
+        )  # fmt: skip
+        Availability.objects.create(
+            availability_id="AV-G", driver=driver, vehicle=vehicle, origin_hub_id="SE", destination_hub_id="BS",
+            available_from=self.clock("07:00"), available_to=self.clock("18:00"),
+            deadhead_km=5, approach_min=10, data_mode="DEMO",
+        )  # fmt: skip
+        first, *others = ADD_ON_ORDERS
+        shipper = Shipper.objects.get(pk="S1")
+        self.add_on_request(shipper, *first)
+        assignment, _ = services.accept_call(first[0], driver, legs=ADD_ON_LEGS)
+        for row in others:
+            self.add_on_request(shipper, *row)
+            add_ons.find(assignment.trip_id, driver)
+            offer = Offer.objects.get(request_id=row[0], response="PENDING")
+            add_ons.respond(driver, offer.offer_id, "ACCEPTED")
+        other = Shipper.objects.create(shipper_id="S2", display_name="시연 화주 2", account_id=self.user("shipper2"))
+        for row in ADD_ON_REQUESTS:
+            self.add_on_request(other, *row)
+
+    def clock(self, text):
+        return self.at(f"{CSV_DATE}T{text}:00+09:00")
+
+    def add_on_request(self, shipper, key, origin, destination, kg, start, latest, deadline, fare, category):
+        hubs = ["SE", *(hub for hub, _, _ in ADD_ON_LEGS)]
+        between = ADD_ON_LEGS[hubs.index(origin) : hubs.index(destination)]
+        if not between:  # 반대 방향
+            between = ADD_ON_LEGS[hubs.index(destination) : hubs.index(origin)]
+        cargo = {"cargo_category": "화학제품" if category == "CHEMICAL" else "식품", "weight_kg": kg}
+        boxes = kg // 100
+        request = Request.objects.create(request_id=key, shipper=shipper, data_mode="DEMO")
+        RequestRevision.objects.create(
+            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type="DRY",
+            volume_m3=boxes / 2, preferred_at=self.clock(start), selected_pickup_at=self.clock(start),
+            latest_at=self.clock(latest), delivery_deadline_at=self.clock(deadline), step_min=30,
+            load_min=15, unload_min=15, drive_min=sum(m for _, _, m in between), route_km=sum(km for _, km, _ in between),
+            fare_krw=fare, time_source="DEMO", dispatch_mode="DIRECT", allow_consolidation=True, **cargo,
+        )  # fmt: skip
+        CargoItem.objects.create(
+            cargo_item_id=services.new_id("cargo"), request=request, revision=1, category_id=category,
+            quantity=boxes, volume_m3=boxes / 2, length_m=1, width_m=1, height_m="0.5", **cargo,
+        )  # fmt: skip
