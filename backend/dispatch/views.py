@@ -1,7 +1,7 @@
 from django.conf import settings
 from django.contrib.auth.models import User
 from django.db import IntegrityError, connection, transaction
-from django.db.models import F, Prefetch
+from django.db.models import F, OuterRef, Prefetch, Subquery
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
@@ -28,6 +28,7 @@ from .models import (
     Request,
     RequestRevision,
     Shipper,
+    TransportEvent,
     Vehicle,
 )
 from .permissions import IsDriver, IsMember, IsShipper, account_id, member
@@ -426,8 +427,14 @@ class CallAcceptView(APIView):
         return Response(one_assignment(request, assignment.assignment_id), status=201 if created else 200)
 
 
+def event_time(event_type):
+    events = TransportEvent.objects.filter(assignment=OuterRef("pk"), event_type=event_type).order_by("occurred_at")
+    return Subquery(events.values("occurred_at")[:1])
+
+
 def my_assignments(request):
     rows = with_signing(Assignment.objects.select_related("request", "driver", "vehicle")).prefetch_related("proofs")
+    rows = rows.annotate(loaded_at=event_time("LOADED"), in_transit_at=event_time("IN_TRANSIT"))
     if request.role == "DRIVER":
         return rows.filter(driver=request.member)
     return rows.filter(request__shipper=request.member)
