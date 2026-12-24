@@ -14,6 +14,7 @@ from .errors import Conflict
 from .lanes import LANES
 from .models import (
     Assignment,
+    Availability,
     CargoItem,
     Contract,
     ContractSignature,
@@ -29,6 +30,20 @@ from .models import (
 
 def new_id(prefix):
     return f"{prefix}-{uuid.uuid4().hex}"
+
+
+def lock_schedule(driver, availability_id):
+    """고치거나 지울 일정을 잠가 돌려준다. 수락도 기사를 먼저 잠그므로 확정과 동시에 바뀌지 않는다."""
+    type(driver).objects.select_for_update(no_key=True).get(pk=driver.pk)
+    row = Availability.objects.select_for_update().filter(driver=driver, pk=availability_id).first()
+    if row is None:
+        raise Conflict("SCHEDULE_NOT_FOUND", "운행 일정을 찾을 수 없습니다.", status=404)
+    busy = Trip.objects.filter(
+        driver=driver, vehicle_id=row.vehicle_id, reserved_from__lt=row.available_to, reserved_to__gt=row.available_from
+    )
+    if busy.exclude(status="COMPLETED").exists():
+        raise Conflict("SCHEDULE_IN_USE", "확정된 배차가 있어 바꿀 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.")
+    return row
 
 
 def _one(sql, params):

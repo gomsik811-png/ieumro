@@ -54,6 +54,8 @@ class MeSerializer(serializers.Serializer):
     username = serializers.CharField()
     role = serializers.ChoiceField(ROLES)
     display_name = serializers.CharField()
+    contact_phone = serializers.CharField(required=False, allow_null=True, help_text="기사에게만 있음")
+    approval_status = serializers.CharField(required=False, help_text="PENDING, APPROVED, SUSPENDED. 기사에게만 있음")
     accepting_calls = serializers.BooleanField(required=False, help_text="기사에게만 있음")
     driver_status = serializers.CharField(required=False, help_text="OFF, READY, RESERVED, DRIVING. 기사에게만 있음")
 
@@ -293,6 +295,7 @@ def bay_field(name):
 
 
 class VehicleSerializer(serializers.ModelSerializer):
+    vehicle_id = serializers.CharField(read_only=True)
     plate_no = serializers.CharField(max_length=20)
     vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
     capacity_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
@@ -310,7 +313,7 @@ class VehicleSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Vehicle
-        fields = ["plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES]
+        fields = ["vehicle_id", "plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES]
 
     def validate(self, data):
         missing = [name for name in BAY_SIZES if data.get(name) is None]
@@ -343,9 +346,41 @@ class AvailabilitySerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, data):
-        if data["available_from"] >= data["available_to"]:
+        start, end = (data.get(k, getattr(self.instance, k, None)) for k in ("available_from", "available_to"))
+        if start >= end:
             raise serializers.ValidationError({"available_to": "근무 시작보다 늦어야 합니다."})
         return data
+
+
+class AvailabilityCreateSerializer(AvailabilitySerializer):
+    vehicle = VehicleSerializer(required=False, help_text="새 차량. vehicle_id와 둘 중 하나만 보낸다")
+    vehicle_id = serializers.CharField(required=False, help_text="이미 등록한 내 차량")
+    submission_id = serializers.CharField(
+        max_length=100, required=False, help_text="화면이 만든 번호. 같은 번호로 다시 보내면 처음 등록한 일정을 돌려준다"
+    )
+
+    class Meta(AvailabilitySerializer.Meta):
+        fields = [*AvailabilitySerializer.Meta.fields, "vehicle_id", "submission_id"]
+
+    def validate(self, data):
+        if ("vehicle" in data) == ("vehicle_id" in data):
+            raise serializers.ValidationError({"vehicle": "새 차량과 등록한 차량 중 하나만 보내 주세요."})
+        return super().validate(data)
+
+
+class AvailabilityUpdateSerializer(AvailabilitySerializer):
+    """바꿀 값만 보낸다. 추천 이력이 일정과 차량을 함께 가리키므로 차량은 바꾸지 않는다."""
+
+    vehicle = None
+
+    class Meta(AvailabilitySerializer.Meta):
+        fields = [f for f in AvailabilitySerializer.Meta.fields if f != "vehicle"]
+
+    def validate(self, data):
+        if sent := {"vehicle", "vehicle_id"} & set(self.initial_data):
+            message = "차량은 바꿀 수 없습니다. 일정을 지우고 새로 등록해 주세요."
+            raise serializers.ValidationError(dict.fromkeys(sent, message))
+        return super().validate(data)
 
 
 class OfferSerializer(serializers.Serializer):
@@ -375,7 +410,16 @@ class RejectedSerializer(serializers.Serializer):
 
 
 class DriverUpdateSerializer(serializers.Serializer):
-    accepting_calls = serializers.BooleanField()
+    """바꿀 값만 보낸다."""
+
+    accepting_calls = serializers.BooleanField(required=False)
+    display_name = serializers.CharField(max_length=50, required=False)
+    contact_phone = serializers.CharField(max_length=20, required=False, allow_null=True, help_text="null이면 지운다")
+
+    def validate(self, data):
+        if not data:
+            raise serializers.ValidationError("바꿀 값을 보내 주세요.")
+        return data
 
 
 class ProofSerializer(serializers.Serializer):

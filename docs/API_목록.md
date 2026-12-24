@@ -48,7 +48,7 @@
 | POST | `/api/auth/login/` | 누구나 | `access`(30분)와 `refresh`(7일) 발급 |
 | POST | `/api/auth/refresh/` | 누구나 | 새 토큰 발급. 쓴 `refresh`는 다시 쓸 수 없으므로 새 값으로 교체 |
 | POST | `/api/auth/logout/` | 회원 | `refresh` 차단 |
-| GET | `/api/me/` | 회원 | 역할, 이름. 기사는 콜 받기 여부와 상태 포함 |
+| GET | `/api/me/` | 회원 | 역할, 이름. 기사는 연락처, 승인 상태, 콜 받기 여부와 상태 포함 |
 
 아이디 중복 확인은 쓸 수 있으면 `{"available": true}`, 이미 있으면 200과 아래 값을 보냅니다. 형식이 틀리면 가입과 같은 400 `INVALID_INPUT`, 너무 자주 부르면 429 `THROTTLED`입니다. 대소문자는 구분합니다.
 
@@ -202,9 +202,11 @@
 
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
-| PATCH | `/api/driver/me/` | 콜 받기 켜기·끄기 |
+| PATCH | `/api/driver/me/` | 콜 받기(`accepting_calls`), 이름(`display_name`), 연락처(`contact_phone`) 바꾸기. 바꿀 값만 보냄 |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
+| PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |
+| DELETE | `/api/driver/availability/{일정 번호}/` | 운행 정보 삭제. 성공하면 204 |
 | GET | `/api/offers/` | 나에게 공개된 추천 콜. 최근 10분 안에 마감된 콜도 포함 |
 | POST | `/api/offers/{제안 번호}/respond/` | 추천 콜 수락, 거절 |
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
@@ -216,6 +218,16 @@
 | --- | --- |
 | `capacity_volume_m3` | 적재 부피(m³) |
 | `cargo_bay_length_m`, `cargo_bay_width_m`, `cargo_bay_height_m` | 적재함 안쪽의 길이, 너비, 높이. **화물 크기(cm)와 달리 m**이며 소수 셋째 자리, 30m까지. 셋을 함께 보냄 |
+
+이미 등록한 내 차량은 `vehicle` 대신 `vehicle_id`만 보내면 됩니다. `vehicle_id`는 운행 정보 응답의 `vehicle` 안에 있습니다. 둘 중 하나만 보냅니다. 등록할 때 `submission_id`(선택)를 함께 보내면 같은 번호로 다시 보내도 한 건만 등록되고, 두 번째부터는 200과 처음 등록한 일정이 옵니다.
+
+수정과 삭제의 규칙입니다.
+
+- 아직 끝나지 않은 배차와 시간·차량이 겹치는 일정은 409 `SCHEDULE_IN_USE`로 막습니다. 운송을 마치면 다시 바꿀 수 있습니다.
+- 차량은 바꿀 수 없습니다. 일정을 지우고 새로 등록합니다. `vehicle`이나 `vehicle_id`를 보내면 400입니다.
+- 바꾸거나 지우면 이 일정으로 받은 추천 콜을 다시 검사해, 조건이 맞지 않는 콜은 `INELIGIBLE`로 마감합니다.
+- 내 일정이 아니거나 이미 지운 일정을 수정하면 404 `SCHEDULE_NOT_FOUND`입니다. 같은 삭제를 다시 보내면 204입니다.
+- 삭제한 일정은 추천 이력 때문에 DB에 남기고 목록과 후보에서만 뺍니다. 차량번호의 등록자도 그대로입니다.
 
 적재함 크기는 지금 저장하고 돌려주기만 합니다. 화물 크기와 비교하는 검사는 기준이 정해진 뒤 추가합니다(#31). 적재 부피도 적재함 크기로 계산하지 않으므로 따로 보냅니다.
 
