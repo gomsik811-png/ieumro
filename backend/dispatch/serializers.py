@@ -253,6 +253,22 @@ class CallSerializer(OrderSerializer):
     fit = FitSerializer(allow_null=True, help_text="이 구간의 운행 정보가 없으면 null")
 
 
+BAY_SIZES = ("cargo_bay_length_m", "cargo_bay_width_m", "cargo_bay_height_m")
+
+
+def bay_field(name):
+    # 상한은 cm나 mm로 잘못 보낸 값을 막는다.
+    return serializers.DecimalField(
+        8,
+        3,
+        required=False,
+        allow_null=True,
+        min_value=Decimal("0.001"),
+        max_value=Decimal(30),
+        help_text=f"적재함 안쪽의 {name}(m). 세 값을 함께 보낸다",
+    )
+
+
 class VehicleSerializer(serializers.ModelSerializer):
     plate_no = serializers.CharField(max_length=20)
     vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
@@ -265,10 +281,19 @@ class VehicleSerializer(serializers.ModelSerializer):
         min_value=Decimal("0.0001"),
         help_text="적재 부피. 비어 있으면 부피를 입력한 화물을 받을 수 없다",
     )
+    cargo_bay_length_m = bay_field("길이")
+    cargo_bay_width_m = bay_field("너비")
+    cargo_bay_height_m = bay_field("높이")
 
     class Meta:
         model = Vehicle
-        fields = ["plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3"]
+        fields = ["plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES]
+
+    def validate(self, data):
+        missing = [name for name in BAY_SIZES if data.get(name) is None]
+        if 0 < len(missing) < len(BAY_SIZES):
+            raise serializers.ValidationError(dict.fromkeys(missing, "길이, 너비, 높이를 모두 입력해 주세요."))
+        return data
 
 
 class AvailabilitySerializer(serializers.ModelSerializer):
