@@ -1,6 +1,7 @@
 """혼적(기획서 시나리오 6): 함께 실을 화물 찾기, 보기, 수락. 기존 화물의 약속과 계약은 그대로 지킨다."""
 
 import json
+from datetime import timedelta
 
 import pytest
 from django.core.management import call_command
@@ -111,6 +112,18 @@ def test_add_ons_stay_out_of_the_call_list(g, scenario):
     text = json.dumps(offers_of(g, scenario), default=str)
     for hidden in ("시연 화주", "1051", "1052", "1053", "230000", "rank", "score", "grade"):
         assert hidden not in text
+
+
+def test_planned_wait_is_kept(g, scenario, monkeypatch):
+    """대전에서 30분 더 쉬기로 한 운행이면 1061을 실을 때 부산 하차가 16:05라 마감을 넘긴다."""
+    original = add_ons.Route.__init__
+
+    def with_rest(self, trip):
+        original(self, trip)
+        self.stops[2]["planned_departure_at"] += timedelta(minutes=30)
+
+    monkeypatch.setattr(add_ons.Route, "__init__", with_rest)
+    assert search(g, scenario).data["offer_count"] == 0
 
 
 def test_accept_twice_and_reject(g, scenario):

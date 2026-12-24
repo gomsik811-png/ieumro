@@ -410,7 +410,7 @@ class AddOnSerializer(serializers.Serializer):
 
 class AddOnSearchSerializer(serializers.Serializer):
     submission_id = serializers.CharField(
-        max_length=100, required=False, help_text="화면이 만든 번호. 같은 번호로 다시 보내면 다시 찾지 않는다"
+        max_length=100, required=False, help_text="화면이 만든 번호. 같은 번호로 다시 보내면 다시 찾지 않는다. 처음에 검사할 요청이 없었으면 다시 찾는다"
     )
 
 

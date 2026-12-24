@@ -308,7 +308,7 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 
 ### 함께 실을 화물 (혼적)
 
-1. `POST /api/trips/{운행 번호}/add-ons/`로 찾습니다. `submission_id`(선택)가 같으면 다시 찾지 않습니다. 응답은 `trip_id`와 `offer_count`이고, 앞서 찾은 제안은 마감됩니다.
+1. `POST /api/trips/{운행 번호}/add-ons/`로 찾습니다. `submission_id`(선택)가 같으면 다시 찾지 않습니다. 처음에 검사할 요청이 하나도 없었으면 다시 찾습니다. 응답은 `trip_id`와 `offer_count`이고, 앞서 찾은 제안은 마감됩니다.
 2. `GET /api/offers/?trip_id=`로 봅니다. 조회만으로는 제안이 생기지 않습니다. 추천 콜 목록(`/api/offers/`)에는 섞이지 않습니다.
 3. `POST /api/offers/{제안 번호}/respond/`로 수락하거나 거절합니다. 응답 모양은 추천 콜과 같습니다. 수락하면 남은 제안은 `STALE_ROUTE`로 마감되므로 다시 찾습니다.
 

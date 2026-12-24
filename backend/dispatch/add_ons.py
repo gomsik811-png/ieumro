@@ -83,7 +83,7 @@ class Route:
         self.trip = trip
         key = [trip.trip_id, trip.current_route_revision]
         self.stops = _rows(
-            "SELECT stop_seq, hub_id, planned_arrival_at FROM trip_stops"
+            "SELECT stop_seq, hub_id, planned_arrival_at, planned_departure_at FROM trip_stops"
             " WHERE trip_id=%s AND route_revision=%s ORDER BY stop_seq",
             key,
         )
@@ -155,7 +155,10 @@ class Route:
             "has_overlap": False,  # 확정된 운행끼리는 DB가 겹치지 않게 막는다.
             "next_pickup_at": upcoming and _time(upcoming.reserved_from),
             "transfer_min": 0 if upcoming else None,
-            "stops": [{"hub_id": x["hub_id"]} for x in self.stops],
+            # 휴식처럼 일부러 기다리는 시간이 있으면 그보다 일찍 출발하는 것으로 계산하지 않는다.
+            "stops": [
+                {"hub_id": x["hub_id"], "planned_departure_at": _time(x["planned_departure_at"])} for x in self.stops
+            ],
             "segments": [
                 {"segment_min": x["segment_min"], "segment_km": _number(x["segment_km"])} for x in self.segments
             ],
@@ -283,7 +286,7 @@ def expire():
 def find(trip_id, driver, submission_id=None):
     """함께 실을 화물을 새로 찾아 제안을 만든다. 앞서 찾은 제안은 닫는다. 보낸 제안 수를 돌려준다.
 
-    submission_id가 같으면 다시 찾지 않는다.
+    submission_id가 같으면 다시 찾지 않는다. 처음에 검사한 요청이 하나도 없었으면 남긴 기록이 없어 다시 찾는다.
     """
     trip = _own_trip(trip_id, driver)
     key = f"{trip_id}\n{submission_id}" if submission_id else new_id("search")
