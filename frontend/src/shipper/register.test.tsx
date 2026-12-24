@@ -74,11 +74,11 @@ it('자동 추천의 등록 전 미리보기는 등록하지 않고 0명과 후�
     http.post('*/api/requests/slots/preview/', async ({request}) => {
       sent.push((await request.json()) as RequestCreate)
       const slots = [0,1,2].map((eligible_count, i)=>({
-        pickup_at: `2026-12-24T${i===2?'11:00':i===1?'10:30':'10:00'}:00+09:00`,
-        expected_unload_at: '2026-12-24T15:00:00+09:00', eligible_count,
+        pickup_at: `${TOMORROW}T${i===2?'11:00':i===1?'10:30':'10:00'}:00+09:00`,
+        expected_unload_at: `${TOMORROW}T15:00:00+09:00`, eligible_count,
         reason_codes: eligible_count ? [] : ['TOO_EARLY'],
       }))
-      return HttpResponse.json({evaluated_at:'2026-12-23T10:00:00+09:00',selected_pickup_at:slots[0]!.pickup_at,slots})
+      return HttpResponse.json({evaluated_at:new Date().toISOString(),selected_pickup_at:slots[0]!.pickup_at,slots})
     }),
     http.post('*/api/requests/', () => { throw new Error('preview must not register') }),
   )
