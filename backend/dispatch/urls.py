@@ -9,11 +9,13 @@ refresh = extend_schema_view(post=extend_schema(tags=["회원"], summary="토큰
 
 urlpatterns = [
     path("auth/signup/", v.SignupView.as_view()),
+    path("auth/username-check/", v.UsernameCheckView.as_view()),
     path("auth/login/", login.as_view()),
     path("auth/refresh/", refresh.as_view()),
     path("auth/logout/", v.LogoutView.as_view()),
     path("me/", v.MeView.as_view()),
     path("hubs/", v.HubListView.as_view()),
+    path("cargo-categories/", v.CargoCategoryListView.as_view()),
     path("requests/", v.RequestListView.as_view()),
     path("requests/slots/preview/", v.RequestSlotsPreviewView.as_view()),
     path("requests/<str:request_id>/", v.RequestDetailView.as_view()),

@@ -46,6 +46,10 @@ class Vehicle(models.Model):
     vehicle_type = models.TextField()
     capacity_kg = models.IntegerField()
     capacity_volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+    # 적재함 안쪽의 크기
+    cargo_bay_length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    cargo_bay_width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    cargo_bay_height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
 
     class Meta:
         managed = False
@@ -113,6 +117,15 @@ class Request(models.Model):
         db_table = "requests"
 
 
+class RequestRevisionQuerySet(models.QuerySet):
+    def with_order(self):
+        """OrderSerializer로 보낼 때 필요한 거점과 화물 종류 코드를 함께 읽는다."""
+        item = CargoItem.objects.filter(request_id=models.OuterRef("request_id"), revision=models.OuterRef("revision"))
+        return self.select_related("request", "origin_hub", "destination_hub").annotate(
+            category_code=models.Subquery(item.order_by("cargo_item_id").values("category_id")[:1])
+        )
+
+
 class RequestRevision(models.Model):
     pk = models.CompositePrimaryKey("request_id", "revision")
     request = models.ForeignKey(Request, ONE, related_name="revisions")
@@ -139,6 +152,8 @@ class RequestRevision(models.Model):
     submission_id = models.TextField(null=True)
     created_at = models.DateTimeField(db_default=Now())
 
+    objects = RequestRevisionQuerySet.as_manager()
+
     class Meta:
         managed = False
         db_table = "request_revisions"
@@ -156,6 +171,19 @@ class RequestRevision(models.Model):
         return round(self.fare_krw / self.route_km, 1) if self.route_km and self.fare_krw is not None else None
 
 
+class CargoCategory(models.Model):
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    group_name = models.TextField(null=True)
+    default_mixing = models.TextField(default="REVIEW")
+    sort_order = models.IntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "cargo_categories"
+
+
 class CargoItem(models.Model):
     cargo_item_id = models.TextField(primary_key=True)
     request = models.ForeignKey(Request, ONE)
@@ -164,6 +192,11 @@ class CargoItem(models.Model):
     quantity = models.IntegerField(default=1)
     weight_kg = models.IntegerField()
     volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+    # 한 개의 크기. 무게와 부피는 품목 전체의 값이다.
+    length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    category = models.ForeignKey(CargoCategory, ONE, null=True, db_column="category_code", related_name="+")
 
     class Meta:
         managed = False

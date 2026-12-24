@@ -12,7 +12,7 @@
 ## 공통 규칙
 
 - 주소는 모두 `/api/`로 시작하고 `/`로 끝납니다. 본문은 JSON입니다.
-- 로그인, 토큰 갱신, 가입을 빼고 모두 `Authorization: Bearer <access>` 헤더가 필요합니다.
+- 로그인, 토큰 갱신, 가입, 아이디 중복 확인을 빼고 모두 `Authorization: Bearer <access>` 헤더가 필요합니다.
 - 시각은 `2026-12-24T09:00:00+09:00`처럼 시간대를 붙입니다. 무게는 kg, 거리는 km, 시간은 분, 금액은 원입니다.
 - 차종은 `DRY`(일반)와 `COLD`(냉장), 배차 방식은 `DIRECT`(직접 배차)와 `AUTO`(자동 추천)입니다.
 
@@ -35,7 +35,7 @@
 요청(2장), 콜(3장), 배차 안의 `request`(4장)는 아래 값을 똑같이 씁니다.
 
 - `request_id`, `revision`, `status`, `dispatch_mode`, `origin`, `destination`
-- `required_type`, `cargo_category`, `weight_kg`, `volume_m3`, `allow_consolidation`
+- `required_type`, `cargo_category`(품명), `category_code`(화물 종류 코드, 없으면 `null`), `weight_kg`, `volume_m3`, `allow_consolidation`
 - `preferred_at`, `latest_at`, `pickup_at`(지금 적용된 상차 시각), `delivery_deadline_at`
 - `load_min`, `drive_min`, `unload_min`, `total_min`, `route_km`, `fare_krw`, `fare_per_km`(소수 첫째 자리까지)
 
@@ -44,16 +44,26 @@
 | 방법 | 주소 | 사용자 | 내용 |
 | --- | --- | --- | --- |
 | POST | `/api/auth/signup/` | 누구나 | 화주 또는 기사로 가입 |
+| GET | `/api/auth/username-check/?username=` | 누구나 | 아이디 중복 확인. 접속 주소마다 1분에 30번까지 |
 | POST | `/api/auth/login/` | 누구나 | `access`(30분)와 `refresh`(7일) 발급 |
 | POST | `/api/auth/refresh/` | 누구나 | 새 토큰 발급. 쓴 `refresh`는 다시 쓸 수 없으므로 새 값으로 교체 |
 | POST | `/api/auth/logout/` | 회원 | `refresh` 차단 |
 | GET | `/api/me/` | 회원 | 역할, 이름. 기사는 콜 받기 여부와 상태 포함 |
+
+아이디 중복 확인은 쓸 수 있으면 `{"available": true}`, 이미 있으면 200과 아래 값을 보냅니다. 형식이 틀리면 가입과 같은 400 `INVALID_INPUT`, 너무 자주 부르면 429 `THROTTLED`입니다. 대소문자는 구분합니다.
+
+```json
+{"available": false, "code": "USERNAME_TAKEN", "message": "이미 사용 중인 아이디입니다."}
+```
+
+확인한 뒤 다른 사람이 먼저 가입할 수 있으므로 가입할 때 서버가 다시 검사합니다. 화면은 가입의 409 `USERNAME_TAKEN`도 계속 처리해야 합니다.
 
 ## 2. 화주
 
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
+| GET | `/api/cargo-categories/` | 고를 수 있는 화물 종류 목록(기사도 사용) |
 | GET | `/api/requests/` | 내 요청 목록 |
 | POST | `/api/requests/` | 화물 등록 |
 | GET | `/api/requests/{요청 번호}/` | 요청 상세 |
@@ -69,7 +79,8 @@
   "origin_hub_id": "YI",
   "destination_hub_id": "HS",
   "required_type": "DRY",
-  "cargo_category": "식품",
+  "cargo_category": "사과",
+  "category_code": "PRODUCE",
   "weight_kg": 2000,
   "preferred_at": "2026-12-24T09:00:00+09:00",
   "latest_at": "2026-12-24T09:00:00+09:00",
@@ -82,6 +93,30 @@
 ```
 
 `submission_id`는 등록 화면을 열 때 한 번 만들고, 응답이 없어 다시 보낼 때도 같은 값을 씁니다. 처음이면 201, 같은 번호가 이미 있으면 200과 처음 등록한 요청이 옵니다. 이때 바뀐 입력값은 반영하지 않으므로, 내용을 고쳐 새로 등록할 때는 새 번호를 만듭니다. 번호를 보내지 않으면 매번 새로 등록됩니다.
+
+화물 종류 목록은 화면에 보여 줄 순서대로 오고, `group_name`으로 묶어 보여 줍니다.
+
+```json
+[{"code": "AMBIENT_FOOD", "name": "상온 식품", "group_name": "식품"}]
+```
+
+- 고른 종류의 `code`를 등록할 때 `category_code`로 보냅니다. 지금은 선택이며, 목록에 없거나 숨긴 코드를 보내면 400 `INVALID_INPUT`입니다.
+- `cargo_category`는 자세한 품명이며 계속 필수입니다. 품명을 따로 받지 않으면 고른 종류의 `name`을 보냅니다.
+- 종류를 골라도 차종이나 배차 결과는 바뀌지 않습니다. 혼적 규칙과 냉장·위험물 조건은 아직 연결하지 않았습니다(#32).
+
+화물의 부피는 크기나 부피 중 하나로 보냅니다. 둘 다 비워 둘 수도 있습니다.
+
+| 보낼 값 | 내용 |
+| --- | --- |
+| `length_cm`, `width_cm`, `height_cm` | 화물 한 개의 가로, 세로, 높이(cm, 소수 첫째 자리까지). 셋을 함께 보냄 |
+| `quantity` | 같은 크기의 화물 수. 비우면 1 |
+| `volume_m3` | 크기를 모를 때만 보내는 화물 전체의 부피 |
+
+- 크기를 보내면 서버가 `가로 × 세로 × 높이 × 수량 ÷ 1,000,000`으로 계산해 응답의 `volume_m3`로 돌려줍니다. 소수 넷째 자리에서 올립니다.
+- 크기와 `volume_m3`를 함께 보내거나 세 변 중 일부만 보내면 400 `INVALID_INPUT`입니다.
+- `weight_kg`는 화물 전체의 무게라 수량을 곱하지 않습니다.
+- 등록 전 시간대 비교(`slots/preview/`)에도 같은 값을 보냅니다.
+- **부피가 있는 화물은 적재 부피를 등록한 차량만 받을 수 있습니다.** 적재 부피가 없는 차량은 `MISSING_DATA`, 부피가 넘치면 `CAPACITY`로 제외합니다. 화물의 한 변과 적재함의 길이·높이는 아직 비교하지 않습니다.
 
 목록, 상세, 등록, 취소의 응답에는 공통 모양에 `assignment`가 더 붙습니다. 배차 전이면 `null`입니다. 자동 추천으로 등록하면 기사 찾기까지 한 번에 처리합니다. 등록은 됐는데 기사를 찾지 못했으면(서버 장애) `OPEN`으로 남으므로 `matchings/`로 다시 찾습니다.
 
@@ -173,6 +208,15 @@
 | POST | `/api/offers/{제안 번호}/respond/` | 추천 콜 수락, 거절 |
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
 | POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
+
+운행 정보의 `vehicle`에는 `plate_no`, `vehicle_type`, `capacity_kg`를 보냅니다. 아래 값은 선택입니다. 비워 두고 등록한 차량은 나중에 한 번 채울 수 있고, 이미 있는 값과 다르면 `VEHICLE_MISMATCH`입니다.
+
+| 선택 값 | 내용 |
+| --- | --- |
+| `capacity_volume_m3` | 적재 부피(m³) |
+| `cargo_bay_length_m`, `cargo_bay_width_m`, `cargo_bay_height_m` | 적재함 안쪽의 길이, 너비, 높이. **화물 크기(cm)와 달리 m**이며 소수 셋째 자리, 30m까지. 셋을 함께 보냄 |
+
+적재함 크기는 지금 저장하고 돌려주기만 합니다. 화물 크기와 비교하는 검사는 기준이 정해진 뒤 추가합니다(#31). 적재 부피도 적재함 크기로 계산하지 않으므로 따로 보냅니다.
 
 콜 목록에는 공통 모양에 `can_accept`, `reasons`, `fit`이 더 붙습니다. `fit`은 이 콜을 받았을 때의 시각과 여유입니다.
 
@@ -361,7 +405,7 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 - [ ] **이수성:** 인수증 사진의 형식과 제한이 화면과 맞나요?
 - [x] **김승민:** SQL 초안을 Django 마이그레이션으로 그대로 실행하는 방식으로 확정하나요? → 확정 (2026-12-22)
 - [ ] **김승민:** 구간별 거리와 주행 시간을 저장할 테이블이 없습니다. 지금은 코드에 적어 두었습니다. 테이블을 추가하나요?
-- [ ] **김명현:** 화물의 부피를 입력했는데 차량의 부피 한도가 없으면, 시간대 비교는 `MISSING_DATA`로 제외하고 직접 수락은 통과시킵니다. 어느 쪽으로 맞추나요?
+- [x] **김명현:** 화물의 부피를 입력했는데 차량의 부피 한도가 없으면 어떻게 하나요? → 시간대 비교와 직접 수락 모두 `MISSING_DATA`로 제외 (2026-12-22, #24)
 - [ ] **김승민, 김명현:** 예약된 기사의 다음 상차지까지 이동 시간을 어디서 가져오나요?
 - [ ] **김명현:** 직접 수락 때 쓰는 기사 한 명의 조건 검사를 추천 모듈의 함수로 바꿔도 되나요?
 - [ ] **팀:** 가입한 기사를 누가 승인하나요? 지금은 시연 모드에서만 바로 승인합니다.

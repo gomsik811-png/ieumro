@@ -9,6 +9,7 @@ from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -19,6 +20,7 @@ from .errors import Conflict
 from .models import (
     Assignment,
     Availability,
+    CargoCategory,
     Contract,
     DeliveryProof,
     Driver,
@@ -31,8 +33,11 @@ from .models import (
 from .permissions import IsDriver, IsMember, IsShipper, account_id, member
 
 
-def parse(serializer_class, request):
-    serializer = serializer_class(data=request.data)
+USERNAME_TAKEN = {"code": "USERNAME_TAKEN", "message": "이미 사용 중인 아이디입니다."}
+
+
+def parse(serializer_class, request, data=None):
+    serializer = serializer_class(data=request.data if data is None else data)
     serializer.is_valid(raise_exception=True)
     return serializer.validated_data
 
@@ -63,7 +68,7 @@ def add_signing(assignment):
 def request_data(request, request_id=None):
     """화주의 요청들. 배차된 요청에는 배차 번호와 서명 상태를 붙인다."""
     rows = (
-        RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+        RequestRevision.objects.with_order()
         .filter(request__shipper=request.member, revision=F("request__current_revision"))
         .order_by("-request__created_at", "-request_id")
     )
@@ -128,9 +133,30 @@ class SignupView(APIView):
                     )
         except IntegrityError as exc:
             if User.objects.filter(username=data["username"]).exists():
-                raise Conflict("USERNAME_TAKEN", "이미 사용 중인 아이디입니다.") from exc
+                raise Conflict(**USERNAME_TAKEN) from exc
             raise
         return Response(me_data(user), status=201)
+
+
+class UsernameCheckView(APIView):
+    """버튼으로 미리 확인할 때만 쓴다. 확인한 뒤에도 다른 사람이 먼저 가입할 수 있어 가입 때 다시 검사한다."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "username_check"
+
+    @extend_schema(
+        tags=["회원"],
+        summary="아이디 중복 확인",
+        parameters=[s.UsernameSerializer],
+        responses={200: s.UsernameCheckSerializer, 400: s.ErrorSerializer, 429: s.ErrorSerializer},
+    )
+    def get(self, request):
+        username = parse(s.UsernameSerializer, request, request.query_params)["username"]
+        if User.objects.filter(username=username).exists():
+            return Response({"available": False, **USERNAME_TAKEN})
+        return Response({"available": True})
 
 
 class LogoutView(APIView):
@@ -158,6 +184,13 @@ class HubListView(APIView):
     @extend_schema(tags=["거점"], summary="거점 목록", responses=s.HubSerializer(many=True))
     def get(self, request):
         return Response(s.HubSerializer(Hub.objects.order_by("hub_id"), many=True).data)
+
+
+class CargoCategoryListView(APIView):
+    @extend_schema(tags=["화물 종류"], summary="화물 종류 목록", responses=s.CargoCategorySerializer(many=True))
+    def get(self, request):
+        rows = CargoCategory.objects.filter(active=True).order_by("sort_order", "code")
+        return Response(s.CargoCategorySerializer(rows, many=True).data)
 
 
 class RequestListView(APIView):
@@ -317,14 +350,25 @@ class AvailabilityView(APIView):
 
     @staticmethod
     def vehicle(driver, data):
-        vehicle, created = Vehicle.objects.get_or_create(
+        # 차량을 잠가, 동시에 등록해도 먼저 저장한 적재 부피와 크기를 덮어쓰지 않게 한다.
+        vehicle, created = Vehicle.objects.select_for_update(no_key=True).get_or_create(
             plate_no=data["plate_no"], defaults={"vehicle_id": services.new_id("vehicle"), **data}
         )
         if created:
             return vehicle
         others = Availability.objects.filter(vehicle=vehicle).exclude(driver=driver).exists()
-        if others or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"]):
+        sent = {k: data[k] for k in ("capacity_volume_m3", *s.BAY_SIZES) if data.get(k) is not None}
+        if (
+            others
+            or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"])
+            or any(getattr(vehicle, k) not in (None, value) for k, value in sent.items())
+        ):
             raise Conflict("VEHICLE_MISMATCH", "이미 다른 정보로 등록된 차량번호입니다.")
+        if empty := [k for k in sent if getattr(vehicle, k) is None]:
+            # 적재 부피나 적재함 크기 없이 등록한 차량은 나중에 한 번 채울 수 있다.
+            for k in empty:
+                setattr(vehicle, k, sent[k])
+            vehicle.save(update_fields=empty)
         return vehicle
 
 
@@ -348,7 +392,7 @@ class CallListView(APIView):
 
 
 def assignment_data(assignments):
-    found = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").filter(
+    found = RequestRevision.objects.with_order().filter(
         request_id__in=[a.request_id for a in assignments]
     )
     revisions = {(r.request_id, r.revision): r for r in found}

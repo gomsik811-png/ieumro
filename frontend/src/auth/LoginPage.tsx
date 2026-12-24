@@ -1,11 +1,18 @@
 import type { FormEvent } from 'react'
+import { Link, useLocation } from 'react-router'
 import { useLogin } from '@/features/session'
 import { Button } from '@/shared/ui/base/button'
 import { Input } from '@/shared/ui/base/input'
+import { AuthFrame } from './AuthFrame'
+
+/** 가입을 마치고 넘어올 때 함께 오는 값 */
+export type JoinedState = { joined: true; username: string }
 
 /** CM01 로그인 */
 export function LoginPage() {
   const login = useLogin()
+  const state = useLocation().state as Partial<JoinedState> | null
+  const joined = state?.joined ? (state as JoinedState) : null
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -14,23 +21,20 @@ export function LoginPage() {
   }
 
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-[430px] content-center gap-6 p-4">
-      <h1 className="rounded-xl bg-sign p-1.5 text-white">
-        <span className="block rounded-lg border-2 border-white px-5 py-6 text-4xl font-bold tracking-tight">
-          이음로
-          <span className="mt-1 block text-base font-normal tracking-normal text-[#e2f1ea]">
-            화주와 화물 기사를 바로 잇습니다
-          </span>
-        </span>
-      </h1>
+    <AuthFrame>
       <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-5">
+        {joined && (
+          <p role="status" className="rounded-lg bg-sign-tint px-3.5 py-3 text-[15px] font-medium text-sign-deep">
+            가입했습니다. 로그인해 주세요.
+          </p>
+        )}
         <label className="grid gap-1.5 text-[15px] font-semibold">
           아이디
-          <Input name="username" autoComplete="username" autoCapitalize="none" required />
+          <Input name="username" autoComplete="username" autoCapitalize="none" required defaultValue={joined?.username} />
         </label>
         <label className="grid gap-1.5 text-[15px] font-semibold">
           비밀번호
-          <Input name="password" type="password" autoComplete="current-password" required />
+          <Input name="password" type="password" autoComplete="current-password" required autoFocus={Boolean(joined)} />
         </label>
         {login.error && (
           <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c]">
@@ -40,7 +44,10 @@ export function LoginPage() {
         <Button type="submit" disabled={login.isPending}>
           {login.isPending ? '로그인하는 중' : '로그인'}
         </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/signup">가입하기</Link>
+        </Button>
       </form>
-    </main>
+    </AuthFrame>
   )
 }

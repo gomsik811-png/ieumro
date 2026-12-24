@@ -49,7 +49,7 @@ def current_revision(request):
 
 @transaction.atomic
 def create_request(shipper, data):
-    """(요청, 새로 만들었는지)를 돌려준다.
+    """(요청, 새로 만들었는지)를 돌려준다. data의 cargo는 화물의 종류, 수량, 크기다.
 
     submission_id가 같으면 처음 만든 요청을 돌려준다. DB의 고유 제약은 요청 하나 안에서만
     걸려 있으므로, 화주 행을 잠가 같은 화주의 등록을 차례로 처리한다.
@@ -65,6 +65,7 @@ def create_request(shipper, data):
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
     route_km, drive_min = lane
+    cargo = data.pop("cargo")
     number = _one("SELECT nextval('freight.request_number_seq')", [])[0]
     request = Request.objects.create(request_id=str(number), shipper=shipper, data_mode=settings.DATA_MODE)
     RequestRevision.objects.create(
@@ -83,6 +84,7 @@ def create_request(shipper, data):
         cargo_category=data["cargo_category"],
         weight_kg=data["weight_kg"],
         volume_m3=data.get("volume_m3"),
+        **cargo,
     )
     return request, True
 
@@ -316,7 +318,7 @@ def list_calls(driver):
     availabilities = list(driver.availabilities.select_related("vehicle"))
     trips = eligibility.reserved_trips(driver)
     revisions = (
-        RequestRevision.objects.select_related("request", "origin_hub", "destination_hub")
+        RequestRevision.objects.with_order()
         .filter(
             request__status="OPEN",
             request__data_mode=settings.DATA_MODE,

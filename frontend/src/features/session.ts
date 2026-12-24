@@ -5,7 +5,7 @@ import { api } from '@/shared/api/client'
 import { call } from '@/shared/api/error'
 import { session } from '@/shared/api/session'
 import type { Tokens } from '@/shared/api/session'
-import type { Me } from '@/shared/api/types'
+import type { Me, Signup } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
 export const useLoggedIn = () => useSyncExternalStore(session.subscribe, () => session.get() !== null)
@@ -27,6 +27,10 @@ export function useLogin() {
     },
   })
 }
+
+/** 가입 응답에는 토큰이 없다. 성공하면 로그인 화면으로 보낸다. */
+export const useSignup = () =>
+  useMutation({ mutationFn: (input: Signup) => call<Me>(api.POST('/api/auth/signup/', { body: input })) })
 
 export function useLogout() {
   const client = useQueryClient()

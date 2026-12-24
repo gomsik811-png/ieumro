@@ -349,6 +349,178 @@ FROM freight.offer_training_examples
 WHERE data_mode='REAL' AND dispatch_mode='AUTO' AND match_mode='INITIAL';
 COMMENT ON VIEW freight.auto_training_examples IS '실측 최초 자동 제안 중 명시적 응답만. 식별자는 추적·분할용이며 학습 피처에서 제외한다. slack_min은 배송 마감과 다음 예약까지 고려한 여유(분)이고 기록이 없으면 NULL이다.';
 
+-- R. 화물 치수와 부피 (Django 0009와 같음)
+-- 화물 치수는 셋 다 넣거나 비우고, 치수가 있으면 부피는 계산값과 같아야 한다.
+-- 부피만 직접 입력한 화물은 그대로 저장된다.
+ALTER TABLE freight.cargo_items
+    DROP CONSTRAINT IF EXISTS cargo_size_complete,
+    DROP CONSTRAINT IF EXISTS cargo_volume_matches_size;
+ALTER TABLE freight.cargo_items
+    ADD CONSTRAINT cargo_size_complete CHECK (num_nonnulls(length_m,width_m,height_m) IN (0,3)),
+    ADD CONSTRAINT cargo_volume_matches_size CHECK (num_nonnulls(length_m,width_m,height_m) < 3
+        OR volume_m3 IS NOT DISTINCT FROM ceil(length_m*width_m*height_m*quantity*10000)/10000);
+COMMENT ON COLUMN freight.cargo_items.length_m IS '화물 한 개의 길이(m). 너비와 높이도 한 개 기준이다.';
+COMMENT ON COLUMN freight.cargo_items.volume_m3 IS '품목 전체 부피(m³). 수량을 다시 곱하지 않는다. 치수가 있으면 소수 넷째 자리에서 올린 계산값과 같아야 한다.';
+
+-- S. 화물 종류 코드표 (Django 0010과 같음)
+-- 화물 종류 코드표(이슈 #32). 목록은 첫 버전이며 이름, 순서, 사용 여부는 행을 고쳐 바꾼다.
+-- 이미 기사를 조회한 화물은 고칠 수 없으므로(REVISION_IN_USE) 기존 행은 채우지 않는다.
+CREATE TABLE IF NOT EXISTS freight.cargo_categories (
+    code text PRIMARY KEY CHECK (code ~ '^[A-Z][A-Z0-9_]*$'),
+    name text NOT NULL UNIQUE CHECK (btrim(name) <> ''),
+    default_mixing text NOT NULL DEFAULT 'REVIEW' CHECK (default_mixing IN ('ALLOW','DENY','REVIEW')),
+    sort_order integer NOT NULL, active boolean NOT NULL DEFAULT true
+);
+INSERT INTO freight.cargo_categories(code,name,default_mixing,sort_order) VALUES
+    ('PRODUCE','상온 농산물','REVIEW',10),('FRESH_PRODUCE','신선 농산물','REVIEW',20),
+    ('FROZEN_FOOD','냉동식품','REVIEW',30),('PROCESSED_FOOD','가공식품','REVIEW',40),
+    ('HOUSEHOLD','생활용품','REVIEW',50),('LIQUID','액체류','REVIEW',60),
+    ('HAZARDOUS','위험물','DENY',70),('OTHER','기타','REVIEW',80)
+ON CONFLICT (code) DO NOTHING;
+ALTER TABLE freight.cargo_items ADD COLUMN IF NOT EXISTS category_code text REFERENCES freight.cargo_categories;
+COMMENT ON TABLE freight.cargo_categories IS '화물 종류 · 등록 화면에서 고르는 종류 하나';
+COMMENT ON COLUMN freight.cargo_categories.default_mixing IS 'cargo_compatibility에 쌍이 없을 때의 혼적 판정. 두 화물 중 더 엄격한 값(DENY, REVIEW, ALLOW 순)을 쓴다.';
+COMMENT ON COLUMN freight.cargo_categories.active IS 'false면 새 요청에서 고를 수 없다. 이미 쓴 코드는 지우지 않고 숨긴다.';
+COMMENT ON COLUMN freight.cargo_items.category_code IS '화물 종류 코드. 비어 있으면 종류를 고르지 않은 화물이며 혼적은 REVIEW로 본다. 자세한 품명은 cargo_category에 둔다.';
+
+-- T. 화물 종류 14개와 혼적 규칙 (Django 0011과 같음)
+-- 화물 종류를 이수성 초안의 14개로 바꾸고 혼적 규칙 CARGO-v1을 넣는다(이슈 #32).
+ALTER TABLE freight.cargo_categories ADD COLUMN IF NOT EXISTS group_name text CHECK (btrim(group_name) <> '');
+COMMENT ON COLUMN freight.cargo_categories.group_name IS '등록 화면에서 종류를 묶어 보여 주는 이름';
+INSERT INTO freight.cargo_categories(code,name,group_name,default_mixing,sort_order) VALUES
+    ('AMBIENT_FOOD','상온 식품','식품','REVIEW',10),
+    ('PRODUCE','상온 농산물','식품','REVIEW',20),
+    ('CHILLED_FOOD','냉장 식품','식품','REVIEW',30),
+    ('FROZEN_FOOD','냉동식품','식품','REVIEW',40),
+    ('SEAFOOD','수산물','식품','REVIEW',50),
+    ('GENERAL','생활용품·잡화','공산품','REVIEW',60),
+    ('APPLIANCE','가전·전자제품','공산품','REVIEW',70),
+    ('FURNITURE','가구·대형 물품','공산품','REVIEW',80),
+    ('MACHINERY','기계·금속 부품','산업·자재','REVIEW',90),
+    ('BUILDING','건축자재','산업·자재','REVIEW',100),
+    ('FEED_FERTILIZER','비료·사료','산업·자재','REVIEW',110),
+    ('CHEMICAL','일반 화학제품','주의 화물','REVIEW',120),
+    ('HAZARDOUS','위험물','주의 화물','DENY',130),
+    ('OTHER','기타','주의 화물','REVIEW',140)
+ON CONFLICT (code) DO UPDATE SET (name,group_name,default_mixing,sort_order)
+    = (EXCLUDED.name,EXCLUDED.group_name,EXCLUDED.default_mixing,EXCLUDED.sort_order);
+
+-- 0010의 임시 종류 4개. 이미 화물에 쓴 코드는 지울 수 없으므로 새 요청에서만 숨긴다.
+UPDATE freight.cargo_categories SET active=false
+ WHERE code IN ('FRESH_PRODUCE','PROCESSED_FOOD','HOUSEHOLD','LIQUID');
+DELETE FROM freight.cargo_categories c
+ WHERE code IN ('FRESH_PRODUCE','PROCESSED_FOOD','HOUSEHOLD','LIQUID')
+   AND NOT EXISTS (SELECT FROM freight.cargo_items i WHERE i.category_code=c.code);
+
+-- 같은 종류끼리를 포함한 105쌍. 주석은 판정을 정한 규칙 번호이며 docs/협업/수성_화물종류_혼적규칙_초안.md 3장을 따른다.
+INSERT INTO freight.cargo_compatibility(cargo_category_a,cargo_category_b,rule_version,decision) VALUES
+    ('AMBIENT_FOOD','AMBIENT_FOOD','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','PRODUCE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4
+    ('AMBIENT_FOOD','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('AMBIENT_FOOD','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('AMBIENT_FOOD','GENERAL','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','APPLIANCE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','FURNITURE','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','MACHINERY','CARGO-v1','ALLOW'),
+    ('AMBIENT_FOOD','BUILDING','CARGO-v1','REVIEW'),  -- R8
+    ('AMBIENT_FOOD','FEED_FERTILIZER','CARGO-v1','DENY'),  -- R6
+    ('AMBIENT_FOOD','CHEMICAL','CARGO-v1','DENY'),  -- R5
+    ('AMBIENT_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('AMBIENT_FOOD','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('PRODUCE','PRODUCE','CARGO-v1','ALLOW'),
+    ('CHILLED_FOOD','PRODUCE','CARGO-v1','REVIEW'),  -- R4
+    ('FROZEN_FOOD','PRODUCE','CARGO-v1','DENY'),  -- R3
+    ('PRODUCE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('GENERAL','PRODUCE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','PRODUCE','CARGO-v1','ALLOW'),
+    ('FURNITURE','PRODUCE','CARGO-v1','ALLOW'),
+    ('MACHINERY','PRODUCE','CARGO-v1','ALLOW'),
+    ('BUILDING','PRODUCE','CARGO-v1','REVIEW'),  -- R8
+    ('FEED_FERTILIZER','PRODUCE','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','PRODUCE','CARGO-v1','DENY'),  -- R5
+    ('HAZARDOUS','PRODUCE','CARGO-v1','DENY'),  -- R1
+    ('OTHER','PRODUCE','CARGO-v1','REVIEW'),  -- R2
+    ('CHILLED_FOOD','CHILLED_FOOD','CARGO-v1','ALLOW'),
+    ('CHILLED_FOOD','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('CHILLED_FOOD','SEAFOOD','CARGO-v1','REVIEW'),  -- R7
+    ('CHILLED_FOOD','GENERAL','CARGO-v1','REVIEW'),  -- R4
+    ('APPLIANCE','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4
+    ('CHILLED_FOOD','FURNITURE','CARGO-v1','REVIEW'),  -- R4
+    ('CHILLED_FOOD','MACHINERY','CARGO-v1','REVIEW'),  -- R4
+    ('BUILDING','CHILLED_FOOD','CARGO-v1','REVIEW'),  -- R4,R8
+    ('CHILLED_FOOD','FEED_FERTILIZER','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','CHILLED_FOOD','CARGO-v1','DENY'),  -- R5
+    ('CHILLED_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('CHILLED_FOOD','OTHER','CARGO-v1','REVIEW'),  -- R2,R4
+    ('FROZEN_FOOD','FROZEN_FOOD','CARGO-v1','ALLOW'),
+    ('FROZEN_FOOD','SEAFOOD','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','GENERAL','CARGO-v1','DENY'),  -- R3
+    ('APPLIANCE','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','FURNITURE','CARGO-v1','DENY'),  -- R3
+    ('FROZEN_FOOD','MACHINERY','CARGO-v1','DENY'),  -- R3
+    ('BUILDING','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3
+    ('FEED_FERTILIZER','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3,R6
+    ('CHEMICAL','FROZEN_FOOD','CARGO-v1','DENY'),  -- R3,R5
+    ('FROZEN_FOOD','HAZARDOUS','CARGO-v1','DENY'),  -- R1,R3
+    ('FROZEN_FOOD','OTHER','CARGO-v1','DENY'),  -- R3
+    ('SEAFOOD','SEAFOOD','CARGO-v1','ALLOW'),
+    ('GENERAL','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('APPLIANCE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('FURNITURE','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('MACHINERY','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7
+    ('BUILDING','SEAFOOD','CARGO-v1','REVIEW'),  -- R4,R7,R8
+    ('FEED_FERTILIZER','SEAFOOD','CARGO-v1','DENY'),  -- R6
+    ('CHEMICAL','SEAFOOD','CARGO-v1','DENY'),  -- R5
+    ('HAZARDOUS','SEAFOOD','CARGO-v1','DENY'),  -- R1
+    ('OTHER','SEAFOOD','CARGO-v1','REVIEW'),  -- R2,R4,R7
+    ('GENERAL','GENERAL','CARGO-v1','ALLOW'),
+    ('APPLIANCE','GENERAL','CARGO-v1','ALLOW'),
+    ('FURNITURE','GENERAL','CARGO-v1','ALLOW'),
+    ('GENERAL','MACHINERY','CARGO-v1','ALLOW'),
+    ('BUILDING','GENERAL','CARGO-v1','ALLOW'),
+    ('FEED_FERTILIZER','GENERAL','CARGO-v1','REVIEW'),  -- R10
+    ('CHEMICAL','GENERAL','CARGO-v1','ALLOW'),
+    ('GENERAL','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('GENERAL','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('APPLIANCE','APPLIANCE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','FURNITURE','CARGO-v1','ALLOW'),
+    ('APPLIANCE','MACHINERY','CARGO-v1','REVIEW'),  -- R9
+    ('APPLIANCE','BUILDING','CARGO-v1','REVIEW'),  -- R8
+    ('APPLIANCE','FEED_FERTILIZER','CARGO-v1','REVIEW'),  -- R10
+    ('APPLIANCE','CHEMICAL','CARGO-v1','ALLOW'),
+    ('APPLIANCE','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('APPLIANCE','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('FURNITURE','FURNITURE','CARGO-v1','ALLOW'),
+    ('FURNITURE','MACHINERY','CARGO-v1','REVIEW'),  -- R9
+    ('BUILDING','FURNITURE','CARGO-v1','REVIEW'),  -- R8
+    ('FEED_FERTILIZER','FURNITURE','CARGO-v1','REVIEW'),  -- R10
+    ('CHEMICAL','FURNITURE','CARGO-v1','REVIEW'),  -- R10
+    ('FURNITURE','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('FURNITURE','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('MACHINERY','MACHINERY','CARGO-v1','ALLOW'),
+    ('BUILDING','MACHINERY','CARGO-v1','ALLOW'),
+    ('FEED_FERTILIZER','MACHINERY','CARGO-v1','ALLOW'),
+    ('CHEMICAL','MACHINERY','CARGO-v1','ALLOW'),
+    ('HAZARDOUS','MACHINERY','CARGO-v1','DENY'),  -- R1
+    ('MACHINERY','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('BUILDING','BUILDING','CARGO-v1','ALLOW'),
+    ('BUILDING','FEED_FERTILIZER','CARGO-v1','ALLOW'),
+    ('BUILDING','CHEMICAL','CARGO-v1','ALLOW'),
+    ('BUILDING','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('BUILDING','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('FEED_FERTILIZER','FEED_FERTILIZER','CARGO-v1','ALLOW'),
+    ('CHEMICAL','FEED_FERTILIZER','CARGO-v1','REVIEW'),  -- R10
+    ('FEED_FERTILIZER','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('FEED_FERTILIZER','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('CHEMICAL','CHEMICAL','CARGO-v1','ALLOW'),
+    ('CHEMICAL','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('CHEMICAL','OTHER','CARGO-v1','REVIEW'),  -- R2
+    ('HAZARDOUS','HAZARDOUS','CARGO-v1','DENY'),  -- R1
+    ('HAZARDOUS','OTHER','CARGO-v1','DENY'),  -- R1
+    ('OTHER','OTHER','CARGO-v1','REVIEW')  -- R2
+ON CONFLICT DO NOTHING;
+
 -- P. v0.8 Q5 및 추천 이유 비공개 검토안
 -- Q5: 자동 최초 콜 수신 중단과 사용자 반환 범위 (v0.8 검토안).
 CREATE OR REPLACE FUNCTION freight.refresh_offers(p_request_id text,p_at timestamptz) RETURNS void

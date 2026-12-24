@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { LoginPage } from './auth/LoginPage'
+import { SignupPage } from './auth/SignupPage'
 import { useLoggedIn, useLogout, useMe } from './features/session'
 import type { Role } from './shared/api/types'
 import { Button } from './shared/ui/base/button'
@@ -16,7 +17,8 @@ export function App() {
   return (
     <Suspense fallback={<Loading />}>
       <Routes>
-        <Route path="/login" element={<GuestOnly />} />
+        <Route path="/login" element={<GuestOnly page={<LoginPage />} />} />
+        <Route path="/signup" element={<GuestOnly page={<SignupPage />} />} />
         <Route path="/driver/*" element={<Only role="DRIVER"><DriverRoutes /></Only>} />
         <Route path="/shipper/*" element={<Only role="SHIPPER"><ShipperRoutes /></Only>} />
         <Route path="*" element={<Navigate to="/login" replace />} />
@@ -25,10 +27,11 @@ export function App() {
   )
 }
 
-function GuestOnly() {
+/** 로그인하지 않은 사람만 보는 화면. 로그인했으면 역할에 맞는 첫 화면으로 보낸다. */
+function GuestOnly({ page }: { page: ReactNode }) {
   const loggedIn = useLoggedIn()
   const from = (useLocation().state as { from?: string } | null)?.from
-  if (!loggedIn) return <LoginPage />
+  if (!loggedIn) return page
   return <Member>{(role) => <Navigate to={from?.startsWith(HOME[role]) ? from : HOME[role]} replace />}</Member>
 }
 
