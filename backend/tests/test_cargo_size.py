@@ -1,8 +1,11 @@
 """화물 크기로 부피를 계산하고, 기사가 차량의 적재 부피를 등록한다."""
 
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
+from threading import Barrier
 
 import pytest
+from django.db import connection
 
 from dispatch.models import Availability, Vehicle
 
@@ -122,3 +125,66 @@ def test_volume_of_a_known_vehicle_can_be_filled_once(login, demo):
     assert register(d3, demo).data["vehicle"]["capacity_volume_m3"] == "16.0000"
     assert register(d3, demo, capacity_volume_m3="20").data["code"] == "VEHICLE_MISMATCH"
     assert register(login("d1"), demo, capacity_volume_m3="16").data["code"] == "VEHICLE_MISMATCH"
+
+
+BAY = {"cargo_bay_length_m": "4.2", "cargo_bay_width_m": "1.8", "cargo_bay_height_m": "1.805"}
+
+
+def test_driver_registers_cargo_bay_size(login, demo, scalar):
+    d3 = login("d3")
+    created = register(d3, demo, **BAY)
+    assert created.status_code == 201, created.data
+    saved = {"cargo_bay_length_m": "4.200", "cargo_bay_width_m": "1.800", "cargo_bay_height_m": "1.805"}
+    assert saved.items() <= created.data["vehicle"].items()
+    assert saved.items() <= d3.get("/api/driver/availability/").data[-1]["vehicle"].items()
+    for name, value in saved.items():
+        assert scalar(f"SELECT {name} FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(value)
+
+
+def test_bay_size_of_a_known_vehicle_can_be_filled_once(login, demo):
+    d3 = login("d3")
+    assert register(d3, demo, capacity_volume_m3="13").data["vehicle"]["cargo_bay_length_m"] is None
+    filled = register(d3, demo, **BAY).data["vehicle"]
+    assert (filled["cargo_bay_length_m"], filled["capacity_volume_m3"]) == ("4.200", "13.0000")
+    assert register(d3, demo).data["vehicle"]["cargo_bay_length_m"] == "4.200"
+    changed = register(d3, demo, **{**BAY, "cargo_bay_width_m": "2"})
+    assert (changed.status_code, changed.data["code"]) == (409, "VEHICLE_MISMATCH")
+    assert register(login("d1"), demo, **BAY).data["code"] == "VEHICLE_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    ("bay", "fields"),
+    [
+        ({"cargo_bay_length_m": "4.2"}, {"cargo_bay_width_m", "cargo_bay_height_m"}),
+        ({**BAY, "cargo_bay_height_m": None}, {"cargo_bay_height_m"}),
+        ({**BAY, "cargo_bay_width_m": "0"}, {"cargo_bay_width_m"}),
+        ({**BAY, "cargo_bay_length_m": "420"}, {"cargo_bay_length_m"}),
+    ],
+)
+def test_wrong_bay_size_is_refused(login, demo, bay, fields):
+    before = Vehicle.objects.count()
+    response = register(login("d3"), demo, **bay)
+    assert (response.status_code, response.data["code"]) == (400, "INVALID_INPUT")
+    errors = response.data["fields"]
+    assert set(errors.get("vehicle", errors)) == fields
+    assert Vehicle.objects.count() == before
+
+
+@pytest.mark.parametrize("attempt", range(5))
+def test_two_registrations_at_once_do_not_overwrite_the_size(login, demo, scalar, attempt):
+    d3 = login("d3")
+    register(d3, demo)
+    barrier = Barrier(2)
+
+    def run(length):
+        try:
+            barrier.wait(timeout=10)
+            return register(d3, demo, **{**BAY, "cargo_bay_length_m": length})
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(run, ["4.2", "6"]))
+    assert sorted(r.status_code for r in results) == [201, 409]
+    kept = next(r for r in results if r.status_code == 201).data["vehicle"]["cargo_bay_length_m"]
+    assert scalar("SELECT cargo_bay_length_m FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(kept)

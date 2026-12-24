@@ -46,6 +46,10 @@ class Vehicle(models.Model):
     vehicle_type = models.TextField()
     capacity_kg = models.IntegerField()
     capacity_volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+    # 적재함 안쪽의 크기
+    cargo_bay_length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    cargo_bay_width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    cargo_bay_height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
 
     class Meta:
         managed = False
