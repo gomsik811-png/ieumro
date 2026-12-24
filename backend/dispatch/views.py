@@ -323,8 +323,17 @@ class AvailabilityView(APIView):
         if created:
             return vehicle
         others = Availability.objects.filter(vehicle=vehicle).exclude(driver=driver).exists()
-        if others or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"]):
+        volume, known = data.get("capacity_volume_m3"), vehicle.capacity_volume_m3
+        if (
+            others
+            or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"])
+            or (None not in (volume, known) and volume != known)
+        ):
             raise Conflict("VEHICLE_MISMATCH", "이미 다른 정보로 등록된 차량번호입니다.")
+        if volume is not None and known is None:
+            # 적재 부피 없이 등록한 차량은 나중에 한 번 채울 수 있다.
+            vehicle.capacity_volume_m3 = volume
+            vehicle.save(update_fields=["capacity_volume_m3"])
         return vehicle
 
 

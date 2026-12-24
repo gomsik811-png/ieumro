@@ -164,6 +164,10 @@ class CargoItem(models.Model):
     quantity = models.IntegerField(default=1)
     weight_kg = models.IntegerField()
     volume_m3 = models.DecimalField(max_digits=12, decimal_places=4, null=True)
+    # 한 개의 크기. 무게와 부피는 품목 전체의 값이다.
+    length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
 
     class Meta:
         managed = False
