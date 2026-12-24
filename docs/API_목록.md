@@ -188,7 +188,14 @@
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
 | POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
 
-운행 정보의 `vehicle`에는 `plate_no`, `vehicle_type`, `capacity_kg`와 선택 값인 `capacity_volume_m3`(적재 부피)를 보냅니다. 적재 부피 없이 등록한 차량은 나중에 한 번 채울 수 있고, 이미 있는 값과 다르면 `VEHICLE_MISMATCH`입니다.
+운행 정보의 `vehicle`에는 `plate_no`, `vehicle_type`, `capacity_kg`를 보냅니다. 아래 값은 선택입니다. 비워 두고 등록한 차량은 나중에 한 번 채울 수 있고, 이미 있는 값과 다르면 `VEHICLE_MISMATCH`입니다.
+
+| 선택 값 | 내용 |
+| --- | --- |
+| `capacity_volume_m3` | 적재 부피(m³) |
+| `cargo_bay_length_m`, `cargo_bay_width_m`, `cargo_bay_height_m` | 적재함 안쪽의 길이, 너비, 높이. **화물 크기(cm)와 달리 m**이며 소수 셋째 자리, 30m까지. 셋을 함께 보냄 |
+
+적재함 크기는 지금 저장하고 돌려주기만 합니다. 화물 크기와 비교하는 검사는 기준이 정해진 뒤 추가합니다(#31). 적재 부피도 적재함 크기로 계산하지 않으므로 따로 보냅니다.
 
 콜 목록에는 공통 모양에 `can_accept`, `reasons`, `fit`이 더 붙습니다. `fit`은 이 콜을 받았을 때의 시각과 여유입니다.
 

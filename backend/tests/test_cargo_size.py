@@ -122,3 +122,46 @@ def test_volume_of_a_known_vehicle_can_be_filled_once(login, demo):
     assert register(d3, demo).data["vehicle"]["capacity_volume_m3"] == "16.0000"
     assert register(d3, demo, capacity_volume_m3="20").data["code"] == "VEHICLE_MISMATCH"
     assert register(login("d1"), demo, capacity_volume_m3="16").data["code"] == "VEHICLE_MISMATCH"
+
+
+BAY = {"cargo_bay_length_m": "4.2", "cargo_bay_width_m": "1.8", "cargo_bay_height_m": "1.805"}
+
+
+def test_driver_registers_cargo_bay_size(login, demo, scalar):
+    d3 = login("d3")
+    created = register(d3, demo, **BAY)
+    assert created.status_code == 201, created.data
+    saved = {"cargo_bay_length_m": "4.200", "cargo_bay_width_m": "1.800", "cargo_bay_height_m": "1.805"}
+    assert saved.items() <= created.data["vehicle"].items()
+    assert saved.items() <= d3.get("/api/driver/availability/").data[-1]["vehicle"].items()
+    for name, value in saved.items():
+        assert scalar(f"SELECT {name} FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(value)
+
+
+def test_bay_size_of_a_known_vehicle_can_be_filled_once(login, demo):
+    d3 = login("d3")
+    assert register(d3, demo, capacity_volume_m3="13").data["vehicle"]["cargo_bay_length_m"] is None
+    filled = register(d3, demo, **BAY).data["vehicle"]
+    assert (filled["cargo_bay_length_m"], filled["capacity_volume_m3"]) == ("4.200", "13.0000")
+    assert register(d3, demo).data["vehicle"]["cargo_bay_length_m"] == "4.200"
+    changed = register(d3, demo, **{**BAY, "cargo_bay_width_m": "2"})
+    assert (changed.status_code, changed.data["code"]) == (409, "VEHICLE_MISMATCH")
+    assert register(login("d1"), demo, **BAY).data["code"] == "VEHICLE_MISMATCH"
+
+
+@pytest.mark.parametrize(
+    ("bay", "fields"),
+    [
+        ({"cargo_bay_length_m": "4.2"}, {"cargo_bay_width_m", "cargo_bay_height_m"}),
+        ({**BAY, "cargo_bay_height_m": None}, {"cargo_bay_height_m"}),
+        ({**BAY, "cargo_bay_width_m": "0"}, {"cargo_bay_width_m"}),
+        ({**BAY, "cargo_bay_length_m": "420"}, {"cargo_bay_length_m"}),
+    ],
+)
+def test_wrong_bay_size_is_refused(login, demo, bay, fields):
+    before = Vehicle.objects.count()
+    response = register(login("d3"), demo, **bay)
+    assert (response.status_code, response.data["code"]) == (400, "INVALID_INPUT")
+    errors = response.data["fields"]
+    assert set(errors.get("vehicle", errors)) == fields
+    assert Vehicle.objects.count() == before
