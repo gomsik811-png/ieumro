@@ -73,6 +73,8 @@ class Vehicle(models.Model):
     cargo_bay_length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     cargo_bay_width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     cargo_bay_height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    door_width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    door_height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
 
     class Meta:
         managed = False
@@ -183,6 +185,10 @@ class RequestRevision(models.Model):
     fare_krw = models.BigIntegerField(null=True)
     dispatch_mode = models.TextField(default="AUTO")
     submission_id = models.TextField(null=True)
+    # 계약서에 옮겨 적는 값. 화물적재요청자는 화주와 다를 때만 있다.
+    loading_requester_name = models.TextField(null=True)
+    loading_requester_phone = models.TextField(null=True)
+    payment_due_on = models.DateField(null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     objects = RequestRevisionQuerySet.as_manager()
@@ -230,6 +236,9 @@ class CargoItem(models.Model):
     width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     category = models.ForeignKey(CargoCategory, ONE, null=True, db_column="category_code", related_name="+")
+    min_temp_c = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    max_temp_c = models.DecimalField(max_digits=5, decimal_places=2, null=True)
+    mixing_restriction = models.TextField(null=True)
 
     class Meta:
         managed = False
@@ -286,6 +295,9 @@ class Offer(models.Model):
     driver = models.ForeignKey(Driver, ONE)
     vehicle = models.ForeignKey(Vehicle, ONE)
     match_mode = models.TextField()
+    # 혼적 제안에만 있다. 제안을 만들 때 기준으로 삼은 운행과 경로 차수
+    trip_id = models.TextField(null=True)
+    base_route_revision = models.IntegerField(null=True)
     offered_at = models.DateTimeField()
     open_at = models.DateTimeField()
     expires_at = models.DateTimeField()
@@ -302,6 +314,7 @@ class Trip(models.Model):
     trip_id = models.TextField(primary_key=True)
     driver = models.ForeignKey(Driver, ONE)
     vehicle = models.ForeignKey(Vehicle, ONE)
+    current_route_revision = models.IntegerField(default=1)
     reserved_from = models.DateTimeField()
     reserved_to = models.DateTimeField()
     status = models.TextField(default="PLANNED")
@@ -350,6 +363,7 @@ class Contract(models.Model):
     status = models.TextField()
     terms = models.JSONField()
     contract_fare_krw = models.BigIntegerField()
+    payment_due_on = models.DateField(null=True)
     content_sha256 = models.TextField()
     created_at = models.DateTimeField()
 
