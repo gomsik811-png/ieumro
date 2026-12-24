@@ -60,7 +60,7 @@ function initial(vehicles: Vehicle[], copy: AvailabilityInput | null): Form {
 function toInput(form: Form, vehicles: Vehicle[]): AvailabilityInput {
   const chosen = vehicles.find((vehicle) => vehicle.plate_no === form.vehicle)
   const bay = form.length && form.width && form.height
-  const vehicle: Vehicle = chosen ?? {
+  const vehicle: AvailabilityInput['vehicle'] = chosen ?? {
     plate_no: form.plate.trim(),
     vehicle_type: form.type === 'COLD' ? 'COLD' : 'DRY',
     capacity_kg: Number(form.capacity),
