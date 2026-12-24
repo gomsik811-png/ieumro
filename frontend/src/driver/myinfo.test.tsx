@@ -1,0 +1,147 @@
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw/http'
+import { setupServer } from 'msw/node'
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
+import { Route, Routes } from 'react-router'
+import { nextDay, splitSchedules, vehiclesOf } from '@/features/availability'
+import { readDb, writeDb } from '@/mocks/db'
+import { handlers } from '@/mocks/handlers'
+import { renderAs } from '@/mocks/testing'
+import type { Availability } from '@/shared/api/types'
+import { toLocalInput } from '@/shared/state/format'
+import DriverRoutes from './routes'
+
+const server = setupServer(...handlers)
+beforeAll(() => server.listen())
+afterEach(() => { cleanup(); server.resetHandlers() })
+afterAll(() => server.close())
+
+const AVAILABILITY = '*/api/driver/availability/'
+const open = (username: string, path: string) =>
+  renderAs(username, path, <Routes><Route path="/driver/*" element={<DriverRoutes />} /></Routes>)
+const TOMORROW = toLocalInput(new Date(Date.now() + 24 * 3_600_000)).slice(0, 10)
+
+async function fillNew() {
+  // 차량이 있는 기사는 그 차량이 먼저 골라져 있다. 새 차량으로 바꾼다.
+  await userEvent.selectOptions(await screen.findByLabelText('차량'), 'new')
+  fireEvent.change(screen.getByLabelText('근무 시작'), { target: { value: `${TOMORROW}T09:00` } })
+  fireEvent.change(screen.getByLabelText('근무 종료'), { target: { value: `${TOMORROW}T17:00` } })
+  await userEvent.type(screen.getByLabelText('차량번호'), '99가9999')
+  await userEvent.type(screen.getByLabelText('적재 한도(kg)'), '1000')
+  await userEvent.selectOptions(screen.getByLabelText('출발 거점'), 'YI')
+  await userEvent.selectOptions(screen.getByLabelText('도착 거점'), 'HS')
+  await userEvent.type(screen.getByLabelText('상차지까지 거리(km)'), '4')
+  await userEvent.type(screen.getByLabelText('상차지까지 이동 시간(분)'), '10')
+}
+const save = () => userEvent.click(screen.getByRole('button', { name: '저장' }))
+
+it('아래쪽 메뉴의 내 정보에서 이름, 차량, 운행 일정을 본다', async () => {
+  open('d3', '/driver/calls')
+  await userEvent.click(await screen.findByRole('link', { name: '내 정보' }))
+  expect(await screen.findByRole('heading', { name: '내 정보' })).toBeTruthy()
+  const vehicle = within(screen.getByRole('region', { name: '내 차량' }))
+  expect(await vehicle.findByText('시연02가0002')).toBeTruthy()
+  expect(vehicle.getByText('일반 · 3,000kg · 20m³')).toBeTruthy()
+  const schedules = within(screen.getByRole('region', { name: '운행 일정' }))
+  expect(await schedules.findByText(/08:00~12:00$/)).toBeTruthy()
+  expect(schedules.getByText('용인 → 화성 · 시연02가0002')).toBeTruthy()
+})
+
+it('운행 정보가 없으면 콜 목록에서 일정 등록으로 안내하고, 등록하면 안내가 사라진다', async () => {
+  open('new-driver', '/driver/calls')
+  // 가입만 하고 운행 정보가 없는 기사. 화면의 첫 요청보다 먼저 모의 DB에 더한다.
+  const db = readDb()
+  db.members['new-driver'] = { username: 'new-driver', role: 'DRIVER', display_name: '새 기사', accepting_calls: true, driver_status: 'READY' }
+  writeDb(db)
+  await userEvent.click(await screen.findByRole('link', { name: '운행 일정 등록' }))
+  expect(await screen.findByRole('heading', { name: '운행 일정 추가' })).toBeTruthy()
+  await fillNew()
+  await save()
+  expect(await screen.findByText('운행 일정을 등록했습니다.')).toBeTruthy()
+  expect(await within(await screen.findByRole('region', { name: '내 차량' })).findByText('99가9999')).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: '콜 목록' }))
+  expect(await screen.findByRole('heading', { name: '콜 목록' })).toBeTruthy()
+  await waitFor(() => expect(screen.queryByText('운행 정보가 부족합니다')).toBeNull())
+})
+
+it('근무 종료가 시작보다 이르면 보내지 않는다', async () => {
+  const sent: unknown[] = []
+  server.use(http.post(AVAILABILITY, async ({ request }) => { sent.push(await request.json()); return HttpResponse.json({}, { status: 201 }) }))
+  open('d3', '/driver/me/schedule/new')
+  await fillNew()
+  // 종료 칸의 최솟값 검사를 지나도록 같은 시각으로 맞춘다.
+  fireEvent.change(screen.getByLabelText('근무 종료'), { target: { value: `${TOMORROW}T09:00` } })
+  await save()
+  expect(await screen.findByText('근무 종료는 시작보다 늦어야 합니다.')).toBeTruthy()
+  expect(sent).toHaveLength(0)
+})
+
+it('이미 다른 정보로 등록된 차량번호는 차량번호 칸 아래에 알리고 입력값을 유지한다', async () => {
+  open('d1', '/driver/me/schedule/new')
+  await fillNew()
+  await userEvent.clear(screen.getByLabelText('차량번호'))
+  await userEvent.type(screen.getByLabelText('차량번호'), '시연02가0002')
+  await save()
+  expect(await screen.findByText('이미 다른 정보로 등록된 차량번호입니다.')).toBeTruthy()
+  expect(screen.getByLabelText<HTMLInputElement>('차량번호').value).toBe('시연02가0002')
+  expect(screen.getByLabelText<HTMLInputElement>('상차지까지 거리(km)').value).toBe('4')
+})
+
+it('다음 날로 복사하면 같은 조건에 날짜만 옮긴 폼을 연다', async () => {
+  const sent: Availability[] = []
+  server.use(http.post(AVAILABILITY, async ({ request }) => {
+    const body = (await request.json()) as Availability
+    sent.push(body)
+    return HttpResponse.json({ ...body, availability_id: 'av-copy' }, { status: 201 })
+  }))
+  open('d3', '/driver/me')
+  await userEvent.click(await screen.findByRole('link', { name: '다음 날로 복사' }))
+  expect(await screen.findByRole('heading', { name: '운행 일정 복사' })).toBeTruthy()
+  expect(screen.getByLabelText<HTMLSelectElement>('차량').value).toBe('시연02가0002')
+  expect(screen.getByLabelText<HTMLInputElement>('상차지까지 거리(km)').value).toBe('6')
+  await save()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  // 시연 일정은 내일 08:00~12:00이므로 복사본은 모레 같은 시각이다.
+  const dayAfter = toLocalInput(new Date(Date.now() + 2 * 24 * 3_600_000)).slice(0, 10)
+  expect(sent[0]).toMatchObject({
+    available_from: `${dayAfter}T08:00:00+09:00`,
+    available_to: `${dayAfter}T12:00:00+09:00`,
+    vehicle: { plate_no: '시연02가0002' },
+    origin_hub_id: 'YI',
+    destination_hub_id: 'HS',
+    approach_min: 15,
+  })
+})
+
+const row = (id: string, from: string, to: string, plate = '12가3456'): Availability => ({
+  availability_id: id,
+  vehicle: { plate_no: plate, vehicle_type: 'DRY', capacity_kg: 1000 },
+  origin_hub_id: 'YI',
+  destination_hub_id: 'HS',
+  available_from: from,
+  available_to: to,
+  deadhead_km: '3.000',
+  approach_min: 10,
+})
+
+it('같은 차량번호는 하나로 묶고, 끝난 일정과 남은 일정을 나눈다', () => {
+  const rows = [
+    row('a', '2026-12-25T08:00:00+09:00', '2026-12-25T12:00:00+09:00'),
+    row('b', '2026-12-23T08:00:00+09:00', '2026-12-23T12:00:00+09:00'),
+    row('c', '2026-12-24T08:00:00+09:00', '2026-12-24T18:00:00+09:00', '34나5678'),
+  ]
+  expect(vehiclesOf(rows).map((vehicle) => vehicle.plate_no)).toEqual(['12가3456', '34나5678'])
+  const { upcoming, past } = splitSchedules(rows, new Date('2026-12-24T10:00:00+09:00'))
+  expect(upcoming.map((item) => item.availability_id)).toEqual(['c', 'a'])
+  expect(past.map((item) => item.availability_id)).toEqual(['b'])
+})
+
+it('지난 일정을 복사해도 지금보다 늦은 날로 옮긴다', () => {
+  const now = new Date('2026-12-24T10:00:00+09:00')
+  const old = nextDay(row('b', '2026-12-20T08:00:00+09:00', '2026-12-20T12:00:00+09:00'), now)
+  expect(new Date(old.available_from).toISOString()).toBe('2026-12-24T23:00:00.000Z')
+  const today = nextDay(row('c', '2026-12-24T08:00:00+09:00', '2026-12-24T18:00:00+09:00'), now)
+  expect(new Date(today.available_to).toISOString()).toBe('2026-12-25T09:00:00.000Z')
+  expect(old).not.toHaveProperty('availability_id')
+})

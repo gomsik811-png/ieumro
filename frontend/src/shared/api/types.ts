@@ -4,6 +4,7 @@ type Schemas = components['schemas']
 
 export type Me = Schemas['Me']
 export type Signup = Schemas['Signup']
+export type UsernameCheck = Schemas['UsernameCheck']
 export type Role = Schemas['RoleEnum']
 export type Hub = Schemas['Hub']
 /** 화주의 요청, 기사의 콜, 배차가 함께 쓰는 화물 정보 */
@@ -12,6 +13,9 @@ export type ShipperRequest = Schemas['Request']
 export type Call = Schemas['Call']
 export type Assignment = Schemas['Assignment']
 export type TripStatus = Schemas['StatusEnum']
+/** 기사의 운행 정보 한 건(근무 시간, 구간, 차량) */
+export type Availability = Schemas['Availability']
+export type Vehicle = Schemas['Vehicle']
 
 export type RequestCreate = Schemas['RequestCreate']
 

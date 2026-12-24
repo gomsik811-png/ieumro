@@ -1,6 +1,6 @@
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { useSignup } from '@/features/session'
+import { useSignup, useUsernameCheck } from '@/features/session'
 import { ApiError } from '@/shared/api/error'
 import type { Role, Signup } from '@/shared/api/types'
 import { Button } from '@/shared/ui/base/button'
@@ -27,10 +27,28 @@ export function SignupPage() {
   const id = useId()
   const usernameHint = { id: `${id}-username`, text: USERNAME_RULE }
   const passwordHint = { id: `${id}-password`, text: PASSWORD_RULE }
+  const [username, setUsername] = useState('')
+  const usernameInput = useRef<HTMLInputElement>(null)
+  const check = useUsernameCheck()
   const failure = signup.error instanceof ApiError ? signup.error : null
   // 칸에 붙일 오류는 칸 아래에, 그 밖의 오류는 버튼 위에 보여 준다.
   const errorOf = (name: keyof Signup) =>
     failure?.code === 'USERNAME_TAKEN' && name === 'username' ? failure.message : failure?.fields[name]?.join(' ')
+  // 중복 확인 결과는 지금 칸에 있는 아이디를 확인했을 때만 보여 준다.
+  const checked = check.variables === username.trim() ? check : null
+  const checkFailure = checked?.error instanceof ApiError ? checked.error : null
+  const checkError =
+    checked?.data?.available === false
+      ? (checked.data.message ?? '이미 사용 중인 아이디입니다.')
+      : (checkFailure?.fields.username?.join(' ') ?? checked?.error?.message)
+  const usernameError = errorOf('username') ?? checkError
+  const usernameOk = !usernameError && checked?.data?.available ? '사용할 수 있는 아이디입니다.' : undefined
+
+  function checkUsername() {
+    // 서버와 같은 형식 검사를 먼저 해서, 틀린 형식은 보내지 않고 바로 알려 준다.
+    if (!usernameInput.current?.reportValidity()) return
+    check.mutate(username.trim())
+  }
   const placed = failure && (failure.code === 'USERNAME_TAKEN' || Object.keys(failure.fields).length > 0)
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -71,9 +89,28 @@ export function SignupPage() {
             </button>
           ))}
         </div>
-        <Field label="아이디" hint={usernameHint} error={errorOf('username')}>
+        <Field
+          label="아이디"
+          hint={usernameHint}
+          error={usernameError}
+          ok={usernameOk}
+          action={
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-12 shrink-0"
+              disabled={check.isPending || !username.trim()}
+              onClick={checkUsername}
+            >
+              {check.isPending ? '확인 중' : '중복 확인'}
+            </Button>
+          }
+        >
           <Input
+            ref={usernameInput}
             name="username"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
             autoComplete="username"
             autoCapitalize="none"
             required
@@ -81,7 +118,7 @@ export function SignupPage() {
             pattern="[\w.@+\-]+"
             title={USERNAME_RULE}
             aria-describedby={usernameHint.id}
-            aria-invalid={Boolean(errorOf('username'))}
+            aria-invalid={Boolean(usernameError)}
           />
         </Field>
         <Field label="비밀번호" hint={passwordHint} error={errorOf('password')}>
