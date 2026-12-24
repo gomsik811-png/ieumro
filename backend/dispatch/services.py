@@ -21,6 +21,7 @@ from .models import (
     MatchRun,
     Request,
     RequestRevision,
+    Settlement,
     TransportEvent,
     Trip,
     Vehicle,
@@ -316,6 +317,10 @@ def change_status(assignment, status):
         if not Assignment.objects.filter(trip=trip, completed_at=None).exists():
             trip.status = "COMPLETED"
             trip.save(update_fields=["status"])
+        # 정산액은 SQL 트리거가 계약 운임과 이미 승인된 추가 비용으로 채운다.
+        Settlement.objects.create(
+            settlement_id=new_id("settlement"), assignment=assignment, amount_krw=None, data_mode=request.data_mode
+        )
     return request
 
 

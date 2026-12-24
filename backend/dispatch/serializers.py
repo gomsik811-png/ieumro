@@ -7,6 +7,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from .mock_pg import CARDS
 from .models import Availability, CargoCategory, Hub, Vehicle
 
 VEHICLE_TYPES = [("DRY", "일반"), ("COLD", "냉장")]
@@ -465,3 +466,38 @@ class FareItemDecideSerializer(serializers.Serializer):
         if not rejected and "reject_reason" in data:
             raise serializers.ValidationError({"reject_reason": "승인할 때는 보내지 않습니다."})
         return data
+
+
+class PaymentSerializer(serializers.Serializer):
+    payment_id = serializers.CharField()
+    payment_key = serializers.CharField(help_text="REQUESTED이면 이 번호로 다시 보내 결과를 확인한다")
+    status = serializers.CharField(help_text="REQUESTED(결과 확인 중), APPROVED, DECLINED")
+    card = serializers.CharField(source="method", help_text="고른 시험 카드")
+    total_krw = serializers.IntegerField()
+    mock_transaction_id = serializers.CharField(source="transaction_id", allow_null=True)
+    failure_reason = serializers.CharField(allow_null=True)
+    requested_at = serializers.DateTimeField()
+    responded_at = serializers.DateTimeField(allow_null=True)
+
+
+class ShipperBillSerializer(serializers.Serializer):
+    fee_rate = serializers.FloatField(help_text="0.05는 5%")
+    fee_krw = serializers.IntegerField()
+    total_krw = serializers.IntegerField(help_text="화주 결제액 = 정산액 + 수수료")
+    payments = PaymentSerializer(many=True, help_text="시도한 순서")
+
+
+class SettlementSerializer(serializers.Serializer):
+    status = serializers.CharField(allow_null=True, help_text="PENDING, COMPLETED. 하차 전이면 null이고 금액은 예정액")
+    contract_fare_krw = serializers.IntegerField()
+    approved_extra_krw = serializers.IntegerField()
+    settlement_krw = serializers.IntegerField(help_text="기사 정산액 = 계약 운임 + 승인된 추가 비용")
+    settled_at = serializers.DateTimeField(allow_null=True)
+    fare_items = FareItemSerializer(many=True)
+    shipper = ShipperBillSerializer(allow_null=True, help_text="기사에게는 null")
+
+
+class PaymentCreateSerializer(serializers.Serializer):
+    payment_key = serializers.CharField(max_length=100, help_text="화면이 만든 결제 번호. 거절된 뒤에는 새 번호를 쓴다")
+    total_krw = serializers.IntegerField(min_value=0, help_text="화면에 보이던 화주 결제액")
+    card = serializers.ChoiceField(CARDS, help_text="시험 카드")
