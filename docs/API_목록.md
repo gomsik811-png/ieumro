@@ -101,6 +101,7 @@
 | `volume_m3` | 크기를 모를 때만 보내는 화물 전체의 부피 |
 
 - 크기를 보내면 서버가 `가로 × 세로 × 높이 × 수량 ÷ 1,000,000`으로 계산해 응답의 `volume_m3`로 돌려줍니다. 소수 넷째 자리에서 올립니다.
+- `delivery_deadline_at`(배송 마감, 선택)이 예상 하차 시각(희망 상차 시각 + 상차·주행·하차 시간)보다 빠르면 400 `INVALID_INPUT`입니다. 같은 시각이면 등록됩니다.
 - 크기와 `volume_m3`를 함께 보내거나 세 변 중 일부만 보내면 400 `INVALID_INPUT`입니다.
 - `weight_kg`는 화물 전체의 무게라 수량을 곱하지 않습니다.
 - 등록 전 시간대 비교(`slots/preview/`)에도 같은 값을 보냅니다.
@@ -290,7 +291,7 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | POST | `/api/assignments/{배차 번호}/proofs/` | 기사 | 인수증 사진 올리기 |
 | GET | `/api/assignments/{배차 번호}/proofs/{사진 번호}/` | 회원 | 인수증 사진 보기 |
 
-배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 수락 응답도 같은 모양입니다.
+배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 단계별로 실제 처리한 시각은 `loaded_at`(상차 완료), `in_transit_at`(운송 시작), `completed_at`(하차 완료)이며, 아직이면 `null`입니다. 수락 응답도 같은 모양입니다.
 
 순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
 
