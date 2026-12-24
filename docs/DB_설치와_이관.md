@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 32개 테이블, 함수와 뷰를 설치한다. |
 | 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5 및 0007과 동일한 Q5 함수로 이관하며 기존 재매칭 테이블도 유지한다. |
-| Django가 관리하는 DB | 최신 검토 브랜치 (병합 후 main) | `python manage.py migrate`로 0004~0007을 순서대로 적용한다. 0006_offers 다음 0007_initial_offer_visibility를 적용한다. 수동 SQL은 따로 실행하지 않는다. |
+| Django가 관리하는 DB | 최신 검토 브랜치 (병합 후 main) | `python manage.py migrate`로 0004~0007을 순서대로 적용한다. 0006_offers 다음 0007_initial_offer_visibility를, 이어서 화물 치수·부피 제약 0009_cargo_size_checks를 적용한다. 0008은 모의 결제 브랜치가 쓴다. 수동 SQL은 따로 실행하지 않는다. |
 | 설치 후 확인 | [freight_matching_postgis_demo.sql](freight_matching_postgis_demo.sql) | 시연용 DB에서 실행한다. 마지막에 ROLLBACK으로 시연 데이터를 되돌린다. |
 
 ## SQL 실행

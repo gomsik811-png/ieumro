@@ -149,9 +149,14 @@ CREATE TABLE cargo_items (
     height_m numeric(8,3) CHECK (height_m > 0),
     min_temp_c numeric(5,2), max_temp_c numeric(5,2), mixing_restriction text,
     CHECK (min_temp_c <= max_temp_c),
+    CONSTRAINT cargo_size_complete CHECK (num_nonnulls(length_m,width_m,height_m) IN (0,3)),
+    CONSTRAINT cargo_volume_matches_size CHECK (num_nonnulls(length_m,width_m,height_m) < 3
+        OR volume_m3 IS NOT DISTINCT FROM ceil(length_m*width_m*height_m*quantity*10000)/10000),
     FOREIGN KEY (request_id,revision) REFERENCES request_revisions
 );
 COMMENT ON COLUMN cargo_items.weight_kg IS '품목 전체 중량(kg). 수량을 다시 곱하지 않는다.';
+COMMENT ON COLUMN cargo_items.length_m IS '화물 한 개의 길이(m). 너비와 높이도 한 개 기준이다.';
+COMMENT ON COLUMN cargo_items.volume_m3 IS '품목 전체 부피(m³). 수량을 다시 곱하지 않는다. 치수가 있으면 소수 넷째 자리에서 올린 계산값과 같아야 한다.';
 COMMENT ON COLUMN request_revisions.dispatch_mode IS 'AUTO 자동 추천(등급 순서대로 공개), DIRECT 기사가 콜 목록에서 직접 선택';
 COMMENT ON COLUMN request_revisions.loading_requester_name IS '화물적재요청자. 화주와 다를 때만 입력한다.';
 COMMENT ON COLUMN request_revisions.allow_consolidation IS '해당 주문의 혼적 동의. 기본값은 미동의로 가정한다.';
