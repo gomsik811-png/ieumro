@@ -53,7 +53,7 @@ it('서버의 입력 오류를 해당 칸 아래에 보여 주고 입력값을 �
   server.use(http.post('*/api/requests/', () => HttpResponse.json({ code: 'INVALID_INPUT', message: '입력값을 확인해 주세요.', fields }, { status: 400 })))
   await fill()
   await submit()
-  expect((await screen.findByText('희망 시각보다 빠를 수 없습니다.')).closest('label')?.textContent).toContain('늦어도 이때까지')
+  expect((await screen.findByText('희망 시각보다 빠를 수 없습니다.')).parentElement?.textContent).toContain('늦어도 이때까지')
   expect(screen.getByLabelText('중량(kg)')).toHaveProperty('value', '500')
 })
 
