@@ -14,7 +14,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, offers, proofs, recommend, services
+from . import eligibility, fare_items, offers, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
@@ -539,6 +539,38 @@ class ContractSignView(APIView):
         assignment = find_assignment(request, assignment_id)
         contract = services.sign_contract(assignment, request.role, account_id(request.user), sha)
         return Response(s.ContractSerializer(contract).data)
+
+
+class FareItemListView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["추가 비용"],
+        summary="추가 비용 올리기",
+        description="양쪽이 서명한 뒤부터 정산이 끝나기 전까지 올립니다. 올린 비용은 고치거나 지울 수 없습니다.",
+        request=s.FareItemCreateSerializer,
+        responses={201: s.FareItemSerializer, 200: s.FareItemSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, assignment_id):
+        assignment = find_assignment(request, assignment_id)
+        data = parse(s.FareItemCreateSerializer, request)
+        item, created = fare_items.add(assignment, account_id(request.user), **data)
+        return Response(s.FareItemSerializer(item).data, status=201 if created else 200)
+
+
+class FareItemDecideView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["추가 비용"],
+        summary="추가 비용 승인·반려",
+        description="같은 결정을 다시 보내면 처음 결과를 돌려줍니다. 승인한 비용만 정산액에 더합니다.",
+        request=s.FareItemDecideSerializer,
+        responses={200: s.FareItemSerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, fare_item_id):
+        data = parse(s.FareItemDecideSerializer, request)
+        return Response(s.FareItemSerializer(fare_items.decide(request.member, fare_item_id, **data)).data)
 
 
 class RequestSlotsPreviewView(APIView):
