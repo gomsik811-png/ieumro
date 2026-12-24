@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup } from '@/shared/api/types'
+import type { Assignment, Availability, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup } from '@/shared/api/types'
 import { addMinutes, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
@@ -39,9 +39,10 @@ function contractOf(item: StoredAssignment): Contract {
 }
 
 /** 기사마다 정해 둔 결과: d1은 1톤 차라 적재 한도를 넘고, d3는 받을 수 있다. */
-function callFor(me: Me, busy: boolean, item: Order): Call {
+function callFor(me: Me, busy: boolean, item: Order, shifts = 1): Call {
   const reasons: Reason[] = [
     ...(me.accepting_calls ? [] : [{ code: 'OFF_DUTY', message: '콜 받기가 꺼져 있습니다.' }]),
+    ...(shifts > 0 ? [] : [{ code: 'MISSING_DATA', message: '운행 정보가 부족합니다.' }]),
     ...(me.username === 'd1' ? [{ code: 'CAPACITY', message: '적재 한도를 넘습니다.' }] : []),
     ...(busy ? [{ code: 'OVERLAP', message: '다른 운행과 시간이 겹칩니다.' }] : []),
   ]
@@ -104,10 +105,37 @@ export const handlers = [
     writeDb(db)
     return HttpResponse.json(me, { status: 201 })
   }),
+  http.get('*/api/auth/username-check/', ({ request }) => {
+    const username = new URL(request.url).searchParams.get('username') ?? ''
+    if (!/^[\w.@+-]{1,150}$/.test(username))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { username: ['영문, 숫자, @ . + - _ 만 쓸 수 있습니다.'] } })
+    return readDb().members[username]
+      ? HttpResponse.json({ available: false, code: 'USERNAME_TAKEN', message: '이미 사용 중인 아이디입니다.' })
+      : HttpResponse.json({ available: true })
+  }),
   http.post('*/api/auth/refresh/', () => reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')),
   http.post('*/api/auth/logout/', () => new HttpResponse(null, { status: 204 })),
   http.get('*/api/me/', as(null, ({ me }) => HttpResponse.json(me))),
   http.patch('*/api/driver/me/', as('DRIVER', ({ me, body }) => HttpResponse.json(Object.assign(me, body)))),
+  http.get('*/api/driver/availability/', as('DRIVER', ({ db, me }) => HttpResponse.json(db.availability[me.username] ?? []))),
+  http.post('*/api/driver/availability/', as('DRIVER', ({ db, me, body }) => {
+    const input = body as Omit<Availability, 'availability_id'>
+    if (Date.parse(input.available_from) >= Date.parse(input.available_to))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { available_to: ['근무 시작보다 늦어야 합니다.'] } })
+    const hubs = new Set([input.origin_hub_id, input.destination_hub_id])
+    if (hubs.size < 2 || ![...hubs].every((id) => HUBS.some((hub) => hub.hub_id === id)))
+      return reject(400, 'INVALID_HUB', '상차지와 하차지를 확인해 주세요.')
+    // 서버처럼 차량번호 하나에 제원 하나. 다른 기사의 차량이거나 무게·차종이 다르면 거부한다.
+    const same = Object.entries(db.availability).flatMap(([owner, rows]) =>
+      rows.filter((row) => row.vehicle.plate_no === input.vehicle.plate_no).map((row) => ({ owner, vehicle: row.vehicle })))
+    const { vehicle_type, capacity_kg } = input.vehicle
+    if (same.some((row) => row.owner !== me.username || row.vehicle.vehicle_type !== vehicle_type || row.vehicle.capacity_kg !== capacity_kg))
+      return reject(409, 'VEHICLE_MISMATCH', '이미 다른 정보로 등록된 차량번호입니다.')
+    const mine = (db.availability[me.username] ??= [])
+    const created: Availability = { ...input, vehicle: same[0]?.vehicle ?? input.vehicle, availability_id: `av-${Date.now()}` }
+    mine.push(created)
+    return HttpResponse.json(created, { status: 201 })
+  })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
 
   http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),
@@ -140,7 +168,8 @@ export const handlers = [
 
   http.get('*/api/calls/', as('DRIVER', ({ db, me }) => {
     const open = db.requests.filter((item) => item.status === 'OPEN' && item.dispatch_mode === 'DIRECT')
-    return HttpResponse.json(open.map((item) => callFor(me, mine(db, me).length > 0, item)))
+    const shifts = db.availability[me.username]?.length ?? 0
+    return HttpResponse.json(open.map((item) => callFor(me, mine(db, me).length > 0, item, shifts)))
   })),
   http.post('*/api/calls/:id/accept/', as('DRIVER', ({ db, me, id }) => {
     const item = find(db, id)
@@ -149,7 +178,7 @@ export const handlers = [
     if (taken?.driver === me.username) return HttpResponse.json(assignmentOf(db, taken))
     if (taken) return reject(409, 'TAKEN', '다른 기사에게 배차되었습니다.')
     if (item.status !== 'OPEN') return reject(409, 'STALE_REQUEST', '지금은 수락할 수 없는 요청입니다.')
-    const call = callFor(me, mine(db, me).length > 0, item)
+    const call = callFor(me, mine(db, me).length > 0, item, db.availability[me.username]?.length ?? 0)
     if (!call.can_accept)
       return reject(422, 'NOT_ELIGIBLE', '조건이 맞지 않아 이 콜을 받을 수 없습니다.', { reasons: call.reasons })
     item.status = 'ASSIGNED'
