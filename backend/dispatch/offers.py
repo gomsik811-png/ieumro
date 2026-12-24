@@ -232,7 +232,7 @@ def driver_offers(driver):
     }
     revisions = {
         (r.request_id, r.revision): r
-        for r in RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").filter(
+        for r in RequestRevision.objects.with_order().filter(
             request_id__in=[o.request_id for o in offers.values()]
         )
     }

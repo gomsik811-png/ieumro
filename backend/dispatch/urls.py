@@ -15,6 +15,7 @@ urlpatterns = [
     path("auth/logout/", v.LogoutView.as_view()),
     path("me/", v.MeView.as_view()),
     path("hubs/", v.HubListView.as_view()),
+    path("cargo-categories/", v.CargoCategoryListView.as_view()),
     path("requests/", v.RequestListView.as_view()),
     path("requests/slots/preview/", v.RequestSlotsPreviewView.as_view()),
     path("requests/<str:request_id>/", v.RequestDetailView.as_view()),
