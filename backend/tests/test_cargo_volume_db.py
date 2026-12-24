@@ -1,4 +1,4 @@
-"""이슈 #31의 DB 확인: 화물 치수와 부피가 지금 스키마에 어떻게 저장되는지 고정한다."""
+"""이슈 #31: 화물 치수와 부피의 저장 규칙, 시연 차량의 적재 부피."""
 
 from datetime import datetime, time
 from decimal import Decimal
@@ -83,7 +83,8 @@ def test_size_is_kept_when_pickup_time_changes(login, demo):
 
 
 def test_volume_blocks_drivers_until_vehicle_volume_is_filled(login, demo):
-    """시연 차량은 적재 부피가 비어 있다. 부피를 필수로 바꾸기 전에 차량 값부터 넣어야 한다."""
+    """적재 부피를 모르는 차량은 부피가 있는 화물을 받을 수 없다."""
+    execute("UPDATE vehicles SET capacity_volume_m3=NULL WHERE vehicle_id='V-D3'")
     request_id = register(login, demo, volume_m3="2.88")
     d3 = login("d3")
     denied = d3.post(f"/api/calls/{request_id}/accept/")
@@ -97,3 +98,23 @@ def test_auto_request_cannot_be_filled_after_registration(login, demo):
     request_id = register(login, demo, dispatch_mode="AUTO")
     with pytest.raises(ProgrammingError, match="REVISION_IN_USE"):
         store_box(request_id, "1.2", "0.8", "1.0", 3, "2.88")
+
+
+@pytest.mark.parametrize(
+    ("box", "constraint"),
+    [
+        (("1.2", "0.8", "1.0", 3, "2.8801"), "cargo_volume_matches_size"),
+        (("1.2", "0.8", "1.0", 3, None), "cargo_volume_matches_size"),
+        (("1.2", None, None, 1, "1"), "cargo_size_complete"),
+    ],
+)
+def test_size_and_volume_must_agree(login, demo, box, constraint):
+    request_id = register(login, demo)
+    with pytest.raises(IntegrityError, match=constraint):
+        store_box(request_id, *box)
+
+
+def test_demo_drivers_can_take_cargo_with_volume(login, demo, scalar):
+    assert scalar("SELECT count(*) FROM vehicles WHERE capacity_volume_m3 IS NULL") == 0
+    request_id = register(login, demo, volume_m3="2.88")
+    assert login("d3").post(f"/api/calls/{request_id}/accept/").status_code == 201

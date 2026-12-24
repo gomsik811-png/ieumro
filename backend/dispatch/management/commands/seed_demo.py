@@ -114,6 +114,7 @@ class Command(BaseCommand):
                 plate_no=f"시연{number:02d}가{number:04d}",
                 vehicle_type=row["vehicle_type"],
                 capacity_kg=int(row["capacity_kg"]),
+                capacity_volume_m3=row["capacity_volume_m3"],
             )
             Availability.objects.create(
                 availability_id=f"AV-{key}",
