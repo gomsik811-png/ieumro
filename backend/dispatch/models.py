@@ -156,6 +156,18 @@ class RequestRevision(models.Model):
         return round(self.fare_krw / self.route_km, 1) if self.route_km and self.fare_krw is not None else None
 
 
+class CargoCategory(models.Model):
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    default_mixing = models.TextField(default="REVIEW")
+    sort_order = models.IntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "cargo_categories"
+
+
 class CargoItem(models.Model):
     cargo_item_id = models.TextField(primary_key=True)
     request = models.ForeignKey(Request, ONE)
@@ -168,6 +180,7 @@ class CargoItem(models.Model):
     length_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     width_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
     height_m = models.DecimalField(max_digits=8, decimal_places=3, null=True)
+    category = models.ForeignKey(CargoCategory, ONE, null=True, db_column="category_code", related_name="+")
 
     class Meta:
         managed = False
