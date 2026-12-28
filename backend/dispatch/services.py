@@ -187,7 +187,9 @@ def _accept_call(request_id, driver, legs):
     availabilities = list(driver.availabilities.filter(vehicle_id__in=[v.pk for v in locked_vehicles])
                           .select_related("vehicle"))
     now = db_now()
-    result = eligibility.check(revision, driver, now, availabilities=availabilities)
+    result = eligibility.check(
+        revision, driver, now, eligibility.cargo_sizes([revision]), availabilities=availabilities
+    )
     run = _save_evaluation(revision, driver, result, now)
     if not result.ok:
         return None, False, result.reasons
@@ -422,7 +424,7 @@ def list_calls(driver):
     now = timezone.now()
     availabilities = list(driver.availabilities.select_related("vehicle"))
     trips = eligibility.reserved_trips(driver)
-    revisions = (
+    revisions = list(
         RequestRevision.objects.with_order()
         .filter(
             request__status="OPEN",
@@ -433,4 +435,5 @@ def list_calls(driver):
         )
         .order_by("selected_pickup_at", "request_id")
     )
-    return [(r, eligibility.check(r, driver, now, availabilities, trips)) for r in revisions]
+    sizes = eligibility.cargo_sizes(revisions)
+    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips)) for r in revisions]
