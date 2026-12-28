@@ -107,7 +107,12 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
     <DriverPage
       title={title}
       back={back}
-      foot={<Button type="submit" form="vehicle" className="w-full" disabled={save.isPending || !online}>저장</Button>}
+      foot={
+        <div className="grid w-full gap-2">
+          {general && <p role="alert" className="text-[15px] font-medium text-brake">{general}</p>}
+          <Button type="submit" form="vehicle" className="w-full" disabled={save.isPending || !online}>저장</Button>
+        </div>
+      }
     >
       <form id="vehicle" onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-4">
         <Field label="차량번호" error={errorOf('plate_no')}>
@@ -144,7 +149,6 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
             </Field>
           </div>
         </fieldset>
-        {general && <p role="alert" className="text-[15px] font-medium text-brake">{general}</p>}
       </form>
     </DriverPage>
   )
