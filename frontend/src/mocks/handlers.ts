@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup, VehicleInput } from '@/shared/api/types'
+import type { Assignment, Availability, Call, Contract, Me, MyVehicle, Order, RequestCreate, Role, ShipperRequest, Signup, VehicleInput } from '@/shared/api/types'
 import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
@@ -33,7 +33,10 @@ function contractOf(item: StoredAssignment): Contract {
     status: item.contract_status,
     contract_fare_krw: Number(item.terms.fare_krw),
     content_sha256: 'a'.repeat(64),
+    payment_due_on: null,
+    created_at: item.assigned_at,
     signed_roles: item.signed_roles,
+    signatures: item.signed_roles.map((role) => ({ role, signed_at: item.assigned_at })),
     terms: item.terms,
   }
 }
@@ -172,8 +175,7 @@ export const handlers = [
     db.availability[me.username] = rows.filter((item) => item !== row)
     return new HttpResponse(null, { status: 204 })
   })),
-  // 아래 네 개는 서버에 아직 없는 API다(shared/api/pending.ts).
-  http.get('*/api/vehicle-codes/', as('DRIVER', () => HttpResponse.json(VEHICLE_CODES))),
+  http.get('*/api/vehicle-codes/', as(null, () => HttpResponse.json(VEHICLE_CODES))),
   http.get('*/api/driver/vehicles/', as('DRIVER', ({ db, me }) => HttpResponse.json(db.vehicles[me.username] ?? []))),
   http.post('*/api/driver/vehicles/', as('DRIVER', ({ db, me, body }) => {
     const input = body as VehicleInput
@@ -265,16 +267,24 @@ export const handlers = [
       expected_unload_at: call.fit!.expected_unload_at,
       terms: {
         request_id: id,
-        shipper: { name: '시연 화주', phone: null },
+        request_revision: item.revision,
+        shipper: { name: '시연 화주', phone: null, contact_name: null },
+        loading_requester: { name: '시연 화주', phone: null },
         driver: { name: me.display_name, phone: null },
-        vehicle: { plate_no, vehicle_type: item.required_type, capacity_kg: 3000 },
-        cargo: [{ category: item.cargo_category, weight_kg: item.weight_kg }],
+        vehicle: { plate_no, vehicle_type: item.required_type as MyVehicle['vehicle_type'], body_type: '윙바디', tonnage_class: '3.5톤', capacity_kg: 3000 },
+        cargo: [{
+          category: item.cargo_category, category_name: CATEGORIES.find(({ code }) => code === item.category_code)?.name ?? null,
+          quantity: null, weight_kg: item.weight_kg, volume_m3: null, length_m: null, width_m: null, height_m: null,
+        }],
         origin: item.origin,
         destination: item.destination,
         pickup_at: item.pickup_at,
+        pickup_latest_at: item.latest_at,
         expected_dropoff_at: call.fit!.expected_unload_at,
+        delivery_deadline_at: item.delivery_deadline_at,
         allow_consolidation: item.allow_consolidation,
         fare_krw: item.fare_krw,
+        extra_cost_rule: '화주가 승인한 추가 비용만 정산액에 더한다.',
       },
     }
     db.assignments.push(created)

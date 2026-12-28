@@ -13,7 +13,7 @@ export type Db = {
   vehicles: Record<string, MyVehicle[]>
 }
 
-const KEY = 'ieumro.mock.v6'
+const KEY = 'ieumro.mock.v7'
 
 const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
 export const HUBS = [
@@ -76,6 +76,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     allow_consolidation: false,
     offering: null,
     hold: null,
+    payment_due_on: null,
     ...more,
   }
 }

@@ -18,7 +18,7 @@ const TONNAGE_KG: Record<string, number> = { T0_5: 500, T1: 1000, T1_4: 1400, T2
 
 const TEMPERATURES = [{ code: 'DRY', name: '일반' }, { code: 'COLD', name: '냉장' }]
 
-type Form = Record<'plate' | 'body' | 'tonnage' | 'type' | 'capacity' | 'volume' | 'length' | 'width' | 'height', string>
+type Form = Record<'plate' | 'body' | 'tonnage' | 'type' | 'capacity' | 'volume' | 'length' | 'width' | 'height' | 'doorWidth' | 'doorHeight', string>
 
 function initial(vehicle?: MyVehicle): Form {
   // 서버는 7.0000처럼 소수점 넷째 자리까지 보낸다.
@@ -33,6 +33,8 @@ function initial(vehicle?: MyVehicle): Form {
     length: size(vehicle?.cargo_bay_length_m),
     width: size(vehicle?.cargo_bay_width_m),
     height: size(vehicle?.cargo_bay_height_m),
+    doorWidth: size(vehicle?.door_width_m),
+    doorHeight: size(vehicle?.door_height_m),
   }
 }
 
@@ -47,6 +49,8 @@ const toInput = (form: Form): VehicleInput => ({
   cargo_bay_length_m: form.length || null,
   cargo_bay_width_m: form.width || null,
   cargo_bay_height_m: form.height || null,
+  door_width_m: form.doorWidth || null,
+  door_height_m: form.doorHeight || null,
 })
 
 /** DR10 차량 등록과 수정. 등록할 때 ?next=schedule이면 저장한 뒤 일정 추가로 돌아간다. */
@@ -86,9 +90,11 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
     value: form[name],
     onChange: (event: { target: { value: string } }) => set(name)(event.target.value),
   })
+  // 같은 코드가 번호를 그대로 둔 수정에서 오면 다른 기사도 쓰는 차량이라는 뜻이라, 번호 칸의 오류가 아니다.
+  const plateTaken = failure?.code === 'VEHICLE_MISMATCH' && save.variables?.plate_no !== vehicle?.plate_no
   const errorOf = (name: keyof VehicleInput) =>
-    name === 'plate_no' && failure?.code === 'VEHICLE_MISMATCH' ? failure.message : failure?.fields[name]?.join(' ')
-  const general = save.error && !['INVALID_INPUT', 'VEHICLE_MISMATCH'].includes(failure?.code ?? '') ? save.error.message : null
+    name === 'plate_no' && plateTaken ? failure.message : failure?.fields[name]?.join(' ')
+  const general = save.error && !plateTaken && failure?.code !== 'INVALID_INPUT' ? save.error.message : null
 
   /** 적재 한도가 비었거나 앞서 고른 톤급이 채운 값 그대로일 때만 새 값으로 바꾼다. 직접 넣은 값은 지킨다. */
   const pickTonnage = (code: string) =>
@@ -148,6 +154,18 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
               <Input type="number" inputMode="decimal" min={0.001} step={0.001} required={Boolean(form.length || form.width)} {...field('height')} />
             </Field>
           </div>
+        </fieldset>
+        <fieldset className="min-w-0" aria-describedby="door-hint">
+          <legend className="mb-1.5 text-[15px] font-semibold">적재함 문 크기(m) · 선택</legend>
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="문 너비" error={errorOf('door_width_m')}>
+              <Input type="number" inputMode="decimal" min={0.001} step={0.001} required={Boolean(form.doorHeight)} {...field('doorWidth')} />
+            </Field>
+            <Field label="문 높이" error={errorOf('door_height_m')}>
+              <Input type="number" inputMode="decimal" min={0.001} step={0.001} required={Boolean(form.doorWidth)} {...field('doorHeight')} />
+            </Field>
+          </div>
+          <p id="door-hint" className="mt-1.5 text-sm text-sub">함께 실을 화물을 찾으려면 적재 부피, 적재함 크기, 문 크기가 모두 필요합니다.</p>
         </fieldset>
       </form>
     </DriverPage>

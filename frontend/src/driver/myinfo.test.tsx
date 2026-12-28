@@ -147,6 +147,28 @@ it('확정된 배차에 쓰는 차량은 수정을 막고 이유와 입력값을
   expect(screen.getByRole<HTMLInputElement>('radio', { name: '카고' }).checked).toBe(true)
 })
 
+it('다른 기사도 쓰는 차량이면 차량번호 칸이 아니라 저장 버튼 위에 이유를 보인다', async () => {
+  server.use(http.patch('*/api/driver/vehicles/:id/', () =>
+    HttpResponse.json({ code: 'VEHICLE_MISMATCH', message: '다른 기사도 쓰는 차량이라 고칠 수 없습니다.' }, { status: 409 })))
+  open('d3', '/driver/me/vehicles/V-D3')
+  await userEvent.click(await screen.findByRole('radio', { name: '카고' }))
+  await save()
+  const alert = await screen.findByRole('alert')
+  expect(alert.textContent).toBe('다른 기사도 쓰는 차량이라 고칠 수 없습니다.')
+  expect(alert.closest('form')).toBeNull()
+})
+
+it('적재함 문은 너비와 높이를 함께 저장한다', async () => {
+  open('d3', '/driver/me/vehicles/V-D3')
+  await userEvent.type(await screen.findByLabelText('문 너비'), '1.8')
+  expect(screen.getByLabelText<HTMLInputElement>('문 높이').required).toBe(true)
+  await save()
+  expect(readDb().vehicles.d3?.[0]?.door_width_m).toBeUndefined()
+  await userEvent.type(screen.getByLabelText('문 높이'), '1.9')
+  await save()
+  await waitFor(() => expect(readDb().vehicles.d3?.[0]).toMatchObject({ door_width_m: '1.8', door_height_m: '1.9' }))
+})
+
 it('차량을 한 대 더 등록하고 새 차량으로 일정을 등록한다', async () => {
   open('d3', '/driver/me/vehicles/new')
   await fillVehicle()
