@@ -11,7 +11,7 @@ export type Db = {
   availability: Record<string, Availability[]>
 }
 
-const KEY = 'ieumro.mock.v3'
+const KEY = 'ieumro.mock.v5'
 
 const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
 export const HUBS = [
@@ -74,7 +74,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
 function seed(): Db {
   const tomorrow = new Date(Date.now() + 33 * 3_600_000).toISOString().slice(0, 10)
   const at = (time: string) => new Date(`${tomorrow}T${time}:00+09:00`).toISOString()
-  const driver = (name: string): Me => ({ username: name, role: 'DRIVER', display_name: `기사 ${name.toUpperCase()}`, accepting_calls: true, driver_status: 'READY' })
+  const driver = (name: string): Me => ({ username: name, role: 'DRIVER', display_name: `기사 ${name.toUpperCase()}`, contact_phone: null, approval_status: 'APPROVED', accepting_calls: true, driver_status: 'READY' })
   return {
     requests: [
       order('1043', 'GJ-GN', at('13:00'), { required_type: 'DRY', weight_kg: 700, fare_krw: 500_000, dispatch_mode: 'AUTO' }),

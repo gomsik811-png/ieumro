@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { useMe } from '@/features/session'
-import { refetch } from '@/features/keys'
+import { keys, refetch } from '@/features/keys'
 import { fetchOffers, respondOffer } from '@/features/recommendation'
 import { Button } from '@/shared/ui/base/button'
 import { DriverPage } from './DriverLayout'
@@ -11,10 +11,10 @@ export function OfferPage() {
   const me = useMe()
   const client = useQueryClient()
   const navigate = useNavigate()
-  const query = useQuery({queryKey:['offers'],queryFn:fetchOffers,refetchInterval:2000})
+  const query = useQuery({queryKey:keys.offers,queryFn:fetchOffers,refetchInterval:2000})
   const respond = useMutation({mutationFn: ({id,response}:{id:string;response:'ACCEPTED'|'REJECTED'}) =>
     respondOffer(id,response),
-    onSettled:async () => {await client.invalidateQueries({queryKey:['offers']});await refetch(client,'assignments','requests','me')},
+    onSettled:async () => {await client.invalidateQueries({queryKey:keys.offers});await refetch(client,'assignments','requests','me')},
     onSuccess: (data) => { if (data && 'assignment_id' in data) void navigate('/driver/trip') },
   })
   return <DriverPage title="추천 콜">

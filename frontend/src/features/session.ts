@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
 import { call } from '@/shared/api/error'
@@ -53,6 +54,21 @@ export function useLogout() {
     onSettled: () => {
       session.set(null)
       client.clear()
+    },
+  })
+}
+
+/** 이름과 연락처 수정. 바꾼 값만 보내며, 연락처는 null이면 지운다. */
+export function useUpdateProfile() {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  return useMutation({
+    mutationFn: (body: { display_name?: string; contact_phone?: string | null }) =>
+      call<Me>(api.PATCH('/api/driver/me/', { body })),
+    onSuccess: async (me) => {
+      client.setQueryData(keys.me, me)
+      toast.success('기본 정보를 고쳤습니다.')
+      await navigate('/driver/me')
     },
   })
 }
