@@ -11,11 +11,12 @@ import json
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db import connection, transaction
+from django.db import DatabaseError, connection, transaction
 from django.db.models import F, Q
 
 from model.consolidation import evaluate_add_ons, recheck_add_on
 
+from .errors import Conflict, from_database
 from .lanes import ADD_ON_COST_KRW
 from .models import (
     Assignment,
@@ -121,7 +122,8 @@ class Route:
             raise failure("VEHICLE_SIZE_REQUIRED")
         if any(
             o["delivery_deadline_at"] is None
-            or any(i["cargo_category"] is None or None in [i[k] for k in ITEM_SIZES] for i in o["items"])
+            or not o["items"]
+            or any(i["category_code"] is None or any(i[k] is None for k in ITEM_SIZES) for i in o["items"])
             for o in self.orders
         ):
             raise failure("REVIEW_REQUIRED")
@@ -182,11 +184,11 @@ def _orders(keys):
         for r in RequestRevision.objects.select_related("request").filter(request_id__in=ids)
     }
     items = {}
-    for item in CargoItem.objects.filter(request_id__in=ids).order_by("cargo_item_id"):
+    for item in CargoItem.objects.filter(request_id__in=ids).select_related("category").order_by("cargo_item_id"):
         items.setdefault((item.request_id, item.revision), []).append(
             {
-                # 혼적 규칙은 자유롭게 적는 품명이 아니라 종류 코드로 찾는다.
-                "cargo_category": item.category_id,
+                # 기존 주문의 내용은 보존한다. 새 혼적은 현재 확인할 수 있는 종류로만 판단한다.
+                "category_code": item.category_id if item.category and item.category.active else None,
                 "weight_kg": item.weight_kg,
                 "quantity": item.quantity,
                 **{name: _number(getattr(item, name)) for name in ITEM_SIZES},
@@ -239,7 +241,8 @@ def _batch(route, keys, batch_id, at):
         "requests": requests,
         "rule_version": version,
         "rules": _rows(
-            "SELECT cargo_category_a, cargo_category_b, decision FROM cargo_compatibility WHERE rule_version=%s",
+            "SELECT cargo_category_a, cargo_category_b, decision, rule_version "
+            "FROM cargo_compatibility WHERE rule_version=%s",
             [version],
         ),
     }
@@ -464,6 +467,31 @@ def respond(driver, offer_id, response):
     return outcome(_respond(driver, offer_id, response), response)
 
 
+def _recheck(route, offer, at):
+    """수락할 제안과 현재 규칙이 다른 버전이면 새 조회가 필요하다."""
+    try:
+        route.check_ready(at)
+    except Conflict as exc:
+        if exc.payload["code"] == "REVIEW_REQUIRED":
+            return None
+        raise
+    saved = _rows(
+        "SELECT r.rule_version FROM offers o JOIN route_candidates r USING(route_candidate_id) "
+        "WHERE o.offer_id=%s FOR SHARE OF r",
+        [offer.pk],
+    )
+    if not saved or saved[0]["rule_version"] != settings.CARGO_RULE_VERSION:
+        return None
+    batch = _batch(route, [(offer.request_id, offer.revision)], new_id("accept"), at)
+    return recheck_add_on(
+        batch,
+        trip_id=route.trip.pk,
+        base_route_revision=offer.base_route_revision,
+        request_id=offer.request_id,
+        revision=offer.revision,
+    )
+
+
 @translated
 @transaction.atomic
 def _respond(driver, offer_id, response):
@@ -472,7 +500,7 @@ def _respond(driver, offer_id, response):
     offer.refresh_from_db()
     # 시계가 뒤로 보정돼도 제안을 만든 시각보다 앞서지 않게 한다.
     at = max(now(), offer.open_at)
-    row = None
+    route = row = None
     if response == "ACCEPTED" and offer.response == "PENDING" and at < offer.expires_at:
         trip = _lock(offer.trip_id, driver)
         code = None
@@ -480,24 +508,27 @@ def _respond(driver, offer_id, response):
             code = "STALE_ROUTE"
         else:
             route = Route(trip)
-            route.check_ready(at)
-            batch = _batch(route, [(offer.request_id, offer.revision)], new_id("accept"), at)
-            row = recheck_add_on(
-                batch,
-                trip_id=trip.trip_id,
-                base_route_revision=offer.base_route_revision,
-                request_id=offer.request_id,
-                revision=offer.revision,
-            )
-            if not row["eligible"]:
+            row = _recheck(route, offer, at)
+            if row is None or not row["eligible"]:
                 code = "INELIGIBLE"
         if code:
             _close(Offer.objects.filter(pk=offer_id), code, at)
             return {"result": code, "assignment_id": None}
-    answer = _rows("SELECT * FROM respond_offer(%s,%s,%s,%s)", [offer_id, driver.driver_id, response, at])[0]
-    code, assignment_id = answer["result_code"], answer["confirmed_assignment_id"]
-    if code == "ACCEPTED":
-        assignment_id = _confirm(route, offer, row).assignment_id
+        # 잠금 대기나 재검사 도중 기한이 끝났다면 DB가 EXPIRED로 마감해야 한다.
+        at = max(at, now())
+    try:
+        # 확정 중 DB가 거부하면 수락·배차·계약과 다른 제안의 취소까지 함께 되돌린다.
+        with transaction.atomic():
+            answer = _rows("SELECT * FROM respond_offer(%s,%s,%s,%s)", [offer_id, driver.driver_id, response, at])[0]
+            code, assignment_id = answer["result_code"], answer["confirmed_assignment_id"]
+            if code == "ACCEPTED":
+                assignment_id = _confirm(route, offer, row).assignment_id
+    except DatabaseError as exc:
+        conflict = from_database(exc)
+        if row is None or not conflict or conflict.payload["code"] not in {"CARGO_INCOMPATIBLE", "REVIEW_REQUIRED"}:
+            raise
+        _close(Offer.objects.filter(pk=offer_id), "INELIGIBLE", at)
+        return {"result": "INELIGIBLE", "assignment_id": None}
     return {"result": code, "assignment_id": assignment_id}
 
 
