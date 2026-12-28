@@ -1,0 +1,22 @@
+Input  2,500 requests x 10  /  2,000 train + 500 test per run
+Versions  python 3.12.14  numpy 2.5.5  sklearn 1.9.1  lightgbm 4.7.0
+requests_0=57  requests_1=227  requests_2plus=4716  split_overlap=0  missing_features=0  train_rows=94082  test_rows=23637
+summary.csv   MATCH
+runs.csv   MATCH
+test_candidates.csv   MATCH
+demo_1042.csv   MATCH
+validation.json   MATCH
+lightgbm_20261214.txt   MATCH
+
+Method                Hits / Cases      Top 1
+DISTANCE              2292 / 4716       48.60%
+score-v1.1            2352 / 4716       49.87%
+LogisticRegression    2566 / 4716       54.41%
+RandomForest          2593 / 4716       54.98%
+LightGBM              2624 / 4716       55.64%
+
+#1042   11:00   800 kg   1,200 KRW/km
+Driver B     9 km    150 min     91.5 pts     A      0.51883149
+Driver A     4 km     10 min     67.3 pts     B      0.23877067
+Driver H    26 km     45 min     29.8 pts     C      N/A
+LightGBM vs RF: same driver=3898, different driver=818, LightGBM only=198, RF only=167

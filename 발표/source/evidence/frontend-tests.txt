@@ -1,0 +1,68 @@
+signup.test.tsx | 로그인에서 가입으로 가고, 화주를 고르면 이름 칸이 상호로 바뀐다 | PASS
+signup.test.tsx | 가입하면 아이디를 채운 로그인 화면으로 돌아가고, 그 계정으로 로그인한다 | PASS
+signup.test.tsx | 이미 있는 아이디와 서버의 비밀번호 오류를 해당 칸 아래에 보여 주고 입력값을 유지한다 | PASS
+signup.test.tsx | 비밀번호 확인이 다르면 보내지 않는다 | PASS
+signup.test.tsx | 중복 확인으로 쓸 수 있는 아이디를 알려 주고, 아이디를 고치면 결과를 지운다 | PASS
+signup.test.tsx | 이미 있는 아이디는 가입하기 전에 칸 아래에 알린다 | PASS
+signup.test.tsx | 형식이 틀린 아이디는 서버에 묻지 않는다 | PASS
+signup.test.tsx | 서버가 거절하면 그 이유를 아이디 칸 아래에 보여 준다 | PASS
+accept.test.tsx | 빠르게 두 번 눌러도 요청은 한 번만 보낸다 | PASS
+accept.test.tsx | 다른 기사가 먼저 수락했으면 콜 목록으로 돌아가 이유를 보여 준다 | PASS
+accept.test.tsx | 조건이 맞지 않으면 서버가 준 이유를 모두 보여 준다 | PASS
+accept.test.tsx | 끝까지 응답이 없으면 실패로 단정하지 않고 내 운송에서 확인하게 한다 | PASS
+accept.test.tsx | 계약서가 바뀌었으면 자동으로 서명하지 않는다 | PASS
+offers.test.tsx | 현우 API 계약에 맞춰 운임·구간·하차 시각을 표시하고 열린 콜에서만 응답한다 | PASS
+register.test.tsx | 응답이 없으면 같은 번호로, 내용을 고치면 새 번호로 보낸다 | PASS
+register.test.tsx | 서버의 입력 오류를 해당 칸 아래에 보여 주고 입력값을 유지한다 | PASS
+register.test.tsx | 혼적을 허용하면 부피와 배송 마감을 입력해야 한다 | PASS
+register.test.tsx | 자동 추천의 등록 전 미리보기는 등록하지 않고 0명과 후보 수를 표시한다 | PASS
+register.test.tsx | 화물 종류를 묶음별 목록에서 고르고, 품명을 비우면 종류 이름을 품명으로 보낸다 | PASS
+register.test.tsx | 화물 종류를 고르지 않으면 보내지 않는다 | PASS
+client.test.ts | 조회 3건이 동시에 401을 받아도 갱신은 한 번이고 모두 성공한다 | PASS
+client.test.ts | 갱신한 뒤 원래 보낸 내용을 그대로 다시 보낸다 | PASS
+client.test.ts | 갱신이 거절되면 로그아웃하고, 서버 장애면 로그인을 유지한다 | PASS
+client.test.ts | 비밀번호가 틀린 401에는 토큰을 갱신하지 않는다 | PASS
+client.test.ts | 거절, 응답 없음, 서버 오류를 구분한다 | PASS
+client.test.ts | 기기 시계가 5분 빨라도 서버 시각을 쓴다 | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'CANCELLED' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'ON_HOLD' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'OPEN' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'OPEN', …(1) } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'OFFERING' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'ASSIGNED', …(1) } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'ASSIGNED', …(1) } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'ASSIGNED', …(1) } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'ASSIGNED', …(1) } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'LOADED' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'IN_TRANSIT' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) { status: 'COMPLETED' } | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) 상차 시각과 같아지면 더 이상 기사를 찾지 않는다 | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) 모르는 상태는 조용히 넘기지 않는다 | PASS
+shipperView.test.ts | 화주 화면 고르기 (명세서 P6) 배차가 확정되면 취소할 수 없다 | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) 기사가 서명하지 않았으면 서명부터 안내한다 | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) 화주 서명을 기다리는 동안 상차 버튼을 잠근다 | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) 둘 다 서명하면 출발 시각을 보여 주고 상차 버튼을 연다 | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) LOADED 다음은 IN_TRANSIT | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) IN_TRANSIT 다음은 COMPLETED | PASS
+tripView.test.ts | 기사 운송 화면 고르기 (명세서 P7) 운송을 마치면 버튼이 없다 | PASS
+tripView.test.ts | 하루 시간 띠 칸의 너비가 시간 비율과 같다 | PASS
+tripView.test.ts | 하루 시간 띠 여유가 없거나 근무 시간을 넘겨도 띠 밖으로 나가지 않는다 | PASS
+tripView.test.ts | 하루 시간 띠 운행 정보가 없는 구간이면 그리지 않는다 | PASS
+tripView.test.ts | 표시 형식 계약서의 UTC 시각을 한국 시각으로 바꾼다 | PASS
+tripView.test.ts | 표시 형식 입력한 시각은 한국 시각이다 | PASS
+tripView.test.ts | 표시 형식 시간과 번호 | PASS
+myinfo.test.tsx | 아래쪽 메뉴의 내 정보에서 이름, 차량, 운행 일정을 본다 | PASS
+myinfo.test.tsx | 운행 정보가 없으면 콜 목록에서 일정 등록으로 안내하고, 등록하면 안내가 사라진다 | PASS
+myinfo.test.tsx | 근무 종료가 시작보다 이르면 보내지 않는다 | PASS
+myinfo.test.tsx | 이미 다른 정보로 등록된 차량번호는 차량번호 칸 아래에 알리고 입력값을 유지한다 | PASS
+myinfo.test.tsx | 다음 날로 복사하면 같은 조건에 날짜만 옮긴 폼을 연다 | PASS
+myinfo.test.tsx | 같은 차량번호는 하나로 묶고, 끝난 일정과 남은 일정을 나눈다 | PASS
+myinfo.test.tsx | 지난 일정을 복사해도 지금보다 늦은 날로 옮긴다 | PASS
+myinfo.test.tsx | 일정을 수정하면 바꾼 값만 보내고 목록에 반영한다 | PASS
+myinfo.test.tsx | 바꾼 것이 없으면 보내지 않고 내 정보로 돌아간다 | PASS
+myinfo.test.tsx | 일정을 지우기 전에 한 번 더 묻고, 지우면 목록에서 뺀다 | PASS
+myinfo.test.tsx | 확정된 배차가 있는 일정은 수정과 삭제를 막고 이유와 입력값을 남긴다 | PASS
+myinfo.test.tsx | 이미 지운 일정의 수정 주소를 열면 찾을 수 없다고 안내한다 | PASS
+myinfo.test.tsx | 이름과 연락처를 고치면 머리글에도 반영하고, 연락처를 비우면 지운다 | PASS
+myinfo.test.tsx | 승인을 기다리는 기사에게 콜을 받을 수 없다고 알린다 | PASS
+myinfo.test.tsx | 이름에 공백만 넣으면 보내지 않고 알린다 | PASS

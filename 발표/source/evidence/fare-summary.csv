@@ -1,0 +1,6 @@
+﻿segment,method,rows,directions,mae_won,mape_pct,within10_pct,within20_pct
+all,median_vehicle,12504,484,104757.24,34.464,22.441,43.794
+all,line_vehicle_straight,12504,484,37497.25,9.806,56.518,91.011
+all,line_vehicle_road,12504,484,35648.28,9.146,61.044,94.074
+all,ridge21,12504,484,48602.29,15.698,44.722,75.488
+all,ridge28,12504,484,46459.9,14.699,46.761,78.295

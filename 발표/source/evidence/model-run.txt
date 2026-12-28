@@ -1,0 +1,15 @@
+20261214 top-1 hits [237, 248, 266, 272, 271]
+20261215 top-1 hits [222, 235, 246, 254, 256]
+20261216 top-1 hits [212, 237, 244, 252, 252]
+20261217 top-1 hits [228, 233, 254, 250, 252]
+20261218 top-1 hits [232, 235, 260, 265, 264]
+20261219 top-1 hits [247, 245, 261, 261, 259]
+20261220 top-1 hits [207, 218, 249, 247, 252]
+20261221 top-1 hits [251, 229, 272, 275, 279]
+20261222 top-1 hits [220, 232, 248, 256, 261]
+20261223 top-1 hits [236, 240, 266, 261, 278]
+{'method': 'DISTANCE', 'repeats': 10, 'requests': 4716, 'accepted': 2292, 'top1_pct': 48.6, 'delta_distance_pp': 0.0, 'min_pct': 44.42, 'max_pct': 52.62, 'top_ties': 0, 'mean_km': 6.402, 'mean_log_loss': None}
+{'method': 'score-v1.1', 'repeats': 10, 'requests': 4716, 'accepted': 2352, 'top1_pct': 49.87, 'delta_distance_pp': 1.27, 'min_pct': 46.78, 'max_pct': 53.68, 'top_ties': 16, 'mean_km': 10.873, 'mean_log_loss': None}
+{'method': 'LogisticRegression', 'repeats': 10, 'requests': 4716, 'accepted': 2566, 'top1_pct': 54.41, 'delta_distance_pp': 5.81, 'min_pct': 51.46, 'max_pct': 57.58, 'top_ties': 0, 'mean_km': 9.176, 'mean_log_loss': 0.5915}
+{'method': 'RandomForest', 'repeats': 10, 'requests': 4716, 'accepted': 2593, 'top1_pct': 54.98, 'delta_distance_pp': 6.38, 'min_pct': 53.0, 'max_pct': 58.87, 'top_ties': 0, 'mean_km': 9.724, 'mean_log_loss': 0.588}
+{'method': 'LightGBM', 'repeats': 10, 'requests': 4716, 'accepted': 2624, 'top1_pct': 55.64, 'delta_distance_pp': 7.04, 'min_pct': 53.56, 'max_pct': 58.66, 'top_ties': 132, 'mean_km': 9.505, 'mean_log_loss': 0.5857}
