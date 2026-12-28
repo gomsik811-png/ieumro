@@ -1,11 +1,24 @@
 from django.urls import path
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from . import views as v
 
-login = extend_schema_view(post=extend_schema(tags=["회원"], summary="로그인"))(TokenObtainPairView)
-refresh = extend_schema_view(post=extend_schema(tags=["회원"], summary="토큰 갱신"))(TokenRefreshView)
+login = extend_schema_view(
+    post=extend_schema(
+        tags=["회원"],
+        summary="로그인",
+        responses={200: TokenObtainPairSerializer, **v.errors({400: "INVALID_INPUT", 401: "NO_ACTIVE_ACCOUNT"})},
+    )
+)(TokenObtainPairView)
+refresh = extend_schema_view(
+    post=extend_schema(
+        tags=["회원"],
+        summary="토큰 갱신",
+        responses={200: TokenRefreshSerializer, **v.errors({400: "INVALID_INPUT", 401: "TOKEN_NOT_VALID: 만료됐거나 이미 쓴 토큰"})},
+    )
+)(TokenRefreshView)
 
 urlpatterns = [
     path("auth/signup/", v.SignupView.as_view()),

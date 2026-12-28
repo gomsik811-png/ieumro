@@ -71,7 +71,12 @@ SIMPLE_JWT = {
 }
 SPECTACULAR_SETTINGS = {
     "TITLE": "이음로 API",
-    "DESCRIPTION": "기본 배차콜 API. 주문, 기사, 운임은 모두 시연용 가상 값입니다.",
+    "DESCRIPTION": (
+        "기본 배차콜 API. 주문, 기사, 운임은 모두 시연용 가상 값입니다.\n\n"
+        "오류는 `code`와 `message`로 옵니다. 입력 오류(400 `INVALID_INPUT`)에는 칸별 문구인 `fields`가 더 붙습니다. "
+        "API마다 적지 않은 공통 오류: 401 `NOT_AUTHENTICATED`, `TOKEN_NOT_VALID`(로그인), "
+        "403 `PERMISSION_DENIED`(다른 역할), 409 `RETRY`(다른 처리와 겹침)."
+    ),
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
     "ENUM_NAME_OVERRIDES": {
