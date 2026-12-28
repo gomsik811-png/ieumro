@@ -118,3 +118,16 @@ def test_demo_drivers_can_take_cargo_with_volume(login, demo, scalar):
     assert scalar("SELECT count(*) FROM vehicles WHERE capacity_volume_m3 IS NULL") == 0
     request_id = register(login, demo, volume_m3="2.88")
     assert login("d3").post(f"/api/calls/{request_id}/accept/").status_code == 201
+
+
+def test_demo_vehicles_have_bay_size_close_to_their_volume(demo):
+    """적재함 크기는 세 변이 모두 있고, 곱하면 등록한 적재 부피와 5% 안에서 맞는다."""
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT vehicle_id,capacity_volume_m3,cargo_bay_length_m,cargo_bay_width_m,cargo_bay_height_m"
+                       " FROM vehicles")
+        vehicles = {key: (volume, size) for key, volume, *size in cursor.fetchall()}
+    assert len(vehicles) == 8
+    assert vehicles["V-D3"][1] == [Decimal("4.600"), Decimal("2.100"), Decimal("2.100")]
+    for key, (volume, size) in vehicles.items():
+        assert None not in size, key
+        assert abs(size[0] * size[1] * size[2] / volume - 1) < Decimal("0.05"), key
