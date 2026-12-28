@@ -5,6 +5,8 @@ export const keys = {
   me: ['me'],
   hubs: ['hubs'],
   cargoCategories: ['cargo-categories'],
+  vehicleCodes: ['vehicle-codes'],
+  vehicles: ['vehicles'],
   requests: ['requests'],
   request: (id: string) => ['requests', id],
   calls: ['calls'],
@@ -15,5 +17,8 @@ export const keys = {
   contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
 } as const
 
-export const refetch = (client: QueryClient, ...names: ('me' | 'requests' | 'calls' | 'offers' | 'assignments' | 'availability')[]) =>
+export const refetch = (
+  client: QueryClient,
+  ...names: ('me' | 'requests' | 'calls' | 'offers' | 'assignments' | 'availability' | 'vehicles')[]
+) =>
   Promise.all(names.map((name) => client.invalidateQueries({ queryKey: keys[name] })))

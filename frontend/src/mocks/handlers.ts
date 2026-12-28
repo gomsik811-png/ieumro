@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup } from '@/shared/api/types'
-import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
+import type { Assignment, Availability, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup, VehicleInput } from '@/shared/api/types'
+import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
 
@@ -60,6 +60,18 @@ function callFor(me: Me, busy: boolean, item: Order, shifts = 1): Call {
       capacity_kg: me.username === 'd1' ? 1000 : 3000,
     },
   }
+}
+
+/** 내 차량 등록과 수정의 입력 검사. 차량번호는 모든 기사를 통틀어 하나다. */
+function rejectVehicle(db: Db, input: VehicleInput, id?: string) {
+  const listed = (list: { code: string }[], code: string | null) => list.some((item) => item.code === code)
+  const fields = {
+    ...(!listed(VEHICLE_CODES.body_types, input.body_type) && { body_type: ['목록에 없는 적재함 형태입니다.'] }),
+    ...(!listed(VEHICLE_CODES.tonnage_classes, input.tonnage_class) && { tonnage_class: ['목록에 없는 톤급입니다.'] }),
+  }
+  if (Object.keys(fields).length) return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields })
+  const taken = Object.values(db.vehicles).flat().some((item) => item.plate_no === input.plate_no && item.vehicle_id !== id)
+  return taken ? reject(409, 'VEHICLE_MISMATCH', '이미 등록된 차량번호입니다.') : null
 }
 
 /** 로그인한 회원을 확인하고, 처리한 뒤 바뀐 자료를 저장한다. */
@@ -130,20 +142,15 @@ export const handlers = [
   http.patch('*/api/driver/me/', as('DRIVER', ({ me, body }) => HttpResponse.json(Object.assign(me, body)))),
   http.get('*/api/driver/availability/', as('DRIVER', ({ db, me }) => HttpResponse.json(db.availability[me.username] ?? []))),
   http.post('*/api/driver/availability/', as('DRIVER', ({ db, me, body }) => {
-    const input = body as Omit<Availability, 'availability_id'>
+    const { vehicle_id, ...input } = body as Omit<Availability, 'availability_id' | 'vehicle'> & { vehicle_id: string }
     if (Date.parse(input.available_from) >= Date.parse(input.available_to))
       return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { available_to: ['근무 시작보다 늦어야 합니다.'] } })
     const hubs = new Set([input.origin_hub_id, input.destination_hub_id])
     if (hubs.size < 2 || ![...hubs].every((id) => HUBS.some((hub) => hub.hub_id === id)))
       return reject(400, 'INVALID_HUB', '상차지와 하차지를 확인해 주세요.')
-    // 서버처럼 차량번호 하나에 제원 하나. 다른 기사의 차량이거나 무게·차종이 다르면 거부한다.
-    const same = Object.entries(db.availability).flatMap(([owner, rows]) =>
-      rows.filter((row) => row.vehicle.plate_no === input.vehicle.plate_no).map((row) => ({ owner, vehicle: row.vehicle })))
-    const { vehicle_type, capacity_kg } = input.vehicle
-    if (same.some((row) => row.owner !== me.username || row.vehicle.vehicle_type !== vehicle_type || row.vehicle.capacity_kg !== capacity_kg))
-      return reject(409, 'VEHICLE_MISMATCH', '이미 다른 정보로 등록된 차량번호입니다.')
+    const vehicle = db.vehicles[me.username]?.find((item) => item.vehicle_id === vehicle_id)
+    if (!vehicle) return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { vehicle_id: ['등록한 내 차량을 골라 주세요.'] } })
     const mine = (db.availability[me.username] ??= [])
-    const vehicle = same[0]?.vehicle ?? { ...input.vehicle, vehicle_id: `V-${input.vehicle.plate_no}` }
     const created: Availability = { ...input, vehicle, availability_id: `av-${Date.now()}` }
     mine.push(created)
     return HttpResponse.json(created, { status: 201 })
@@ -164,6 +171,30 @@ export const handlers = [
     if (row && inUse(db, me, row)) return SCHEDULE_IN_USE()
     db.availability[me.username] = rows.filter((item) => item !== row)
     return new HttpResponse(null, { status: 204 })
+  })),
+  // 아래 네 개는 서버에 아직 없는 API다(shared/api/pending.ts).
+  http.get('*/api/vehicle-codes/', as('DRIVER', () => HttpResponse.json(VEHICLE_CODES))),
+  http.get('*/api/driver/vehicles/', as('DRIVER', ({ db, me }) => HttpResponse.json(db.vehicles[me.username] ?? []))),
+  http.post('*/api/driver/vehicles/', as('DRIVER', ({ db, me, body }) => {
+    const input = body as VehicleInput
+    const rejected = rejectVehicle(db, input)
+    if (rejected) return rejected
+    const created = { ...input, vehicle_id: `V-${Date.now()}` }
+    ;(db.vehicles[me.username] ??= []).push(created)
+    return HttpResponse.json(created, { status: 201 })
+  })),
+  http.patch('*/api/driver/vehicles/:id/', as('DRIVER', ({ db, me, id, body }) => {
+    const vehicle = db.vehicles[me.username]?.find((item) => item.vehicle_id === id)
+    if (!vehicle) return reject(404, 'VEHICLE_NOT_FOUND', '차량을 찾을 수 없습니다.')
+    if (db.assignments.some((item) => item.plate_no === vehicle.plate_no && find(db, item.request_id)?.status !== 'COMPLETED'))
+      return reject(409, 'VEHICLE_IN_USE', '확정된 배차에 쓰는 차량이라 고칠 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.')
+    const input = body as VehicleInput
+    const rejected = rejectVehicle(db, input, id)
+    if (rejected) return rejected
+    Object.assign(vehicle, input)
+    // 일정은 같은 차량을 가리키므로 함께 바뀐다.
+    for (const row of db.availability[me.username] ?? []) if (row.vehicle.vehicle_id === id) row.vehicle = vehicle
+    return HttpResponse.json(vehicle)
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),

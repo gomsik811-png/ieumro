@@ -15,7 +15,12 @@ export type Assignment = Schemas['Assignment']
 export type TripStatus = Schemas['StatusStatusEnum']
 /** 기사의 운행 정보 한 건(근무 시간, 구간, 차량) */
 export type Availability = Schemas['Availability']
+export type AvailabilityCreate = Schemas['AvailabilityCreate']
 export type Vehicle = Schemas['Vehicle']
+/** 아래 셋은 아직 서버에 없는 형식이다(pending.ts). 형태와 톤급은 목록의 code이며, 예전 차량은 비어 있을 수 있다. */
+export type MyVehicle = Vehicle & { body_type: string | null; tonnage_class: string | null }
+export type VehicleInput = Omit<MyVehicle, 'vehicle_id'>
+export type VehicleCodes = Record<'body_types' | 'tonnage_classes', { code: string; name: string }[]>
 export type CargoCategory = Schemas['CargoCategory']
 
 export type RequestCreate = Schemas['RequestCreate']
