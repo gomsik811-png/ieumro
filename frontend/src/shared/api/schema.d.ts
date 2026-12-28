@@ -75,6 +75,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{assignment_id}/fare-items/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 추가 비용 올리기
+         * @description 양쪽이 서명한 뒤부터 정산이 끝나기 전까지 올립니다. 올린 비용은 고치거나 지울 수 없습니다.
+         */
+        post: operations["assignments_fare_items_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/payments/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 모의 결제
+         * @description 실제 돈은 오가지 않습니다. 카드사가 거절해도 결제 기록은 남으므로 201이고 status가 DECLINED입니다. 202와 REQUESTED면 결과를 받지 못한 것이니 같은 payment_key로 다시 보내 확인합니다. 이미 끝난 결제를 같은 번호로 보내면 200과 처음 결과를 돌려줍니다.
+         */
+        post: operations["assignments_payments_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments/{assignment_id}/proofs/": {
         parameters: {
             query?: never;
@@ -107,6 +147,26 @@ export interface paths {
          * @description 배차의 화주와 기사만 볼 수 있습니다.
          */
         get: operations["assignments_proofs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/settlement/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 정산과 결제 내역
+         * @description 하차 전에는 status가 null이고 금액은 예정액입니다. 수수료와 결제 기록(shipper)은 화주에게만 보냅니다.
+         */
+        get: operations["assignments_settlement_retrieve"];
         put?: never;
         post?: never;
         delete?: never;
@@ -271,6 +331,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cargo-categories/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 화물 종류 목록 */
+        get: operations["cargo_categories_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/driver/availability/": {
         parameters: {
             query?: never;
@@ -289,6 +366,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/driver/availability/{availability_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 운행 정보 삭제
+         * @description 확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막습니다. 이 일정으로 받은 추천 콜은 마감됩니다.
+         */
+        delete: operations["driver_availability_destroy"];
+        options?: never;
+        head?: never;
+        /**
+         * 운행 정보 수정
+         * @description 바꿀 값만 보냅니다. 확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막고, 받은 추천 콜은 새 조건으로 다시 검사합니다.
+         */
+        patch: operations["driver_availability_partial_update"];
+        trace?: never;
+    };
     "/api/driver/me/": {
         parameters: {
             query?: never;
@@ -302,8 +403,28 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** 콜 받기 켜기·끄기 */
+        /** 콜 받기, 이름, 연락처 바꾸기 */
         patch: operations["driver_me_partial_update"];
+        trace?: never;
+    };
+    "/api/fare-items/{fare_item_id}/decide/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 추가 비용 승인·반려
+         * @description 같은 결정을 다시 보내면 처음 결과를 돌려줍니다. 승인한 비용만 정산액에 더합니다.
+         */
+        post: operations["fare_items_decide_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/hubs/": {
@@ -509,7 +630,20 @@ export interface components {
             plate_no: string | null;
             /** Format: date-time */
             assigned_at: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description 상차를 완료한 시각
+             */
+            loaded_at: string | null;
+            /**
+             * Format: date-time
+             * @description 운송을 시작한 시각
+             */
+            in_transit_at: string | null;
+            /**
+             * Format: date-time
+             * @description 하차를 완료한 시각
+             */
             completed_at: string | null;
             /**
              * Format: date-time
@@ -542,6 +676,29 @@ export interface components {
             approach_min: number;
             prefers_destination?: boolean | null;
         };
+        AvailabilityCreate: {
+            readonly availability_id: string;
+            /** @description 새 차량. vehicle_id와 둘 중 하나만 보낸다 */
+            vehicle?: components["schemas"]["Vehicle"];
+            origin_hub_id: string;
+            destination_hub_id: string;
+            /** Format: date-time */
+            available_from: string;
+            /** Format: date-time */
+            available_to: string;
+            /**
+             * Format: decimal
+             * @description 상차지까지의 거리(시연 값)
+             */
+            deadhead_km: string;
+            /** @description 상차지까지의 이동 시간(시연 값) */
+            approach_min: number;
+            prefers_destination?: boolean | null;
+            /** @description 이미 등록한 내 차량 */
+            vehicle_id?: string;
+            /** @description 화면이 만든 번호. 같은 번호로 다시 보내면 처음 등록한 일정을 돌려준다 */
+            submission_id?: string;
+        };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Call: {
             request_id: string;
@@ -551,7 +708,10 @@ export interface components {
             origin: components["schemas"]["Hub"];
             destination: components["schemas"]["Hub"];
             required_type: string;
+            /** @description 자세한 품명 */
             cargo_category: string;
+            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
+            category_code: string | null;
             weight_kg: number;
             /** Format: decimal */
             volume_m3: string | null;
@@ -585,6 +745,19 @@ export interface components {
             /** @description 이 구간의 운행 정보가 없으면 null */
             fit: components["schemas"]["Fit"] | null;
         };
+        /**
+         * @description * `APPROVE` - 승인되는 시험 카드
+         *     * `DECLINE` - 거절되는 시험 카드
+         *     * `NO_RESPONSE` - 응답이 오지 않는 시험 카드. 다시 확인하면 승인된다
+         * @enum {string}
+         */
+        CardEnum: "APPROVE" | "DECLINE" | "NO_RESPONSE";
+        CargoCategory: {
+            code: string;
+            name: string;
+            /** @description 목록에서 묶어 보여 줄 이름 */
+            group_name: string | null;
+        };
         Contract: {
             contract_id: string;
             version: number;
@@ -607,6 +780,34 @@ export interface components {
             code: string;
             message: string;
         };
+        FareItem: {
+            fare_item_id: string;
+            item_type: string;
+            amount_krw: number;
+            reason: string;
+            /** @description PENDING, APPROVED, REJECTED */
+            status: string;
+            reject_reason: string | null;
+        };
+        FareItemCreate: {
+            /** @description 항목 이름. 예: 대기료 */
+            item_type: string;
+            amount_krw: number;
+            reason: string;
+            /** @description 화면이 만든 번호. 같은 번호로 다시 보내면 처음 올린 비용을 돌려준다 */
+            submission_id?: string;
+        };
+        FareItemDecide: {
+            status: components["schemas"]["FareItemDecideStatusEnum"];
+            /** @description 반려할 때만 보내며 필수 */
+            reject_reason?: string;
+        };
+        /**
+         * @description * `APPROVED` - APPROVED
+         *     * `REJECTED` - REJECTED
+         * @enum {string}
+         */
+        FareItemDecideStatusEnum: "APPROVED" | "REJECTED";
         Fit: {
             /**
              * Format: date-time
@@ -686,6 +887,10 @@ export interface components {
             role: components["schemas"]["RoleEnum"];
             display_name: string;
             /** @description 기사에게만 있음 */
+            contact_phone?: string | null;
+            /** @description PENDING, APPROVED, SUSPENDED. 기사에게만 있음 */
+            approval_status?: string;
+            /** @description 기사에게만 있음 */
             accepting_calls?: boolean;
             /** @description OFF, READY, RESERVED, DRIVING. 기사에게만 있음 */
             driver_status?: string;
@@ -704,7 +909,10 @@ export interface components {
             origin: components["schemas"]["Hub"];
             destination: components["schemas"]["Hub"];
             required_type: string;
+            /** @description 자세한 품명 */
             cargo_category: string;
+            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
+            category_code: string | null;
             weight_kg: number;
             /** Format: decimal */
             volume_m3: string | null;
@@ -765,7 +973,10 @@ export interface components {
             origin: components["schemas"]["Hub"];
             destination: components["schemas"]["Hub"];
             required_type: string;
+            /** @description 자세한 품명 */
             cargo_category: string;
+            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
+            category_code: string | null;
             weight_kg: number;
             /** Format: decimal */
             volume_m3: string | null;
@@ -795,8 +1006,60 @@ export interface components {
             fare_per_km: number | null;
             allow_consolidation: boolean;
         };
+        /** @description 바꿀 값만 보낸다. 추천 이력이 일정과 차량을 함께 가리키므로 차량은 바꾸지 않는다. */
+        PatchedAvailabilityUpdate: {
+            readonly availability_id?: string;
+            origin_hub_id?: string;
+            destination_hub_id?: string;
+            /** Format: date-time */
+            available_from?: string;
+            /** Format: date-time */
+            available_to?: string;
+            /**
+             * Format: decimal
+             * @description 상차지까지의 거리(시연 값)
+             */
+            deadhead_km?: string;
+            /** @description 상차지까지의 이동 시간(시연 값) */
+            approach_min?: number;
+            prefers_destination?: boolean | null;
+        };
+        /** @description 바꿀 값만 보낸다. */
         PatchedDriverUpdate: {
             accepting_calls?: boolean;
+            display_name?: string;
+            /** @description null이면 지운다 */
+            contact_phone?: string | null;
+        };
+        Payment: {
+            payment_id: string;
+            /** @description REQUESTED이면 이 번호로 다시 보내 결과를 확인한다 */
+            payment_key: string;
+            /** @description REQUESTED(결과 확인 중), APPROVED, DECLINED */
+            status: string;
+            /** @description 고른 시험 카드 */
+            card: string;
+            total_krw: number;
+            mock_transaction_id: string | null;
+            failure_reason: string | null;
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            responded_at: string | null;
+        };
+        PaymentCreate: {
+            /** @description 화면이 만든 결제 번호. 거절된 뒤에는 새 번호를 쓴다 */
+            payment_key: string;
+            /** @description 화면에 보이던 화주 결제액 */
+            total_krw: number;
+            /**
+             * @description 시험 카드
+             *
+             *     * `APPROVE` - 승인되는 시험 카드
+             *     * `DECLINE` - 거절되는 시험 카드
+             *     * `NO_RESPONSE` - 응답이 오지 않는 시험 카드. 다시 확인하면 승인된다
+             */
+            card: components["schemas"]["CardEnum"];
         };
         Proof: {
             proof_id: string;
@@ -831,7 +1094,10 @@ export interface components {
             origin: components["schemas"]["Hub"];
             destination: components["schemas"]["Hub"];
             required_type: string;
+            /** @description 자세한 품명 */
             cargo_category: string;
+            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
+            category_code: string | null;
             weight_kg: number;
             /** Format: decimal */
             volume_m3: string | null;
@@ -871,7 +1137,10 @@ export interface components {
             origin_hub_id: string;
             destination_hub_id: string;
             required_type: components["schemas"]["VehicleTypeEnum"];
+            /** @description 자세한 품명 */
             cargo_category: string;
+            /** @description 화물 종류 코드. 화물 종류 목록에서 고른다 */
+            category_code?: string | null;
             weight_kg: number;
             /**
              * Format: decimal
@@ -936,6 +1205,31 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "SHIPPER" | "DRIVER";
+        Settlement: {
+            /** @description PENDING, COMPLETED. 하차 전이면 null이고 금액은 예정액 */
+            status: string | null;
+            contract_fare_krw: number;
+            approved_extra_krw: number;
+            /** @description 기사 정산액 = 계약 운임 + 승인된 추가 비용 */
+            settlement_krw: number;
+            /** Format: date-time */
+            settled_at: string | null;
+            fare_items: components["schemas"]["FareItem"][];
+            /** @description 기사에게는 null */
+            shipper: components["schemas"]["ShipperBill"] | null;
+        };
+        ShipperBill: {
+            /**
+             * Format: double
+             * @description 0.05는 5%
+             */
+            fee_rate: number;
+            fee_krw: number;
+            /** @description 화주 결제액 = 정산액 + 수수료 */
+            total_krw: number;
+            /** @description 시도한 순서 */
+            payments: components["schemas"]["Payment"][];
+        };
         Sign: {
             content_sha256: string;
         };
@@ -981,7 +1275,7 @@ export interface components {
             revision: number;
         };
         Status: {
-            status: components["schemas"]["StatusEnum"];
+            status: components["schemas"]["StatusStatusEnum"];
         };
         /**
          * @description * `LOADED` - LOADED
@@ -989,7 +1283,7 @@ export interface components {
          *     * `COMPLETED` - COMPLETED
          * @enum {string}
          */
-        StatusEnum: "LOADED" | "IN_TRANSIT" | "COMPLETED";
+        StatusStatusEnum: "LOADED" | "IN_TRANSIT" | "COMPLETED";
         TokenObtainPair: {
             username: string;
             password: string;
@@ -1021,6 +1315,7 @@ export interface components {
             message?: string;
         };
         Vehicle: {
+            readonly vehicle_id: string;
             plate_no: string;
             vehicle_type: components["schemas"]["VehicleTypeEnum"];
             capacity_kg: number;
@@ -1154,6 +1449,96 @@ export interface operations {
             };
         };
     };
+    assignments_fare_items_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareItemCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareItem"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareItem"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_payments_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentCreate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     assignments_proofs_create: {
         parameters: {
             query?: never;
@@ -1221,6 +1606,27 @@ export interface operations {
                 };
                 content: {
                     "image/jpeg": string;
+                };
+            };
+        };
+    };
+    assignments_settlement_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settlement"];
                 };
             };
         };
@@ -1450,6 +1856,25 @@ export interface operations {
             };
         };
     };
+    cargo_categories_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CargoCategory"][];
+                };
+            };
+        };
+    };
     driver_availability_list: {
         parameters: {
             query?: never;
@@ -1478,16 +1903,109 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["Availability"];
+                "application/json": components["schemas"]["AvailabilityCreate"];
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Availability"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_availability_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                availability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_availability_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                availability_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedAvailabilityUpdate"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Availability"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1511,6 +2029,47 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
+    fare_items_decide_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                fare_item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareItemDecide"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareItem"];
+                };
+            };
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

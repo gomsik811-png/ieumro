@@ -4,10 +4,10 @@ import { useMutation } from '@tanstack/react-query'
 import { previewSlots } from '@/features/recommendation'
 import { SlotRows } from './SlotPanel'
 import { useConnection } from '@/features/connection'
-import { useCreateRequest, useHubs } from '@/features/requests'
+import { useCargoCategories, useCreateRequest, useHubs } from '@/features/requests'
 import { serverNow } from '@/shared/api/clock'
 import { ApiError } from '@/shared/api/error'
-import type { Hub, Order, RequestCreate } from '@/shared/api/types'
+import type { CargoCategory, Hub, Order, RequestCreate } from '@/shared/api/types'
 import { fromLocalInput, newId, toLocalInput } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { Input, NativeSelect } from '@/shared/ui/base/input'
@@ -21,16 +21,20 @@ import { TwoColumns } from './Frame'
 /** SH02 화물 등록 */
 export function RequestNewPage() {
   const hubs = useHubs()
+  const categories = useCargoCategories()
   const location = useLocation()
   const copy = (location.state as { copy?: Order } | null)?.copy
-  if (hubs.isPending) return <div className="p-4 lg:p-6"><Loading /></div>
-  if (!hubs.data)
-    return <div className="p-4 lg:p-6"><LoadFailed message={hubs.error?.message ?? ''} onRetry={() => void hubs.refetch()} /></div>
-  return <RequestForm key={location.key} hubs={hubs.data} copy={copy} />
+  if (hubs.isPending || categories.isPending) return <div className="p-4 lg:p-6"><Loading /></div>
+  if (!hubs.data || !categories.data) {
+    const retry = () => void Promise.all([hubs.refetch(), categories.refetch()])
+    return <div className="p-4 lg:p-6"><LoadFailed message={(hubs.error ?? categories.error)?.message ?? ''} onRetry={retry} /></div>
+  }
+  return <RequestForm key={location.key} hubs={hubs.data} categories={categories.data} copy={copy} />
 }
 
 type Form = Record<
-  'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'category' | 'weight' | 'fare' | 'load' | 'unload' | 'volume' | 'deadline' | 'mode',
+  | 'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'kind' | 'item' | 'weight' | 'fare' | 'load' | 'unload' | 'volume'
+  | 'deadline' | 'mode',
   string
 > & { consolidation: boolean }
 
@@ -43,7 +47,9 @@ function initial(copy?: Order): Form {
     preferred: copy ? time(copy.preferred_at) : tomorrow,
     latest: copy ? time(copy.latest_at) : tomorrow,
     type: copy?.required_type ?? 'DRY',
-    category: copy?.cargo_category ?? '',
+    // 화물 종류(kind)는 목록의 코드, 품명(item)은 '사과 10kg 박스'처럼 자세한 이름이다.
+    kind: copy?.category_code ?? '',
+    item: copy?.cargo_category ?? '',
     weight: copy ? String(copy.weight_kg) : '',
     fare: copy ? String(copy.fare_krw) : '',
     load: String(copy?.load_min ?? 15),
@@ -55,14 +61,17 @@ function initial(copy?: Order): Form {
   }
 }
 
-function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
+function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 'submission_id'> {
+  const kind = categories.find((category) => category.code === form.kind)
   return {
     origin_hub_id: form.origin,
     destination_hub_id: form.destination,
     preferred_at: fromLocalInput(form.preferred),
     latest_at: fromLocalInput(form.latest),
     required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
-    cargo_category: form.category.trim(),
+    ...(kind && { category_code: kind.code }),
+    // 품명은 서버에서 필수다. 비워 두면 고른 종류의 이름을 보낸다.
+    cargo_category: form.item.trim() || (kind?.name ?? ''),
     weight_kg: Number(form.weight),
     // 화면에서 수량을 아직 받지 않는다. 서버 기본값과 같은 1을 보낸다(크기 입력은 #31).
     quantity: 1,
@@ -75,11 +84,11 @@ function toBody(form: Form): Omit<RequestCreate, 'submission_id'> {
   }
 }
 
-function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
+function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Order }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
   const preview = useMutation({mutationFn: previewSlots})
-  const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form))
+  const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form, categories))
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
@@ -98,7 +107,7 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
 
   function submit(event: FormEvent) {
     event.preventDefault()
-    const body = toBody(form)
+    const body = toBody(form, categories)
     const text = JSON.stringify(body)
     if (sent.current?.body !== text) sent.current = { id: newId(), body: text }
     create.mutate({ ...body, submission_id: sent.current.id })
@@ -120,7 +129,7 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
                 <CargoFare
                   order={{
                     required_type: form.type,
-                    cargo_category: form.category || '화물 종류',
+                    cargo_category: form.item || categories.find((category) => category.code === form.kind)?.name || '화물 종류',
                     weight_kg: Number(form.weight),
                     fare_krw: Number(form.fare),
                     fare_per_km: null,
@@ -155,8 +164,11 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
         <Field label="중량(kg)" error={errorOf('weight_kg')}>
           <Input type="number" inputMode="numeric" required min={1} step={1} {...field('weight')} />
         </Field>
-        <Field label="화물 종류" error={errorOf('cargo_category')}>
-          <Input required maxLength={50} placeholder="예: 식품" {...field('category')} />
+        <Field label="화물 종류" error={errorOf('category_code')}>
+          <CategorySelect categories={categories} {...field('kind')} />
+        </Field>
+        <Field label="품명 (선택)" hint={{ id: 'item-hint', text: '비워 두면 화물 종류 이름으로 저장합니다.' }} error={errorOf('cargo_category')}>
+          <Input maxLength={50} placeholder="예: 사과 10kg 박스" aria-describedby="item-hint" {...field('item')} />
         </Field>
         <Field label="운임(원)" error={errorOf('fare_krw')}>
           <Input type="number" inputMode="numeric" required min={0} step={1} {...field('fare')} />
@@ -194,7 +206,7 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
         </Field>
         {form.mode === 'AUTO' && <section className="grid gap-2 sm:col-span-2">
           <Button type="button" variant="outline" disabled={preview.isPending || !online} onClick={event => {
-            if (event.currentTarget.form?.reportValidity()) preview.mutate(toBody(form))
+            if (event.currentTarget.form?.reportValidity()) preview.mutate(toBody(form, categories))
           }}>등록 전 후보 수 확인</Button>
           {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
           {currentPreview && <SlotRows slots={preview.data!.slots} choose={pickup => {
@@ -214,5 +226,20 @@ function RequestForm({ hubs, copy }: { hubs: Hub[]; copy?: Order }) {
         </Button>
       </form>
     </TwoColumns>
+  )
+}
+
+/** 화물 종류를 묶음(식품, 공산품 …)별로 보여 준다. 묶음이 없는 종류는 맨 아래에 둔다. */
+function CategorySelect({ categories, ...props }: { categories: CargoCategory[] } & React.ComponentProps<'select'>) {
+  const groups = [...new Set(categories.map((category) => category.group_name ?? ''))]
+  const options = (group: string) =>
+    categories
+      .filter((category) => (category.group_name ?? '') === group)
+      .map((category) => <option key={category.code} value={category.code}>{category.name}</option>)
+  return (
+    <NativeSelect required {...props}>
+      <option value="">선택하세요</option>
+      {groups.map((group) => (group ? <optgroup key={group} label={group}>{options(group)}</optgroup> : options(group)))}
+    </NativeSelect>
   )
 }

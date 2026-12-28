@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
 import type { Assignment, Availability, Call, Contract, Me, Order, RequestCreate, Role, ShipperRequest, Signup } from '@/shared/api/types'
-import { addMinutes, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
+import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
 
@@ -132,11 +132,13 @@ export const handlers = [
     if (same.some((row) => row.owner !== me.username || row.vehicle.vehicle_type !== vehicle_type || row.vehicle.capacity_kg !== capacity_kg))
       return reject(409, 'VEHICLE_MISMATCH', '이미 다른 정보로 등록된 차량번호입니다.')
     const mine = (db.availability[me.username] ??= [])
-    const created: Availability = { ...input, vehicle: same[0]?.vehicle ?? input.vehicle, availability_id: `av-${Date.now()}` }
+    const vehicle = same[0]?.vehicle ?? { ...input.vehicle, vehicle_id: `V-${input.vehicle.plate_no}` }
+    const created: Availability = { ...input, vehicle, availability_id: `av-${Date.now()}` }
     mine.push(created)
     return HttpResponse.json(created, { status: 201 })
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
+  http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
 
   http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),
   http.post('*/api/requests/', as('SHIPPER', ({ db, body }) => {
@@ -147,8 +149,11 @@ export const handlers = [
     const lane = `${input.origin_hub_id}-${input.destination_hub_id}`
     if (!LANES[lane]) return reject(400, 'LANE_NOT_SUPPORTED', '아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
     const id = String(2001 + db.requests.length - 3)
+    if (input.category_code && !CATEGORIES.some((category) => category.code === input.category_code))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { category_code: ['목록에 없는 화물 종류입니다.'] } })
     const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
-    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at })
+    const category_code = input.category_code ?? null
+    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at })
     db.requests.unshift(created)
     db.submissions[submission_id] = id
     return HttpResponse.json(withAssignment(db, created), { status: 201 })
@@ -194,6 +199,8 @@ export const handlers = [
       plate_no,
       assigned_at: new Date().toISOString(),
       completed_at: null,
+      loaded_at: null,
+      in_transit_at: null,
       proofs: [],
       depart_at: call.fit!.depart_at!,
       expected_unload_at: call.fit!.expected_unload_at,
@@ -239,7 +246,10 @@ export const handlers = [
       if (NEXT[request.status] !== status) return reject(409, 'INVALID_STATUS', `${request.status} 상태에서 ${status}(으)로 바꿀 수 없습니다.`)
       if (item.contract_status !== 'SIGNED') return reject(409, 'CONTRACT_NOT_SIGNED', '화주와 기사가 모두 서명해야 상차를 완료할 수 있습니다.')
       request.status = status
-      if (status === 'COMPLETED') item.completed_at = new Date().toISOString()
+      const now = new Date().toISOString()
+      if (status === 'LOADED') item.loaded_at = now
+      if (status === 'IN_TRANSIT') item.in_transit_at = now
+      if (status === 'COMPLETED') item.completed_at = now
     }
     return HttpResponse.json(assignmentOf(db, item))
   })),

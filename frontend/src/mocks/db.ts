@@ -1,4 +1,4 @@
-import type { Assignment, Availability, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
+import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -22,6 +22,16 @@ export const HUBS = [
   hub('GJ', '광주 북구', '각화농산물도매시장'),
   hub('GN', '강릉', '강릉농협'),
 ]
+// 서버의 화물 종류 코드표(0011 마이그레이션)와 같은 순서와 묶음
+const category = (group_name: string, list: [string, string][]): CargoCategory[] =>
+  list.map(([code, name]) => ({ code, name, group_name }))
+export const CATEGORIES = [
+  ...category('식품', [['AMBIENT_FOOD', '상온 식품'], ['PRODUCE', '상온 농산물'], ['CHILLED_FOOD', '냉장 식품'], ['FROZEN_FOOD', '냉동식품'], ['SEAFOOD', '수산물']]),
+  ...category('공산품', [['GENERAL', '생활용품·잡화'], ['APPLIANCE', '가전·전자제품'], ['FURNITURE', '가구·대형 물품']]),
+  ...category('산업·자재', [['MACHINERY', '기계·금속 부품'], ['BUILDING', '건축자재'], ['FEED_FERTILIZER', '비료·사료']]),
+  ...category('주의 화물', [['CHEMICAL', '일반 화학제품'], ['HAZARDOUS', '위험물'], ['OTHER', '기타']]),
+]
+
 export const LANES: Record<string, { km: number; drive: number }> = {
   'YI-HS': { km: 55, drive: 80 },
   'DJ-BS': { km: 260, drive: 210 },
@@ -42,6 +52,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     origin: HUBS.find((item) => item.hub_id === from)!,
     destination: HUBS.find((item) => item.hub_id === to)!,
     cargo_category: '식품',
+    category_code: 'AMBIENT_FOOD',
     volume_m3: null,
     preferred_at: at,
     latest_at: at,
@@ -74,8 +85,8 @@ function seed(): Db {
     submissions: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
-      d1: [shift('av-d1', at('08:00'), at('12:00'), { plate_no: '시연01가0001', vehicle_type: 'DRY', capacity_kg: 1000, capacity_volume_m3: '7.0000' }, 3, 10)],
-      d3: [shift('av-d3', at('08:00'), at('12:00'), { plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000, capacity_volume_m3: '20.0000' }, 6, 15)],
+      d1: [shift('av-d1', at('08:00'), at('12:00'), { vehicle_id: 'V-D1', plate_no: '시연01가0001', vehicle_type: 'DRY', capacity_kg: 1000, capacity_volume_m3: '7.0000' }, 3, 10)],
+      d3: [shift('av-d3', at('08:00'), at('12:00'), { vehicle_id: 'V-D3', plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000, capacity_volume_m3: '20.0000' }, 6, 15)],
     },
     members: {
       shipper: { username: 'shipper', role: 'SHIPPER', display_name: '시연 화주' },

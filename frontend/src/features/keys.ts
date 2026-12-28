@@ -4,6 +4,7 @@ import type { QueryClient } from '@tanstack/react-query'
 export const keys = {
   me: ['me'],
   hubs: ['hubs'],
+  cargoCategories: ['cargo-categories'],
   requests: ['requests'],
   request: (id: string) => ['requests', id],
   calls: ['calls'],

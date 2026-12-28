@@ -6,7 +6,10 @@ import { call } from '@/shared/api/error'
 import type { Availability, Vehicle } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
-export type AvailabilityInput = Omit<Availability, 'availability_id'>
+/** 보낼 값. 일정 번호와 차량 번호(vehicle_id)는 서버가 정한다. */
+export type AvailabilityInput = Omit<Availability, 'availability_id' | 'vehicle'> & {
+  vehicle: Omit<Vehicle, 'vehicle_id'> & { vehicle_id?: string }
+}
 
 /** A32 내 운행 정보. 조건 검사는 이 중 가장 잘 맞는 한 건을 쓴다. */
 export const useAvailability = () =>

@@ -116,7 +116,7 @@ it('다음 날로 복사하면 같은 조건에 날짜만 옮긴 폼을 연다',
 
 const row = (id: string, from: string, to: string, plate = '12가3456'): Availability => ({
   availability_id: id,
-  vehicle: { plate_no: plate, vehicle_type: 'DRY', capacity_kg: 1000 },
+  vehicle: { vehicle_id: `V-${plate}`, plate_no: plate, vehicle_type: 'DRY', capacity_kg: 1000 },
   origin_hub_id: 'YI',
   destination_hub_id: 'HS',
   available_from: from,
