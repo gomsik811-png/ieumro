@@ -76,6 +76,17 @@ function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; b
   }
 }
 
+/** 서버처럼 끝나지 않은 배차와 시간이 겹치는 일정은 바꾸거나 지울 수 없다. */
+const inUse = (db: Db, me: Me, row: Availability) =>
+  db.assignments.some((item) =>
+    item.driver === me.username &&
+    item.plate_no === row.vehicle.plate_no &&
+    find(db, item.request_id)?.status !== 'COMPLETED' &&
+    Date.parse(item.depart_at) < Date.parse(row.available_to) &&
+    Date.parse(item.expected_unload_at) > Date.parse(row.available_from))
+const SCHEDULE_IN_USE = () =>
+  reject(409, 'SCHEDULE_IN_USE', '확정된 배차가 있어 바꿀 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.')
+
 const mine = (db: Db, me: Me) => (me.role === 'DRIVER' ? db.assignments.filter((item) => item.driver === me.username) : db.assignments)
 const NEXT: Record<string, string> = { ASSIGNED: 'LOADED', LOADED: 'IN_TRANSIT', IN_TRANSIT: 'COMPLETED' }
 
@@ -99,7 +110,7 @@ export const handlers = [
     if (password.length) return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { password } })
     const { username, role, display_name } = input
     const me: Me = role === 'DRIVER'
-      ? { username, role, display_name, accepting_calls: false, driver_status: 'OFF' }
+      ? { username, role, display_name, contact_phone: input.phone ?? null, approval_status: 'APPROVED', accepting_calls: false, driver_status: 'OFF' }
       : { username, role, display_name }
     db.members[username] = me
     writeDb(db)
@@ -136,6 +147,23 @@ export const handlers = [
     const created: Availability = { ...input, vehicle, availability_id: `av-${Date.now()}` }
     mine.push(created)
     return HttpResponse.json(created, { status: 201 })
+  })),
+  http.patch('*/api/driver/availability/:id/', as('DRIVER', ({ db, me, id, body }) => {
+    const row = db.availability[me.username]?.find((item) => item.availability_id === id)
+    if (!row) return reject(404, 'SCHEDULE_NOT_FOUND', '운행 일정을 찾을 수 없습니다.')
+    if (inUse(db, me, row)) return SCHEDULE_IN_USE()
+    const next = { ...row, ...(body as Partial<Availability>) }
+    if (Date.parse(next.available_from) >= Date.parse(next.available_to))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { available_to: ['근무 시작보다 늦어야 합니다.'] } })
+    if (next.origin_hub_id === next.destination_hub_id) return reject(400, 'INVALID_HUB', '상차지와 하차지를 확인해 주세요.')
+    return HttpResponse.json(Object.assign(row, next))
+  })),
+  http.delete('*/api/driver/availability/:id/', as('DRIVER', ({ db, me, id }) => {
+    const rows = db.availability[me.username] ?? []
+    const row = rows.find((item) => item.availability_id === id)
+    if (row && inUse(db, me, row)) return SCHEDULE_IN_USE()
+    db.availability[me.username] = rows.filter((item) => item !== row)
+    return new HttpResponse(null, { status: 204 })
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
