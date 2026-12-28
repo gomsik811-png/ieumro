@@ -56,6 +56,13 @@ MESSAGES = {
     "REJECTED": (409, "이미 거절한 콜입니다."),
     "ALREADY_ACCEPTED": (409, "이미 수락한 콜입니다."),
     "NOT_OPEN": (409, "지금은 응답할 수 없는 콜입니다."),
+    "TRIP_NOT_FOUND": (404, "운행을 찾을 수 없습니다."),
+    "NOT_APPROVED": (403, "승인된 기사만 콜을 받을 수 있습니다."),
+    "TRIP_STARTED": (409, "상차를 시작해 화물을 추가할 수 없습니다."),
+    "STALE_ROUTE": (409, "운행이 변경되었습니다. 함께 실을 화물을 다시 찾아 주세요."),
+    "CONSOLIDATION_NOT_ALLOWED": (409, "다른 화물과 함께 싣지 않기로 한 화물이 있습니다."),
+    "VEHICLE_SIZE_REQUIRED": (409, "차량의 적재 부피, 적재함 크기, 문 크기를 등록해야 찾을 수 있습니다."),
+    "REVIEW_REQUIRED": (409, "이미 실을 화물의 종류, 크기 또는 배송 마감을 확인할 수 없습니다."),
 }
 
 
@@ -77,7 +84,7 @@ def _rules_connection():
             yield connection.connection
 
 
-def _translated(func):
+def translated(func):
     """규칙 위반은 API 오류로, 조회 장애는 503으로 바꾼다. 교착은 한 번만 다시 시도한다."""
 
     @functools.wraps(func)
@@ -119,7 +126,7 @@ def _run_id(*parts):
     return "run-" + hashlib.sha256("\n".join(map(str, parts)).encode()).hexdigest()[:32]
 
 
-@_translated
+@translated
 def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_at=None):
     """기사 찾기. 새 시각을 주면 차수를 올리고, 없으면 같은 시각으로 다시 찾는다.
 
@@ -158,7 +165,7 @@ def find_after_signup(request, shipper):
         log.warning("등록 직후 기사 찾기 실패: 요청 %s, %s", request.request_id, exc.payload["code"])
 
 
-@_translated
+@translated
 def refresh(request_id):
     """만료된 콜과 조건이 바뀐 콜을 닫고, 필요하면 다음 등급을 앞당기거나 요청을 보류한다."""
     with _rules_connection() as conn:
@@ -199,7 +206,7 @@ def refresh_all():
     return done
 
 
-@_translated
+@translated
 def _active(driver):
     with _rules_connection() as conn:
         cards = rules.active(conn, driver_id=driver.driver_id, lookup_for=lookup_for, demo_at=demo_clock())
@@ -255,7 +262,7 @@ def driver_offers(driver):
     return rows
 
 
-@_translated
+@translated
 def _respond(driver, offer_id, response):
     def locked_lookup(request_id):
         """일정을 읽기 전에 기사를 잠근다. 확인한 뒤 확정하기 전에 일정이 바뀌거나 지워지지 않는다."""
@@ -283,7 +290,10 @@ def respond(driver, offer_id, response):
 
     늦은 응답이면 만료나 마감을 먼저 저장해야 하므로, 트랜잭션을 마친 뒤에 오류를 낸다.
     """
-    result = _respond(driver, offer_id, response)
+    return outcome(_respond(driver, offer_id, response), response)
+
+
+def outcome(result, response):
     code, assignment_id = result["result"], result["assignment_id"]
     if response == "ACCEPTED" and code in ("ACCEPTED", "ALREADY_ACCEPTED"):
         return assignment_id, code == "ACCEPTED"

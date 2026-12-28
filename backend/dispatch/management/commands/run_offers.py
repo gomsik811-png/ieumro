@@ -3,7 +3,7 @@ import time
 from django.core.management.base import BaseCommand
 from django.db import close_old_connections
 
-from dispatch import offers
+from dispatch import add_ons, offers
 
 
 class Command(BaseCommand):
@@ -15,6 +15,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         if options["once"]:
+            add_ons.expire()
             self.stdout.write(f"요청 {offers.refresh_all()}건을 확인했습니다.")
             return
         self.stdout.write(f"{options['interval']}초마다 추천 콜을 정리합니다. Ctrl+C로 끝냅니다.")
@@ -22,6 +23,7 @@ class Command(BaseCommand):
             close_old_connections()
             try:
                 offers.refresh_all()
+                add_ons.expire()
             except Exception as exc:  # DB가 잠시 끊겨도 계속 돈다.
                 self.stderr.write(f"정리 실패, 다시 시도합니다: {type(exc).__name__}")
             time.sleep(options["interval"])

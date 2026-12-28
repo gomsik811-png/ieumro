@@ -20,6 +20,7 @@ from .models import (
     ContractSignature,
     MatchCandidate,
     MatchRun,
+    Offer,
     Request,
     RequestRevision,
     Settlement,
@@ -124,13 +125,13 @@ def cancel_request(request_id, shipper):
     return request
 
 
-def accept_call(request_id, driver):
+def accept_call(request_id, driver, legs=None):
     """직접 배차. (배차, 새로 확정했는지)를 돌려준다.
 
     조건이 맞지 않으면 사유를 저장한 뒤 422로 알린다. 저장을 되돌리지 않도록
-    트랜잭션을 마치고 나서 예외를 낸다.
+    트랜잭션을 마치고 나서 예외를 낸다. legs는 중간에 들를 곳이 있는 시연 운행을 만들 때만 쓴다.
     """
-    assignment, created, reasons = _accept_call(request_id, driver)
+    assignment, created, reasons = _accept_call(request_id, driver, legs)
     if reasons:
         raise Conflict(
             "NOT_ELIGIBLE",
@@ -142,7 +143,7 @@ def accept_call(request_id, driver):
 
 
 @transaction.atomic
-def _accept_call(request_id, driver):
+def _accept_call(request_id, driver, legs):
     # 요청 → 기사 순서로 잠근다. respond_offer()도 같은 순서라 교착이 생기지 않는다.
     request = Request.objects.select_for_update().filter(request_id=request_id).first()
     if request is None:
@@ -174,13 +175,17 @@ def _accept_call(request_id, driver):
     if not result.ok:
         return None, False, result.reasons
 
+    # 다른 기사가 혼적으로 찾아 둔 제안은 직접 수락을 막지 않는다. 확정하지 못하면 이 변경도 되돌아간다.
+    Offer.objects.filter(request=request, match_mode="ADD_ON", response="PENDING").update(
+        response="CANCELLED", cancel_reason="TAKEN", closed_at=now
+    )
     expires = now + timedelta(minutes=settings.OFFER_EXPIRES_MIN)
     _one("SELECT send_offers(%s, %s, %s)", [run.run_id, expires, now])
     offer_id = f"{run.run_id}:{driver.driver_id}"
     code = _one("SELECT result_code FROM respond_offer(%s, %s, 'ACCEPTED')", [offer_id, driver.driver_id])[0]
     if code != "ACCEPTED":
         raise Conflict(code, "지금은 수락할 수 없는 요청입니다.")
-    return _confirm(revision, driver, result.availability, offer_id), True, None
+    return _confirm(revision, driver, result.availability, offer_id, legs), True, None
 
 
 def _save_evaluation(revision, driver, result, now):
@@ -219,8 +224,11 @@ def _save_evaluation(revision, driver, result, now):
     return run
 
 
-def _confirm(revision, driver, availability, offer_id):
-    """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다."""
+def _confirm(revision, driver, availability, offer_id, legs=None):
+    """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다.
+
+    legs는 (다음 거점, km, 분) 목록이다. 없으면 상차지에서 하차지로 바로 간다.
+    """
     pickup = revision.selected_pickup_at
     finish = revision.expected_unload_at
     trip = Trip.objects.create(
@@ -245,40 +253,90 @@ def _confirm(revision, driver, availability, offer_id):
         reserved_from=trip.reserved_from,
         reserved_to=trip.reserved_to,
     )
-    load_done = pickup + timedelta(minutes=revision.load_min)
-    arrive = load_done + timedelta(minutes=revision.drive_min)
+
+    def action(kind):
+        return {"action_seq": 1, "request_id": revision.request_id, "action_type": kind}
+
+    leave = pickup + timedelta(minutes=revision.load_min)
     stops = [
-        (new_id("stop"), 1, revision.origin_hub_id, pickup, load_done, "PICKUP"),
-        (new_id("stop"), 2, revision.destination_hub_id, arrive, finish, "DROPOFF"),
+        {
+            "stop_seq": 1,
+            "hub_id": revision.origin_hub_id,
+            "planned_arrival_at": pickup,
+            "planned_departure_at": leave,
+            "actions": [action("PICKUP")],
+        }
     ]
+    segments = []
+    for seq, (hub_id, km, minutes) in enumerate(
+        legs or [(revision.destination_hub_id, revision.route_km, revision.drive_min)], 1
+    ):
+        leave += timedelta(minutes=minutes)
+        stops.append(
+            {
+                "stop_seq": seq + 1,
+                "hub_id": hub_id,
+                "planned_arrival_at": leave,
+                "planned_departure_at": leave,
+                "actions": [],
+            }
+        )
+        segments.append({"segment_seq": seq, "segment_km": km, "segment_min": minutes})
+    stops[-1].update(planned_departure_at=finish, actions=[action("DROPOFF")])
+    save_route(assignment, 1, stops, segments)
+    return assignment
+
+
+def save_route(assignment, route_revision, stops, segments):
+    """새로 더한 배차와 함께 방문 순서의 다음 차수를 저장하고 확정한다. 구간 적재량은 SQL 트리거가 계산한다."""
+    trip = Trip.objects.get(pk=assignment.trip_id)
+    route = [trip.trip_id, route_revision]
+    ids = {stop["stop_seq"]: new_id("stop") for stop in stops}
     with connection.cursor() as cursor:
         cursor.execute(
             "INSERT INTO trip_orders(trip_id,request_id,request_revision,assignment_id) VALUES (%s,%s,%s,%s)",
-            [trip.trip_id, revision.request_id, revision.revision, assignment.assignment_id],
+            [trip.trip_id, assignment.request_id, assignment.request_revision, assignment.assignment_id],
         )
         cursor.execute(
-            "INSERT INTO route_revisions(trip_id,route_revision,route_source,total_km,total_min) VALUES (%s,1,'DEMO',%s,%s)",
-            [trip.trip_id, revision.route_km, revision.total_min],
+            "INSERT INTO route_revisions(trip_id,route_revision,route_source,total_km,total_min)"
+            " SELECT %s,%s,'DEMO',%s,ceil(extract(epoch FROM %s::timestamptz-%s::timestamptz)/60)",
+            [
+                *route,
+                sum(x["segment_km"] for x in segments),
+                stops[-1]["planned_departure_at"],
+                stops[0]["planned_arrival_at"],
+            ],
         )
-        for stop_id, seq, hub_id, arrival, departure, action in stops:
+        for stop in stops:
             cursor.execute(
                 "INSERT INTO trip_stops(stop_id,trip_id,route_revision,stop_seq,hub_id,planned_arrival_at,planned_departure_at)"
-                " VALUES (%s,%s,1,%s,%s,%s,%s)",
-                [stop_id, trip.trip_id, seq, hub_id, arrival, departure],
+                " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                [
+                    ids[stop["stop_seq"]],
+                    *route,
+                    *(stop[k] for k in ("stop_seq", "hub_id", "planned_arrival_at", "planned_departure_at")),
+                ],
             )
+            for action in stop["actions"]:
+                cursor.execute(
+                    "INSERT INTO trip_stop_actions(stop_id,action_seq,trip_id,route_revision,request_id,action_type)"
+                    " VALUES (%s,%s,%s,%s,%s,%s)",
+                    [
+                        ids[stop["stop_seq"]],
+                        action["action_seq"],
+                        *route,
+                        action["request_id"],
+                        action["action_type"],
+                    ],
+                )
+        for x in segments:
+            seq = x["segment_seq"]
             cursor.execute(
-                "INSERT INTO trip_stop_actions(stop_id,action_seq,trip_id,route_revision,request_id,action_type)"
-                " VALUES (%s,1,%s,1,%s,%s)",
-                [stop_id, trip.trip_id, revision.request_id, action],
+                "INSERT INTO trip_segments(trip_id,route_revision,segment_seq,from_stop_id,to_stop_id,segment_km,segment_min)"
+                " VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                [*route, seq, ids[seq], ids[seq + 1], x["segment_km"], x["segment_min"]],
             )
-        # 구간 적재량은 SQL 트리거가 계산한다.
-        cursor.execute(
-            "INSERT INTO trip_segments(trip_id,route_revision,segment_seq,from_stop_id,to_stop_id,segment_km,segment_min)"
-            " VALUES (%s,1,1,%s,%s,%s,%s)",
-            [trip.trip_id, stops[0][0], stops[1][0], revision.route_km, revision.drive_min],
-        )
-        cursor.execute("UPDATE route_revisions SET confirmed=true WHERE trip_id=%s AND route_revision=1", [trip.trip_id])
-    return assignment
+        cursor.execute("UPDATE route_revisions SET confirmed=true WHERE trip_id=%s AND route_revision=%s", route)
 
 
 @transaction.atomic
@@ -311,6 +369,9 @@ def change_status(assignment, status):
         return request
     if NEXT_STATUS.get(request.status) != status:
         raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
+    if status == "LOADED":
+        # 혼적 수락도 운행을 잠그므로, 상차를 시작한 운행에 화물이 추가되지 않는다.
+        Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
     steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
     now = max(db_now(), assignment.assigned_at, *steps.values_list("occurred_at", flat=True))

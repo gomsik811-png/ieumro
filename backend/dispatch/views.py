@@ -6,7 +6,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import F, OuterRef, Prefetch, Subquery
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema
+from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
@@ -17,7 +17,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import eligibility, fare_items, offers, payments, proofs, recommend, services
+from . import add_ons, eligibility, fare_items, offers, payments, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
 from .models import (
@@ -290,12 +290,34 @@ class OfferListView(APIView):
         summary="추천 콜 목록",
         description=(
             "나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. "
-            "점수와 등급은 보내지 않습니다."
+            "점수와 등급은 보내지 않습니다. trip_id를 보내면 그 운행에 함께 실을 수 있는 혼적 제안만 "
+            "추가 순수익이 큰 순서로 옵니다."
         ),
+        parameters=[OpenApiParameter("trip_id", str, description="내 운행 번호")],
         responses=s.OfferCardSerializer(many=True),
     )
     def get(self, request):
-        return Response(s.OfferSerializer(offers.driver_offers(request.member), many=True).data)
+        trip_id = request.query_params.get("trip_id")
+        rows = offers.driver_offers(request.member) if trip_id is None else add_ons.trip_offers(trip_id, request.member)
+        return Response(s.OfferSerializer(rows, many=True).data)
+
+
+class AddOnView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["기사"],
+        summary="함께 실을 화물 찾기",
+        description=(
+            "상차를 시작하지 않은 내 운행에, 이미 들르기로 한 곳에서 싣고 내릴 수 있는 화물을 찾아 제안을 만듭니다. "
+            "앞서 찾은 제안은 마감됩니다. 결과는 GET /api/offers/?trip_id=로 봅니다."
+        ),
+        request=s.AddOnSearchSerializer,
+        responses={200: s.AddOnResultSerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request, trip_id):
+        data = parse(s.AddOnSearchSerializer, request)
+        return Response({"trip_id": trip_id, "offer_count": add_ons.find(trip_id, request.member, **data)})
 
 
 class OfferRespondView(APIView):
@@ -303,7 +325,7 @@ class OfferRespondView(APIView):
 
     @extend_schema(
         tags=["기사"],
-        summary="추천 콜 수락·거절",
+        summary="추천 콜과 혼적 제안 수락·거절",
         description="먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.",
         request=s.RespondSerializer,
         responses={
@@ -316,7 +338,8 @@ class OfferRespondView(APIView):
     )
     def post(self, request, offer_id):
         response = parse(s.RespondSerializer, request)["response"]
-        assignment_id, created = offers.respond(request.member, offer_id, response)
+        handler = add_ons if add_ons.is_add_on(request.member, offer_id) else offers
+        assignment_id, created = handler.respond(request.member, offer_id, response)
         if assignment_id is None:
             return Response({"offer_id": offer_id, "response": "REJECTED"})
         return Response(one_assignment(request, assignment_id), status=201 if created else 200)
@@ -387,7 +410,7 @@ class AvailabilityView(APIView):
             return vehicle
         # 일정을 지워도 차량의 등록자는 그대로다.
         others = Availability.with_deleted.filter(vehicle=vehicle).exclude(driver=driver).exists()
-        sent = {k: data[k] for k in ("capacity_volume_m3", *s.BAY_SIZES) if data.get(k) is not None}
+        sent = {k: data[k] for k in ("capacity_volume_m3", *s.BAY_SIZES, *s.DOOR_SIZES) if data.get(k) is not None}
         if (
             others
             or (vehicle.vehicle_type, vehicle.capacity_kg) != (data["vehicle_type"], data["capacity_kg"])
