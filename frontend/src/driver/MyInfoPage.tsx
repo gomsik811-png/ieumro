@@ -1,17 +1,22 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { splitSchedules, useAvailability, vehiclesOf } from '@/features/availability'
+import { useConnection } from '@/features/connection'
+import { splitSchedules, useAvailability, useDeleteAvailability, vehiclesOf } from '@/features/availability'
 import { useHubs } from '@/features/requests'
 import { useLogout, useMe } from '@/features/session'
 import { serverNow } from '@/shared/api/clock'
 import type { Availability, Hub, Vehicle } from '@/shared/api/types'
 import { clock, day, duration, kg, km, vehicleType } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
+import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { FactList } from '@/shared/ui/FactList'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { DriverPage } from './DriverLayout'
 
 const PREFERENCE: Record<string, string> = { true: '선호', false: '선호하지 않음', null: '상관없음' }
+
+const APPROVAL: Record<string, string> = { PENDING: '승인 대기', APPROVED: '승인됨', SUSPENDED: '이용 정지' }
+const LINK = 'inline-flex min-h-11 min-w-11 items-center text-[15px] font-semibold text-sign'
 
 /** DR10 내 정보. 기본 정보, 내 차량, 운행 일정, 계정 순서로 보여 준다. */
 export function MyInfoPage() {
@@ -24,13 +29,21 @@ export function MyInfoPage() {
 
   return (
     <DriverPage title="내 정보">
-      <Card title="기본 정보">
+      <Card
+        title="기본 정보"
+        action={me.data && <Button asChild size="sm" variant="outline"><Link to="/driver/me/edit">수정</Link></Button>}
+      >
         <FactList
           facts={[
             { label: '이름', value: me.data?.display_name ?? '—' },
             { label: '아이디', value: me.data?.username ?? '—' },
+            { label: '연락처', value: me.data ? (me.data.contact_phone ?? '미등록') : '—' },
+            { label: '가입 승인', value: APPROVAL[me.data?.approval_status ?? ''] ?? '—' },
           ]}
         />
+        {me.data?.approval_status === 'PENDING' && (
+          <p className="mt-2 text-[15px] text-sub">승인이 끝나야 콜을 받을 수 있습니다. 운행 일정은 미리 등록해 둘 수 있습니다.</p>
+        )}
       </Card>
 
       <Card title="내 차량">
@@ -52,7 +65,7 @@ export function MyInfoPage() {
           <p className="text-[15px] text-sub">근무 시간을 등록해야 콜을 받을 수 있습니다.</p>
         )}
         <ul className="grid gap-2">
-          {upcoming.map((row) => <ScheduleItem key={row.availability_id} row={row} hubs={hubs.data ?? []} />)}
+          {upcoming.map((row) => <ScheduleItem key={row.availability_id} row={row} hubs={hubs.data ?? []} editable />)}
         </ul>
         {past.length > 0 && (
           <details className="mt-3">
@@ -100,8 +113,8 @@ function VehicleItem({ vehicle }: { vehicle: Vehicle }) {
   )
 }
 
-/** 근무 시간을 가장 크게, 구간과 차량을 그 아래에 둔다. 다음 날로 복사하면 같은 시간으로 일정 추가 화면을 연다. */
-function ScheduleItem({ row, hubs }: { row: Availability; hubs: Hub[] }) {
+/** 근무 시간을 가장 크게, 구간과 차량을 그 아래에 둔다. 다음 날로 복사하면 같은 시간으로 일정 추가 화면을 연다. 지난 일정은 복사만 한다. */
+function ScheduleItem({ row, hubs, editable = false }: { row: Availability; hubs: Hub[]; editable?: boolean }) {
   const area = (id: string) => hubs.find((hub) => hub.hub_id === id)?.area ?? id
   const sameDay = day(row.available_from) === day(row.available_to)
   const time = sameDay
@@ -114,12 +127,43 @@ function ScheduleItem({ row, hubs }: { row: Availability; hubs: Hub[] }) {
       <p className="text-sm text-sub">
         상차지까지 {km(Number(row.deadhead_km))} · {duration(row.approach_min)} · 도착지 {PREFERENCE[String(row.prefers_destination ?? null)]}
       </p>
-      <Link
-        to={`/driver/me/schedule/new?copy=${encodeURIComponent(row.availability_id)}`}
-        className="mt-1 inline-flex min-h-11 items-center text-[15px] font-semibold text-sign"
-      >
-        다음 날로 복사
-      </Link>
+      <div className="mt-1 flex items-center gap-4">
+        <Link to={`/driver/me/schedule/new?copy=${encodeURIComponent(row.availability_id)}`} className={`${LINK} mr-auto`}>
+          다음 날로 복사
+        </Link>
+        {editable && (
+          <>
+            <Link to={`/driver/me/schedule/${encodeURIComponent(row.availability_id)}`} aria-label={`${time} 일정 수정`} className={`${LINK} justify-center`}>
+              수정
+            </Link>
+            <DeleteSchedule id={row.availability_id} time={time} />
+          </>
+        )}
+      </div>
     </li>
+  )
+}
+
+function DeleteSchedule({ id, time }: { id: string; time: string }) {
+  const remove = useDeleteAvailability()
+  const { online } = useConnection()
+  return (
+    <ConfirmDialog
+      title="운행 일정을 지울까요?"
+      description={`${time} 일정을 지웁니다. 이 일정으로 받은 추천 콜은 마감됩니다.`}
+      confirm="일정 지우기"
+      onConfirm={() => remove.mutate(id)}
+      trigger={(open) => (
+        <button
+          type="button"
+          aria-label={`${time} 일정 삭제`}
+          disabled={remove.isPending || !online}
+          onClick={open}
+          className="inline-flex min-h-11 min-w-11 items-center justify-center text-[15px] font-semibold text-brake disabled:opacity-50"
+        >
+          삭제
+        </button>
+      )}
+    />
   )
 }

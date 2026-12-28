@@ -9,7 +9,7 @@ import { readDb, writeDb } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { renderAs } from '@/mocks/testing'
 import type { Availability } from '@/shared/api/types'
-import { toLocalInput } from '@/shared/state/format'
+import { fromLocalInput, toLocalInput } from '@/shared/state/format'
 import DriverRoutes from './routes'
 
 const server = setupServer(...handlers)
@@ -116,7 +116,7 @@ it('다음 날로 복사하면 같은 조건에 날짜만 옮긴 폼을 연다',
 
 const row = (id: string, from: string, to: string, plate = '12가3456'): Availability => ({
   availability_id: id,
-  vehicle: { plate_no: plate, vehicle_type: 'DRY', capacity_kg: 1000 },
+  vehicle: { vehicle_id: `V-${plate}`, plate_no: plate, vehicle_type: 'DRY', capacity_kg: 1000 },
   origin_hub_id: 'YI',
   destination_hub_id: 'HS',
   available_from: from,
@@ -144,4 +144,100 @@ it('지난 일정을 복사해도 지금보다 늦은 날로 옮긴다', () => {
   const today = nextDay(row('c', '2026-12-24T08:00:00+09:00', '2026-12-24T18:00:00+09:00'), now)
   expect(new Date(today.available_to).toISOString()).toBe('2026-12-25T09:00:00.000Z')
   expect(old).not.toHaveProperty('availability_id')
+})
+
+const schedule = async () => within(await screen.findByRole('region', { name: '운행 일정' }))
+
+it('일정을 수정하면 바꾼 값만 보내고 목록에 반영한다', async () => {
+  const sent: unknown[] = []
+  server.events.on('request:start', async ({ request }) => { if (request.method === 'PATCH') sent.push(await request.clone().json()) })
+  open('d3', '/driver/me')
+  await userEvent.click(await (await schedule()).findByRole('link', { name: /일정 수정$/ }))
+  expect(await screen.findByRole('heading', { name: '운행 일정 수정' })).toBeTruthy()
+  expect(screen.getByLabelText<HTMLSelectElement>('차량').disabled).toBe(true)
+  const end = screen.getByLabelText<HTMLInputElement>('근무 종료')
+  fireEvent.change(end, { target: { value: end.value.replace('12:00', '15:00') } })
+  await save()
+  expect(await screen.findByText('운행 일정을 고쳤습니다.')).toBeTruthy()
+  expect(await (await schedule()).findByText(/08:00~15:00$/)).toBeTruthy()
+  expect(sent).toEqual([{ available_to: fromLocalInput(end.value) }])
+  server.events.removeAllListeners()
+})
+
+it('바꾼 것이 없으면 보내지 않고 내 정보로 돌아간다', async () => {
+  let sent = 0
+  server.use(http.patch('*/api/driver/availability/:id/', () => { sent += 1; return HttpResponse.json({}) }))
+  open('d3', '/driver/me/schedule/av-d3')
+  await screen.findByLabelText('근무 종료')
+  await save()
+  expect(await screen.findByRole('heading', { name: '내 정보' })).toBeTruthy()
+  expect(sent).toBe(0)
+})
+
+it('일정을 지우기 전에 한 번 더 묻고, 지우면 목록에서 뺀다', async () => {
+  open('d3', '/driver/me')
+  await userEvent.click(await (await schedule()).findByRole('button', { name: /일정 삭제$/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '닫기' }))
+  expect(readDb().availability.d3).toHaveLength(1)
+  await userEvent.click((await schedule()).getByRole('button', { name: /일정 삭제$/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  expect(await screen.findByText('근무 시간을 등록해야 콜을 받을 수 있습니다.')).toBeTruthy()
+  expect(readDb().availability.d3).toHaveLength(0)
+})
+
+it('확정된 배차가 있는 일정은 수정과 삭제를 막고 이유와 입력값을 남긴다', async () => {
+  const busy = () => HttpResponse.json({ code: 'SCHEDULE_IN_USE', message: '확정된 배차가 있어 바꿀 수 없습니다.' }, { status: 409 })
+  server.use(http.patch('*/api/driver/availability/:id/', busy), http.delete('*/api/driver/availability/:id/', busy))
+  open('d3', '/driver/me/schedule/av-d3')
+  const approach = await screen.findByLabelText<HTMLInputElement>('상차지까지 이동 시간(분)')
+  await userEvent.clear(approach)
+  await userEvent.type(approach, '20')
+  await save()
+  expect((await screen.findByRole('alert')).textContent).toBe('확정된 배차가 있어 바꿀 수 없습니다.')
+  expect(approach.value).toBe('20')
+  await userEvent.click(screen.getByRole('link', { name: '내 정보로' }))
+  await userEvent.click(await (await schedule()).findByRole('button', { name: /일정 삭제$/ }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  expect(await screen.findByText('확정된 배차가 있어 바꿀 수 없습니다.')).toBeTruthy()
+  expect((await schedule()).getByText(/08:00~12:00$/)).toBeTruthy()
+})
+
+it('이미 지운 일정의 수정 주소를 열면 찾을 수 없다고 안내한다', async () => {
+  open('d3', '/driver/me/schedule/gone')
+  expect(await screen.findByText('운행 일정을 찾을 수 없습니다')).toBeTruthy()
+})
+
+it('이름과 연락처를 고치면 머리글에도 반영하고, 연락처를 비우면 지운다', async () => {
+  open('d3', '/driver/me')
+  const info = async () => within(await screen.findByRole('region', { name: '기본 정보' }))
+  expect(await (await info()).findByText('미등록')).toBeTruthy()
+  expect((await info()).getByText('승인됨')).toBeTruthy()
+  await userEvent.click((await info()).getByRole('link', { name: '수정' }))
+  await userEvent.clear(await screen.findByLabelText('이름'))
+  await userEvent.type(screen.getByLabelText('이름'), '새이름')
+  await userEvent.type(screen.getByLabelText('연락처 (선택)'), '010-0000-0000')
+  await save()
+  expect(await (await info()).findByText('010-0000-0000')).toBeTruthy()
+  expect(within(screen.getByRole('banner')).getByText('새이름')).toBeTruthy()
+  await userEvent.click((await info()).getByRole('link', { name: '수정' }))
+  await userEvent.clear(await screen.findByLabelText('연락처 (선택)'))
+  await save()
+  expect(await (await info()).findByText('미등록')).toBeTruthy()
+  expect(readDb().members.d3).toMatchObject({ display_name: '새이름', contact_phone: null })
+})
+
+it('승인을 기다리는 기사에게 콜을 받을 수 없다고 알린다', async () => {
+  server.use(http.get('*/api/me/', () => HttpResponse.json({ username: 'd3', role: 'DRIVER', display_name: '기사 D3', approval_status: 'PENDING' })))
+  open('d3', '/driver/me')
+  expect(await screen.findByText('승인 대기')).toBeTruthy()
+  expect(screen.getByText(/승인이 끝나야 콜을 받을 수 있습니다/)).toBeTruthy()
+})
+
+it('이름에 공백만 넣으면 보내지 않고 알린다', async () => {
+  open('d3', '/driver/me/edit')
+  await userEvent.clear(await screen.findByLabelText('이름'))
+  await userEvent.type(screen.getByLabelText('이름'), '   ')
+  await save()
+  expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy()
+  expect(readDb().members.d3?.display_name).toBe('기사 D3')
 })

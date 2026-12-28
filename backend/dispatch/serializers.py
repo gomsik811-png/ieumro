@@ -8,7 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .mock_pg import CARDS
-from .models import Availability, CargoCategory, Hub, Vehicle
+from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
 
 VEHICLE_TYPES = [("DRY", "일반"), ("COLD", "냉장")]
 ROLES = [("SHIPPER", "화주"), ("DRIVER", "기사")]
@@ -125,6 +125,15 @@ class RequestCreateSerializer(serializers.Serializer):
     fare_krw = serializers.IntegerField(min_value=0, max_value=1_000_000_000)
     dispatch_mode = serializers.ChoiceField(DISPATCH_MODES)
     allow_consolidation = serializers.BooleanField(default=False)
+    payment_due_on = serializers.DateField(
+        required=False, allow_null=True, help_text="지급 예정일(YYYY-MM-DD). 기사가 수락하기 전에 보이고 계약서에 들어간다"
+    )
+    loading_requester_name = serializers.CharField(
+        max_length=50, required=False, allow_null=True, help_text="화물적재요청자. 화주와 다를 때만 보낸다"
+    )
+    loading_requester_phone = serializers.CharField(
+        max_length=20, required=False, allow_null=True, help_text="화물적재요청자의 연락처. 이름과 함께 보낸다"
+    )
     submission_id = serializers.CharField(
         max_length=100,
         required=False,
@@ -138,6 +147,10 @@ class RequestCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"latest_at": "희망 시각보다 빠를 수 없습니다."})
         if data.get("delivery_deadline_at") and data["delivery_deadline_at"] < data["latest_at"]:
             raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
+        if data.get("payment_due_on") and data["payment_due_on"] < timezone.localdate():
+            raise serializers.ValidationError({"payment_due_on": "오늘 이후의 날짜를 입력해 주세요."})
+        if data.get("loading_requester_phone") and not data.get("loading_requester_name"):
+            raise serializers.ValidationError({"loading_requester_name": "화물적재요청자의 이름을 입력해 주세요."})
         return self.with_volume(data)
 
     def validate_category_code(self, code):
@@ -192,6 +205,7 @@ class OrderSerializer(serializers.Serializer):
     fare_krw = serializers.IntegerField()
     fare_per_km = serializers.FloatField(allow_null=True, help_text="운임 ÷ 거리. 소수 첫째 자리까지")
     allow_consolidation = serializers.BooleanField()
+    payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 화주가 정하지 않았으면 null")
 
 
 class SigningSerializer(serializers.Serializer):
@@ -320,13 +334,52 @@ class VehicleSerializer(serializers.ModelSerializer):
         fields = ["vehicle_id", "plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES, *DOOR_SIZES]
 
     def validate(self, data):
-        missing = [name for name in BAY_SIZES if data.get(name) is None]
+        # 고칠 때 보내지 않은 값은 저장된 값으로 본다.
+        size = {k: data.get(k, getattr(self.instance, k, None)) for k in (*BAY_SIZES, *DOOR_SIZES)}
+        missing = [name for name in BAY_SIZES if size[name] is None]
         if 0 < len(missing) < len(BAY_SIZES):
             raise serializers.ValidationError(dict.fromkeys(missing, "길이, 너비, 높이를 모두 입력해 주세요."))
-        missing = [name for name in DOOR_SIZES if data.get(name) is None]
+        missing = [name for name in DOOR_SIZES if size[name] is None]
         if len(missing) == 1:
             raise serializers.ValidationError(dict.fromkeys(missing, "문의 너비와 높이를 모두 입력해 주세요."))
         return data
+
+
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+
+
+class VehicleCodesSerializer(serializers.Serializer):
+    body_types = CodeSerializer(many=True, help_text="적재함 형태. 화면에 보여 줄 순서")
+    tonnage_classes = CodeSerializer(many=True, help_text="톤급. 작은 차부터")
+
+
+class DriverVehicleSerializer(VehicleSerializer):
+    """기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다."""
+
+    # 응답의 null은 일정에서 바로 등록한 차량이다. 입력에서는 null을 받지 않는다.
+    body_type = serializers.CharField(source="body_type_id", allow_null=True, help_text="적재함 형태 코드. 고르지 않은 차량은 null")
+    tonnage_class = serializers.CharField(
+        source="tonnage_class_id", allow_null=True, help_text="톤급 코드. 고르지 않은 차량은 null"
+    )
+
+    class Meta(VehicleSerializer.Meta):
+        fields = [*VehicleSerializer.Meta.fields, "body_type", "tonnage_class"]
+
+    def _code(self, model, name, code, message):
+        if code is None:
+            raise serializers.ValidationError("목록에서 골라 주세요.")
+        # 숨긴 코드도 이미 저장된 차량을 고칠 때는 그대로 둘 수 있다.
+        if code != getattr(self.instance, name, None) and not model.objects.filter(pk=code, active=True).exists():
+            raise serializers.ValidationError(message)
+        return code
+
+    def validate_body_type(self, code):
+        return self._code(BodyType, "body_type_id", code, "목록에 없는 적재함 형태입니다.")
+
+    def validate_tonnage_class(self, code):
+        return self._code(TonnageClass, "tonnage_class_id", code, "목록에 없는 톤급입니다.")
 
 
 class AvailabilitySerializer(serializers.ModelSerializer):
@@ -500,17 +553,91 @@ class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(["LOADED", "IN_TRANSIT", "COMPLETED"])
 
 
+class SignatureSerializer(serializers.Serializer):
+    role = serializers.ChoiceField(ROLES, source="signer_role")
+    signed_at = serializers.DateTimeField()
+
+
+class PartySerializer(serializers.Serializer):
+    name = serializers.CharField(allow_null=True)
+    phone = serializers.CharField(allow_null=True)
+
+
+class ContractShipperSerializer(PartySerializer):
+    contact_name = serializers.CharField(allow_null=True)
+
+
+class ContractVehicleSerializer(serializers.Serializer):
+    plate_no = serializers.CharField(allow_null=True)
+    vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
+    body_type = serializers.CharField(allow_null=True, help_text="적재함 형태의 이름. 예: 윙바디")
+    tonnage_class = serializers.CharField(required=False, allow_null=True, help_text="톤급의 이름. 예: 3.5톤")
+    capacity_kg = serializers.IntegerField()
+
+
+class ContractCargoSerializer(serializers.Serializer):
+    category = serializers.CharField(allow_null=True, help_text="품명")
+    category_name = serializers.CharField(required=False, allow_null=True, help_text="화물 종류의 이름")
+    quantity = serializers.IntegerField(allow_null=True)
+    weight_kg = serializers.IntegerField()
+    volume_m3 = serializers.FloatField(allow_null=True)
+    length_m = serializers.FloatField(allow_null=True)
+    width_m = serializers.FloatField(allow_null=True)
+    height_m = serializers.FloatField(allow_null=True)
+
+
+class ContractPlaceSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    address = serializers.CharField()
+
+
+class ContractTermsSerializer(serializers.Serializer):
+    """계약 조건의 형식. SQL의 contract_terms()가 만든 값을 그대로 보내므로 API 문서에만 쓴다.
+
+    필수가 아닌 값은 0017 전에 만든 계약서에 없다.
+    """
+
+    request_id = serializers.CharField()
+    request_revision = serializers.IntegerField()
+    shipper = ContractShipperSerializer()
+    loading_requester = PartySerializer(help_text="화물적재요청자. 따로 적지 않았으면 화주")
+    driver = PartySerializer()
+    vehicle = ContractVehicleSerializer()
+    cargo = ContractCargoSerializer(many=True)
+    origin = ContractPlaceSerializer()
+    destination = ContractPlaceSerializer()
+    pickup_at = serializers.DateTimeField()
+    pickup_latest_at = serializers.DateTimeField()
+    expected_dropoff_at = serializers.DateTimeField()
+    delivery_deadline_at = serializers.DateTimeField(allow_null=True)
+    allow_consolidation = serializers.BooleanField()
+    fare_krw = serializers.IntegerField()
+    extra_cost_rule = serializers.CharField()
+
+
+@extend_schema_field(ContractTermsSerializer)
+class ContractTermsField(serializers.JSONField):
+    pass
+
+
 class ContractSerializer(serializers.Serializer):
     contract_id = serializers.CharField()
     version = serializers.IntegerField()
     status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
     contract_fare_krw = serializers.IntegerField()
     content_sha256 = serializers.CharField(help_text="서명할 때 그대로 보낸다")
+    payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 정하지 않았으면 null")
+    created_at = serializers.DateTimeField(help_text="계약서를 만든 시각")
     signed_roles = serializers.SerializerMethodField()
-    terms = serializers.JSONField(help_text="수락 시점의 조건 사본")
+    signatures = serializers.SerializerMethodField(help_text="서명한 쪽과 시각. 서명한 순서")
+    terms = ContractTermsField(help_text="수락 시점의 조건 사본")
 
     def get_signed_roles(self, contract) -> list[str]:
         return sorted(contract.signatures.values_list("signer_role", flat=True))
+
+    @extend_schema_field(SignatureSerializer(many=True))
+    def get_signatures(self, contract):
+        return SignatureSerializer(contract.signatures.order_by("signed_at", "signer_role"), many=True).data
 
 
 class SignSerializer(serializers.Serializer):

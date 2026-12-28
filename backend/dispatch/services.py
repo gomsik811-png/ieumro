@@ -18,6 +18,7 @@ from .models import (
     CargoItem,
     Contract,
     ContractSignature,
+    DriverVehicle,
     MatchCandidate,
     MatchRun,
     Offer,
@@ -45,6 +46,22 @@ def lock_schedule(driver, availability_id):
     )
     if busy.exclude(status="COMPLETED").exists():
         raise Conflict("SCHEDULE_IN_USE", "확정된 배차가 있어 바꿀 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.")
+    return row
+
+
+def lock_vehicle(driver, vehicle_id):
+    """고칠 내 차량을 잠가 돌려준다. 수락과 같은 기사 → 차량 순서라 확정과 동시에 바뀌지 않는다."""
+    type(driver).objects.select_for_update(no_key=True).get(pk=driver.pk)
+    mine = DriverVehicle.objects.filter(driver=driver, active=True).values("vehicle_id")
+    row = Vehicle.objects.select_for_update(no_key=True).filter(pk=vehicle_id, pk__in=mine).first()
+    if row is None:
+        raise Conflict("VEHICLE_NOT_FOUND", "차량을 찾을 수 없습니다.", status=404)
+    if row.owners.exclude(driver=driver).exists():
+        raise Conflict("VEHICLE_MISMATCH", "다른 기사도 쓰는 차량이라 고칠 수 없습니다.")
+    if Trip.objects.filter(vehicle=row).exclude(status="COMPLETED").exists():
+        raise Conflict(
+            "VEHICLE_IN_USE", "확정된 배차에 쓰는 차량이라 고칠 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요."
+        )
     return row
 
 

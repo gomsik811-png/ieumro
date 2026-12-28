@@ -1,11 +1,24 @@
 from django.urls import path
 from drf_spectacular.utils import extend_schema, extend_schema_view
+from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from . import views as v
 
-login = extend_schema_view(post=extend_schema(tags=["회원"], summary="로그인"))(TokenObtainPairView)
-refresh = extend_schema_view(post=extend_schema(tags=["회원"], summary="토큰 갱신"))(TokenRefreshView)
+login = extend_schema_view(
+    post=extend_schema(
+        tags=["회원"],
+        summary="로그인",
+        responses={200: TokenObtainPairSerializer, **v.errors({400: "INVALID_INPUT", 401: "NO_ACTIVE_ACCOUNT"})},
+    )
+)(TokenObtainPairView)
+refresh = extend_schema_view(
+    post=extend_schema(
+        tags=["회원"],
+        summary="토큰 갱신",
+        responses={200: TokenRefreshSerializer, **v.errors({400: "INVALID_INPUT", 401: "TOKEN_NOT_VALID: 만료됐거나 이미 쓴 토큰"})},
+    )
+)(TokenRefreshView)
 
 urlpatterns = [
     path("auth/signup/", v.SignupView.as_view()),
@@ -23,6 +36,9 @@ urlpatterns = [
     path("requests/<str:request_id>/matchings/", v.RequestMatchingView.as_view()),
     path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
     path("driver/me/", v.DriverMeView.as_view()),
+    path("vehicle-codes/", v.VehicleCodeListView.as_view()),
+    path("driver/vehicles/", v.DriverVehicleListView.as_view()),
+    path("driver/vehicles/<str:vehicle_id>/", v.DriverVehicleDetailView.as_view()),
     path("driver/availability/", v.AvailabilityView.as_view()),
     path("driver/availability/<str:availability_id>/", v.AvailabilityDetailView.as_view()),
     path("trips/<str:trip_id>/add-ons/", v.AddOnView.as_view()),

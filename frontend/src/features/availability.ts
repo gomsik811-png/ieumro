@@ -6,7 +6,10 @@ import { call } from '@/shared/api/error'
 import type { Availability, Vehicle } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
-export type AvailabilityInput = Omit<Availability, 'availability_id'>
+/** 보낼 값. 일정 번호와 차량 번호(vehicle_id)는 서버가 정한다. */
+export type AvailabilityInput = Omit<Availability, 'availability_id' | 'vehicle'> & {
+  vehicle: Omit<Vehicle, 'vehicle_id'> & { vehicle_id?: string }
+}
 
 /** A32 내 운행 정보. 조건 검사는 이 중 가장 잘 맞는 한 건을 쓴다. */
 export const useAvailability = () =>
@@ -25,6 +28,36 @@ export function useSaveAvailability() {
       await navigate('/driver/me')
     },
     onSettled: () => refetch(client, 'availability', 'calls'),
+  })
+}
+
+/** 일정 수정에 보낼 값. 바꾼 값만 보내며 차량은 바꿀 수 없다. */
+export type AvailabilityChange = Partial<Omit<AvailabilityInput, 'vehicle'>>
+
+/** 운행 정보 수정. 확정 배차와 겹치면 서버가 SCHEDULE_IN_USE로 막는다. */
+export function useUpdateAvailability(id: string) {
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  return useMutation({
+    mutationFn: (body: AvailabilityChange) =>
+      call<Availability>(api.PATCH('/api/driver/availability/{availability_id}/', { params: { path: { availability_id: id } }, body })),
+    onSuccess: async () => {
+      toast.success('운행 일정을 고쳤습니다.')
+      await navigate('/driver/me')
+    },
+    onSettled: () => refetch(client, 'availability', 'calls', 'offers'),
+  })
+}
+
+/** 운행 정보 삭제. 이미 지운 일정도 204로 온다. */
+export function useDeleteAvailability() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) =>
+      call(api.DELETE('/api/driver/availability/{availability_id}/', { params: { path: { availability_id: id } } })),
+    onSuccess: () => toast.success('운행 일정을 지웠습니다.'),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => refetch(client, 'availability', 'calls', 'offers'),
   })
 }
 

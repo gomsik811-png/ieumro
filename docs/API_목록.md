@@ -94,6 +94,13 @@
 
 `submission_id`는 등록 화면을 열 때 한 번 만들고, 응답이 없어 다시 보낼 때도 같은 값을 씁니다. 처음이면 201, 같은 번호가 이미 있으면 200과 처음 등록한 요청이 옵니다. 이때 바뀐 입력값은 반영하지 않으므로, 내용을 고쳐 새로 등록할 때는 새 번호를 만듭니다. 번호를 보내지 않으면 매번 새로 등록됩니다.
 
+계약서에 옮겨 적는 값도 등록할 때 보낼 수 있습니다. 모두 선택입니다.
+
+| 보낼 값 | 내용 |
+| --- | --- |
+| `payment_due_on` | 지급 예정일(`YYYY-MM-DD`). 오늘보다 앞이면 400. 콜과 요청 응답에도 있어 기사가 수락하기 전에 볼 수 있음 |
+| `loading_requester_name`, `loading_requester_phone` | 화물적재요청자. 화주와 다를 때만 보냄. 연락처만 보내면 400. 계약서에서만 보임 |
+
 화물 종류 목록은 화면에 보여 줄 순서대로 오고, `group_name`으로 묶어 보여 줍니다.
 
 ```json
@@ -203,6 +210,10 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | PATCH | `/api/driver/me/` | 콜 받기(`accepting_calls`), 이름(`display_name`), 연락처(`contact_phone`) 바꾸기. 바꿀 값만 보냄 |
+| GET | `/api/vehicle-codes/` | 고를 수 있는 적재함 형태(`body_types`)와 톤급(`tonnage_classes`). 화주도 볼 수 있음 |
+| GET | `/api/driver/vehicles/` | 내 차량 목록. 등록한 순서 |
+| POST | `/api/driver/vehicles/` | 차량 등록 |
+| PATCH | `/api/driver/vehicles/{차량 번호}/` | 차량 수정. 바꿀 값만 보냄 |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |
@@ -214,6 +225,25 @@
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
 | POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
 
+차량 등록과 수정의 규칙입니다(#57).
+
+```json
+{"plate_no": "99가9999", "body_type": "CARGO", "tonnage_class": "T5", "vehicle_type": "DRY", "capacity_kg": 5000}
+```
+
+- 위 다섯 값은 등록할 때 모두 필수입니다. 적재 부피, 적재함 크기, 문 크기는 아래 표와 같은 선택 값이며, 수정할 때 `null`을 보내면 지웁니다.
+- 적재함 크기 세 값과 문 크기 두 값은 저장된 값과 합친 결과가 모두 있거나 모두 없어야 합니다. 이미 세 값이 있으면 길이만 보내도 됩니다.
+- 응답의 `body_type`, `tonnage_class`가 `null`이면 일정에서 바로 등록한 차량입니다. 형태와 톤급은 저장하고 보여 주기만 하며 배차 판정에는 쓰지 않습니다.
+- 이미 만든 계약서의 차량 내용은 차량을 고쳐도 바뀌지 않습니다.
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 404 | `VEHICLE_NOT_FOUND` | 없는 차량이거나 내 차량이 아님 |
+| 409 | `VEHICLE_MISMATCH` | 이미 등록된 차량번호, 또는 다른 기사도 쓰는 차량의 수정 |
+| 409 | `VEHICLE_IN_USE` | 아직 끝나지 않은 배차에 쓰는 차량의 수정 |
+
+차량을 고치면 받은 추천 콜을 다시 검사해, 조건이 맞지 않는 콜은 `INELIGIBLE`로 마감합니다.
+
 운행 정보의 `vehicle`에는 `plate_no`, `vehicle_type`, `capacity_kg`를 보냅니다. 아래 값은 선택입니다. 비워 두고 등록한 차량은 나중에 한 번 채울 수 있고, 이미 있는 값과 다르면 `VEHICLE_MISMATCH`입니다.
 
 | 선택 값 | 내용 |
@@ -222,7 +252,7 @@
 | `cargo_bay_length_m`, `cargo_bay_width_m`, `cargo_bay_height_m` | 적재함 안쪽의 길이, 너비, 높이. **화물 크기(cm)와 달리 m**이며 소수 셋째 자리, 30m까지. 셋을 함께 보냄 |
 | `door_width_m`, `door_height_m` | 적재함 문의 너비와 높이(m). 둘을 함께 보냄. 혼적을 찾을 때만 필요 |
 
-이미 등록한 내 차량은 `vehicle` 대신 `vehicle_id`만 보내면 됩니다. `vehicle_id`는 운행 정보 응답의 `vehicle` 안에 있습니다. 둘 중 하나만 보냅니다. 등록할 때 `submission_id`(선택)를 함께 보내면 같은 번호로 다시 보내도 한 건만 등록되고, 두 번째부터는 200과 처음 등록한 일정이 옵니다.
+이미 등록한 내 차량은 `vehicle` 대신 `vehicle_id`만 보내면 됩니다. `vehicle_id`는 내 차량 목록과 운행 정보 응답의 `vehicle` 안에 있습니다. 일정에 쓴 적 없는 차량도 됩니다. 둘 중 하나만 보냅니다. 등록할 때 `submission_id`(선택)를 함께 보내면 같은 번호로 다시 보내도 한 건만 등록되고, 두 번째부터는 200과 처음 등록한 일정이 옵니다.
 
 수정과 삭제의 규칙입니다.
 
@@ -267,6 +297,8 @@
 | 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
 
 `reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
+
+운행 일정이 여러 개면 운송 시간과 겹치는 일정의 사유를 먼저 보냅니다. 이미 끝난 일정은 비교하지 않으며, 남은 일정이 없으면 `MISSING_DATA`입니다.
 
 운송을 예정보다 일찍 끝내도 처음 예약한 시간에는 다른 콜을 받을 수 없습니다(`OVERLAP`). SQL의 기준을 따랐습니다.
 
@@ -413,6 +445,17 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | --- | --- | --- | --- |
 | GET | `/api/assignments/{배차 번호}/contract/` | 회원 | 배차와 함께 자동 생성된 계약서 |
 | POST | `/api/assignments/{배차 번호}/contract/sign/` | 회원 | 계약서의 `content_sha256`을 그대로 보내 서명 |
+
+`terms`는 수락한 조건의 사본이라 나중에 요청, 차량, 프로필이 바뀌어도 그대로입니다. 이미 만든 계약서도 새로 만들지 않습니다.
+
+| 값 | 내용 |
+| --- | --- |
+| `payment_due_on` | 지급 예정일. 정하지 않았으면 `null` |
+| `created_at`, `signatures` | 계약서를 만든 시각, 서명한 쪽(`role`)과 시각(`signed_at`) |
+| `terms.loading_requester` | 화물적재요청자의 `name`, `phone`. 따로 적지 않았으면 화주 |
+| `terms.vehicle.body_type`, `terms.vehicle.tonnage_class` | 적재함 형태와 톤급의 **이름**(예: 윙바디, 3.5톤). 등록하지 않았으면 `null` |
+| `terms.cargo[].category`, `category_name` | 품명, 화물 종류의 이름. 종류를 고르지 않았으면 `null` |
+| `terms.pickup_at`, `terms.expected_dropoff_at` | 상차와 하차 예정 시각. 혼적은 제안에서 본 예정 시각 |
 
 내용이 바뀐 계약서에 서명하면 `STALE_CONTRACT`가 나옵니다. 계약서를 다시 불러와 확인한 뒤 서명합니다.
 
