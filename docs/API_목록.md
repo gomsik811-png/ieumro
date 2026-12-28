@@ -298,6 +298,8 @@
 
 `reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
 
+운행 일정이 여러 개면 운송 시간과 겹치는 일정의 사유를 먼저 보냅니다. 이미 끝난 일정은 비교하지 않으며, 남은 일정이 없으면 `MISSING_DATA`입니다.
+
 운송을 예정보다 일찍 끝내도 처음 예약한 시간에는 다른 콜을 받을 수 없습니다(`OVERLAP`). SQL의 기준을 따랐습니다.
 
 ### 추천 콜
