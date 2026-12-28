@@ -100,7 +100,7 @@ ieumro/
 ├── docs/                 기획서, 명세서, DB 스키마
 ├── design/               화면 설계
 ├── presentation/         배포된 발표 자료
-├── data/                 APC 공공데이터 전처리와 적재
+├── data/                 APC 공공데이터 전처리와 적재, 운임 데이터 수집(fares/)
 ├── frontend/             React, Vite
 │   ├── src/shipper/      화주 화면
 │   ├── src/driver/       기사 화면
@@ -141,6 +141,7 @@ ieumro/
 - [화면](frontend/README.md)
 - [모델 실험](model/README.md)
 - [APC 데이터 적재](data/README.md)
+- [운임 데이터 수집과 전처리](data/fares/README.md)
 
 ## 6. 공통 개발 규칙
 

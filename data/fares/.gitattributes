@@ -1,0 +1,4 @@
+# 원본의 줄바꿈과 BOM을 그대로 유지한다
+*.cmd -text
+*.csv -text
+*.pdf binary
