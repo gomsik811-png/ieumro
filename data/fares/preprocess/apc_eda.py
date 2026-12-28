@@ -11,6 +11,9 @@ HOME=Path(__file__).resolve().parent
 DESK=Path.home()/'Desktop'
 KST=timezone(timedelta(hours=9))
 CLASSES={'1톤':1,'1.4톤':1,'2.5톤':2,'3.5톤':2,'5톤':2,'11톤':4,'14톤':4,'18톤':4,'22톤':5,'25톤':5}
+SUPPLEMENT={'1톤미만':1,'5톤축':4,'5톤플러스':2}
+REASONS={'1톤미만':'1종 대리값(경차 6종 미수집)','5톤축':'3축 가정','5톤플러스':'기본 5톤 가정'}
+CLASSES.update(SUPPLEMENT)
 RID='노선ID'
 BID='왕복그룹ID'
 W='평균운임원'
@@ -30,28 +33,40 @@ def check(condition,msg):
     if not condition: raise ValueError(msg)
 def snapshot(p):
     if not p.is_file():raise FileNotFoundError(p)
-    copy=sqlite3.connect(':memory:')
-    start=time.monotonic()
-    def progress(*_):
-        if time.monotonic()-start>60: raise TimeoutError('DB 사본 생성 지연. 잠시 뒤 재실행하세요.')
-    with closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True,timeout=10)) as d:
-        d.execute('pragma query_only=on')
-        d.backup(copy,pages=1024,progress=progress,sleep=0.1)
-    check(copy.execute('pragma quick_check').fetchone()==('ok',),'DB 무결성 오류')
-    return copy
+    db=sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True,timeout=10)
+    try:
+        db.execute("pragma query_only=on")
+        db.execute("begin")
+        check(db.execute('pragma quick_check').fetchone()==('ok',),'DB 무결성 오류')
+        return db
+    except Exception:
+        db.close()
+        raise
 
 def read_inputs(a,meta):
     cols=['출발센터ID','출발센터명','출발도로명주소','출발위도','출발경도',
           '도착센터ID','도착센터명','도착도로명주소','도착위도','도착경도','톤수','차종','기준월',*Y,'조회시각UTC']
     if a.csv:
         meta.update(source='병합 CSV',fare_snapshot=stamp())
-        f=pd.read_csv(a.csv,encoding='utf-8-sig',low_memory=False,
-                      usecols=lambda k:k in cols+[R,T,F,C,'상태','경로제공사','경로조회시각KST'])
-        f=f.loc[f['기준월']==a.month].copy()
-        check(set(cols+[R,T,F,C,'상태']).issubset(f.columns),'병합된 apc_training_data.csv가 필요합니다.')
-        for col in ['경로제공사','경로조회시각KST']:
-            if col not in f:f[col]=''
-        roads=None
+        metrics=[R,T,F,'경로제공사','경로조회시각KST','상태']
+        wide=[f'{c}종_{k}' for c in range(1,6) for k in metrics]
+        raw=pd.read_csv(a.csv,encoding='utf-8-sig',low_memory=False,usecols=cols+wide)
+        raw=raw.loc[raw['기준월']==a.month].copy()
+        f=raw[cols].copy()
+        raw[RID]=raw['출발센터ID'].str.strip()+'>'+raw['도착센터ID'].str.strip()
+        uniq=raw[[RID]+wide].drop_duplicates()
+        check(not uniq[RID].duplicated().any(),'같은 방향의 경로 값이 서로 다릅니다.')
+        parts=[]
+        for c in range(1,6):
+            t=uniq[[RID]+[f'{c}종_{k}' for k in metrics]].copy()
+            t.columns=[RID]+metrics
+            t[C]=c
+            parts.append(t)
+        roads=pd.concat(parts,ignore_index=True)
+        roads[C]=roads[C].astype('Int64')
+        meta['road_keys']=len(roads)
+        meta['last_fare']=str(f['조회시각UTC'].max())
+        del raw
     else:
         with closing(snapshot(a.fares)) as db:
             meta.update(source='SQLite',fare_snapshot=stamp())
@@ -83,6 +98,8 @@ def read_inputs(a,meta):
     o,d=f['출발센터ID'],f['도착센터ID']
     f[RID]=o+'>'+d
     f[BID]=o.where(o<d,d)+'-'+d.where(o<d,o)
+    f['보완매핑']=f['톤수'].isin(SUPPLEMENT).astype('int8')
+    f['통행차종근거']=f['톤수'].map(REASONS).fillna('기본 톤수 추정')
     if roads is not None:
         f[C]=f['톤수'].map(CLASSES).astype('Int64')
         n=len(f)
@@ -95,7 +112,7 @@ def read_inputs(a,meta):
         check(len(f)==n,'병합행 불일치')
     else:
         f[C]=pd.to_numeric(f[C],errors='coerce').where(lambda x:x.isin([1,2,3,4,5])).astype('Int64')
-    return f
+    return f,roads
 
 def clean(f,meta):
     for k in [*Y,R,T,F,'출발위도','출발경도','도착위도','도착경도']:
@@ -255,17 +272,30 @@ def report(meta,tables,out):
           'FLAG':fmt(m['flags']),'NO_DATA':fmt(m.get('no_data')),'MISMATCH':fmt(m.get('mismatch')),
           'CARDS':table(combo[[V,'운임행','중앙값원','하위10원','상위90원','도로연결행','중앙차액원']].rename(columns={'중앙차액원':'왕복차이중앙원'})),
           'REGIONS':table(tables['origin'][['출발시도','방향수','운임행','직선거리중앙km','중앙값원','경로연결률pct']]),
-          'CARCOR':table(cor),'ANALYSIS':cor_text,'DATA':data,'SOURCE':m['source'],'ROADTABLE':table(tables['class_profile'])}
+          'CARCOR':table(cor),'ANALYSIS':cor_text,'DATA':data,'SUPP':table(tables['mapping_summary']),'SUPNUM':fmt(m['supplement_ok']),'SOURCE':m['source'],'ROADTABLE':table(tables['class_profile'])}
     for k,v in args.items():txt=txt.replace('@@'+k+'@@',str(v))
     (out/'report.html').write_text(txt,encoding='utf-8')
 
 def run(a,out):
     meta={}
     print('운임과 경로를 읽고 있습니다.',flush=True)
-    f,rejected,review=clean(read_inputs(a,meta),meta)
+    original,roads=read_inputs(a,meta)
+    f,rejected,review=clean(original,meta)
+    del original
     print(f"유효 운임 {len(f):,}행을 분석합니다.",flush=True)
     tabs=analyse(f,meta)
     tabs['class_profile']=profile(f,meta)
+    supp=f[f['보완매핑']==1]
+    meta['supplement']=len(supp)
+    meta['supplement_ok']=int(supp['경로판정'].eq('사용가능').sum())
+    meta['nominal_missing']=int(f['명목톤수'].isna().sum())
+    audit=supp[KEY+[C,'통행차종근거','경로판정',R,T,F]].copy()
+    metrics=[R,T,F]
+    for c in range(1,6):
+        alt=roads[roads[C].eq(c)&roads['상태'].eq('ok')][[RID,*metrics]]
+        audit=audit.merge(alt.rename(columns={k:f'{c}종_{k}' for k in metrics}),on=RID,how='left',validate='many_to_one')
+    tabs['mapping_audit']=audit
+    tabs['mapping_summary']=supp.groupby(['톤수',C,'통행차종근거']).agg(행수=(W,'size'),연결행=(R,'count'),방향수=(RID,'nunique'),중앙거리km=(R,'median'),중앙시간분=(T,'median'),중앙통행료원=(F,'median')).reset_index().round(3)
     tabs['rejected']=rejected
     tabs['road_review']=review
     tabs['centers']=pd.concat([f[[side+k for k in ('센터ID','센터명','도로명주소','위도','경도')]].rename(columns=lambda x:x[2:])
@@ -279,13 +309,16 @@ def run(a,out):
     extended=base+[C,R,T,F,'우회율','평균속도kmh','통행료원km']
     info={'targets':Y,'base_features':base,'road_features':extended,'validation_groups':[BID,'출발시군구','도착시군구'],
           'note':'세 운임은 예측 대상이며 어떤 모델에서도 입력에서 모두 제외. 경로 추가 효과는 road_ready.csv 안에서 같은 분할로 비교.'}
+    info['sensitivity_features']=[v for v in extended if v not in [C,F,'통행료원km']]
+    info['audit_only']=['보완매핑','통행차종근거']
+    info['mapping']=CLASSES
     (out/'features.json').write_text(json.dumps(info,ensure_ascii=False,indent=2),encoding='utf-8')
     (out/'summary.json').write_text(json.dumps(meta,ensure_ascii=False,indent=2,allow_nan=False),encoding='utf-8')
     (out/'tables').mkdir()
     for k,v in tabs.items():
         v.to_csv(out/'tables'/(k+'.csv'),index=False,encoding='utf-8-sig')
     cols=[*KEY,BID,'출발센터ID','도착센터ID',V,*[k for k in extended if k not in KEY],'직선구간','도로구간',
-          '경로판정','경로제공사','경로조회시각KST','조회시각UTC',*Y,'출처']
+          '경로판정','경로제공사','경로조회시각KST','조회시각UTC',*Y,'출처','보완매핑','통행차종근거']
     for k,df in [('fares_clean',f),('road_ready',road)]:
         df[cols].to_csv(out/(k+'.csv'),index=False,encoding='utf-8-sig',chunksize=10000)
     report(meta,tabs,out)
@@ -299,6 +332,8 @@ def main():
     cli.add_argument('--month',default='2026-11',choices=['2026-11'])
     cli.add_argument('--out',type=Path,default=HOME/'results')
     a=cli.parse_args()
+    if a.csv is None and '--fares' not in sys.argv and '--routes' not in sys.argv:
+        a.csv=HOME/'input/apc_training_data.csv'
     a.out=a.out.resolve()
     a.out.mkdir(parents=True,exist_ok=True)
     # Publish a new directory only after all checks, tables and HTML have succeeded.
