@@ -558,6 +558,68 @@ class SignatureSerializer(serializers.Serializer):
     signed_at = serializers.DateTimeField()
 
 
+class PartySerializer(serializers.Serializer):
+    name = serializers.CharField(allow_null=True)
+    phone = serializers.CharField(allow_null=True)
+
+
+class ContractShipperSerializer(PartySerializer):
+    contact_name = serializers.CharField(allow_null=True)
+
+
+class ContractVehicleSerializer(serializers.Serializer):
+    plate_no = serializers.CharField(allow_null=True)
+    vehicle_type = serializers.ChoiceField(VEHICLE_TYPES)
+    body_type = serializers.CharField(allow_null=True, help_text="적재함 형태의 이름. 예: 윙바디")
+    tonnage_class = serializers.CharField(required=False, allow_null=True, help_text="톤급의 이름. 예: 3.5톤")
+    capacity_kg = serializers.IntegerField()
+
+
+class ContractCargoSerializer(serializers.Serializer):
+    category = serializers.CharField(allow_null=True, help_text="품명")
+    category_name = serializers.CharField(required=False, allow_null=True, help_text="화물 종류의 이름")
+    quantity = serializers.IntegerField(allow_null=True)
+    weight_kg = serializers.IntegerField()
+    volume_m3 = serializers.FloatField(allow_null=True)
+    length_m = serializers.FloatField(allow_null=True)
+    width_m = serializers.FloatField(allow_null=True)
+    height_m = serializers.FloatField(allow_null=True)
+
+
+class ContractPlaceSerializer(serializers.Serializer):
+    name = serializers.CharField()
+    address = serializers.CharField()
+
+
+class ContractTermsSerializer(serializers.Serializer):
+    """계약 조건의 형식. SQL의 contract_terms()가 만든 값을 그대로 보내므로 API 문서에만 쓴다.
+
+    필수가 아닌 값은 0017 전에 만든 계약서에 없다.
+    """
+
+    request_id = serializers.CharField()
+    request_revision = serializers.IntegerField()
+    shipper = ContractShipperSerializer()
+    loading_requester = PartySerializer(help_text="화물적재요청자. 따로 적지 않았으면 화주")
+    driver = PartySerializer()
+    vehicle = ContractVehicleSerializer()
+    cargo = ContractCargoSerializer(many=True)
+    origin = ContractPlaceSerializer()
+    destination = ContractPlaceSerializer()
+    pickup_at = serializers.DateTimeField()
+    pickup_latest_at = serializers.DateTimeField()
+    expected_dropoff_at = serializers.DateTimeField()
+    delivery_deadline_at = serializers.DateTimeField(allow_null=True)
+    allow_consolidation = serializers.BooleanField()
+    fare_krw = serializers.IntegerField()
+    extra_cost_rule = serializers.CharField()
+
+
+@extend_schema_field(ContractTermsSerializer)
+class ContractTermsField(serializers.JSONField):
+    pass
+
+
 class ContractSerializer(serializers.Serializer):
     contract_id = serializers.CharField()
     version = serializers.IntegerField()
@@ -568,7 +630,7 @@ class ContractSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField(help_text="계약서를 만든 시각")
     signed_roles = serializers.SerializerMethodField()
     signatures = serializers.SerializerMethodField(help_text="서명한 쪽과 시각. 서명한 순서")
-    terms = serializers.JSONField(help_text="수락 시점의 조건 사본")
+    terms = ContractTermsField(help_text="수락 시점의 조건 사본")
 
     def get_signed_roles(self, contract) -> list[str]:
         return sorted(contract.signatures.values_list("signer_role", flat=True))

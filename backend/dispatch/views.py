@@ -7,7 +7,7 @@ from django.db import IntegrityError, connection, transaction
 from django.db.models import F, OuterRef, Prefetch, Subquery
 from django.http import FileResponse
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, PolymorphicProxySerializer, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework.exceptions import ValidationError
 from rest_framework.negotiation import DefaultContentNegotiation
 from rest_framework.parsers import MultiPartParser
@@ -42,6 +42,11 @@ from .permissions import IsDriver, IsMember, IsShipper, account_id, member
 
 
 USERNAME_TAKEN = {"code": "USERNAME_TAKEN", "message": "이미 사용 중인 아이디입니다."}
+
+
+def errors(codes):
+    """API 문서에 적을 오류. 여러 API에서 나는 오류(401, RETRY 등)는 설정의 DESCRIPTION에 한 번만 적는다."""
+    return {status: OpenApiResponse(s.ErrorSerializer, text) for status, text in codes.items()}
 
 
 def parse(serializer_class, request, data=None):
@@ -122,7 +127,15 @@ class SignupView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
 
-    @extend_schema(tags=["회원"], summary="가입", request=s.SignupSerializer, responses={201: s.MeSerializer})
+    @extend_schema(
+        tags=["회원"],
+        summary="가입",
+        request=s.SignupSerializer,
+        responses={
+            201: s.MeSerializer,
+            **errors({400: "INVALID_INPUT", 409: "USERNAME_TAKEN"}),
+        },
+    )
     def post(self, request):
         data = parse(s.SignupSerializer, request)
         try:
@@ -163,7 +176,10 @@ class UsernameCheckView(APIView):
         tags=["회원"],
         summary="아이디 중복 확인",
         parameters=[s.UsernameSerializer],
-        responses={200: s.UsernameCheckSerializer, 400: s.ErrorSerializer, 429: s.ErrorSerializer},
+        responses={
+            200: s.UsernameCheckSerializer,
+            **errors({400: "INVALID_INPUT", 429: "THROTTLED"}),
+        },
     )
     def get(self, request):
         username = parse(s.UsernameSerializer, request, request.query_params)["username"]
@@ -173,7 +189,15 @@ class UsernameCheckView(APIView):
 
 
 class LogoutView(APIView):
-    @extend_schema(tags=["회원"], summary="로그아웃", request=s.LogoutSerializer, responses={204: None})
+    @extend_schema(
+        tags=["회원"],
+        summary="로그아웃",
+        request=s.LogoutSerializer,
+        responses={
+            204: None,
+            **errors({400: "INVALID_INPUT, INVALID_TOKEN: 만료됐거나 내 것이 아닌 토큰"}),
+        },
+    )
     def post(self, request):
         try:
             token = RefreshToken(parse(s.LogoutSerializer, request)["refresh"])
@@ -221,7 +245,11 @@ class RequestListView(APIView):
             "자동 추천(AUTO)이면 기사 찾기까지 한 번에 처리합니다."
         ),
         request=s.RequestCreateSerializer,
-        responses={201: s.RequestSerializer, 200: s.RequestSerializer},
+        responses={
+            201: s.RequestSerializer,
+            200: s.RequestSerializer,
+            **errors({400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED"}),
+        },
     )
     def post(self, request):
         data = parse(s.RequestCreateSerializer, request)
@@ -235,7 +263,14 @@ class RequestListView(APIView):
 class RequestDetailView(APIView):
     permission_classes = [IsShipper]
 
-    @extend_schema(tags=["화주"], summary="요청 상세", responses=s.RequestSerializer)
+    @extend_schema(
+        tags=["화주"],
+        summary="요청 상세",
+        responses={
+            200: s.RequestSerializer,
+            **errors({404: "REQUEST_NOT_FOUND", 503: "LOOKUP_UNAVAILABLE: 기사를 찾는 중이거나 보류인 요청에서만"}),
+        },
+    )
     def get(self, request, request_id):
         refresh_if_due(request, request_id)
         return Response(one_request(request, request_id))
@@ -244,7 +279,15 @@ class RequestDetailView(APIView):
 class RequestCancelView(APIView):
     permission_classes = [IsShipper]
 
-    @extend_schema(tags=["화주"], summary="확정 전 취소", request=None, responses=s.RequestSerializer)
+    @extend_schema(
+        tags=["화주"],
+        summary="확정 전 취소",
+        request=None,
+        responses={
+            200: s.RequestSerializer,
+            **errors({404: "REQUEST_NOT_FOUND", 409: "REQUEST_LOCKED"}),
+        },
+    )
     def post(self, request, request_id):
         services.cancel_request(request_id, request.member)
         return Response(one_request(request, request_id))
@@ -260,7 +303,15 @@ class RequestSlotsView(APIView):
             "희망 시각부터 허용 시각까지 30분 간격으로 받을 수 있는 기사 수를 비교합니다. "
             "조회만 하며 상차 시각과 차수를 바꾸지 않습니다. 확인하지 못하면 0명이 아니라 503이 옵니다."
         ),
-        responses={200: s.SlotsSerializer, 409: s.ErrorSerializer, 503: s.ErrorSerializer},
+        responses={
+            200: s.SlotsSerializer,
+            **errors({
+                400: "TOO_MANY_SLOTS",
+                404: "REQUEST_NOT_FOUND",
+                409: "NOT_AUTO, STALE_REQUEST",
+                503: "LOOKUP_UNAVAILABLE",
+            }),
+        },
     )
     def get(self, request, request_id):
         return Response(s.SlotsSerializer(recommend.preview_slots(request_id, request.member)).data)
@@ -278,7 +329,15 @@ class RequestMatchingView(APIView):
             "503이면 시각과 이전 콜이 모두 그대로입니다."
         ),
         request=s.MatchingSerializer,
-        responses={200: s.RequestSerializer, 409: s.ErrorSerializer, 503: s.ErrorSerializer},
+        responses={
+            200: s.RequestSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "REQUEST_NOT_FOUND",
+                409: "STALE_REQUEST, ALREADY_OFFERING, PAUSED_OFFERS, INVALID_PICKUP, REQUEST_LOCKED, NOT_AUTO",
+                503: "LOOKUP_UNAVAILABLE",
+            }),
+        },
     )
     def post(self, request, request_id):
         data = parse(s.MatchingSerializer, request)
@@ -298,7 +357,10 @@ class OfferListView(APIView):
             "추가 순수익이 큰 순서로 옵니다."
         ),
         parameters=[OpenApiParameter("trip_id", str, description="내 운행 번호")],
-        responses=s.OfferCardSerializer(many=True),
+        responses={
+            200: s.OfferCardSerializer(many=True),
+            **errors({404: "TRIP_NOT_FOUND: trip_id를 보냈을 때만", 503: "LOOKUP_UNAVAILABLE"}),
+        },
     )
     def get(self, request):
         trip_id = request.query_params.get("trip_id")
@@ -317,7 +379,16 @@ class AddOnView(APIView):
             "앞서 찾은 제안은 마감됩니다. 결과는 GET /api/offers/?trip_id=로 봅니다."
         ),
         request=s.AddOnSearchSerializer,
-        responses={200: s.AddOnResultSerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            200: s.AddOnResultSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                403: "NOT_APPROVED",
+                404: "TRIP_NOT_FOUND",
+                409: "TRIP_STARTED, OFF_DUTY, CONSOLIDATION_NOT_ALLOWED, VEHICLE_SIZE_REQUIRED, REVIEW_REQUIRED",
+                503: "LOOKUP_UNAVAILABLE",
+            }),
+        },
     )
     def post(self, request, trip_id):
         data = parse(s.AddOnSearchSerializer, request)
@@ -337,7 +408,17 @@ class OfferRespondView(APIView):
             200: PolymorphicProxySerializer(
                 "OfferResult", [s.AssignmentSerializer, s.RejectedSerializer], resource_type_field_name=None
             ),
-            409: s.ErrorSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                403: "NOT_APPROVED: 혼적 제안에서만",
+                404: "OFFER_NOT_FOUND",
+                409: (
+                    "TAKEN, EXPIRED, OVERLAP, OFF_DUTY, INELIGIBLE, REVISED, REQUEST_CANCELLED, REJECTED, "
+                    "ALREADY_ACCEPTED, NOT_OPEN. 혼적 제안은 STALE_ROUTE, TRIP_STARTED, CONSOLIDATION_NOT_ALLOWED, "
+                    "VEHICLE_SIZE_REQUIRED, REVIEW_REQUIRED도 있음"
+                ),
+                503: "LOOKUP_UNAVAILABLE",
+            }),
         },
     )
     def post(self, request, offer_id):
@@ -352,7 +433,15 @@ class OfferRespondView(APIView):
 class DriverMeView(APIView):
     permission_classes = [IsDriver]
 
-    @extend_schema(tags=["기사"], summary="콜 받기, 이름, 연락처 바꾸기", request=s.DriverUpdateSerializer, responses=s.MeSerializer)
+    @extend_schema(
+        tags=["기사"],
+        summary="콜 받기, 이름, 연락처 바꾸기",
+        request=s.DriverUpdateSerializer,
+        responses={
+            200: s.MeSerializer,
+            **errors({400: "INVALID_INPUT"}),
+        },
+    )
     def patch(self, request):
         data = parse(s.DriverUpdateSerializer, request)
         Driver.objects.filter(pk=request.member.pk).update(**data)
@@ -397,7 +486,10 @@ class DriverVehicleListView(APIView):
         summary="차량 등록",
         description="이미 있는 차량번호면 누구의 차량이든 VEHICLE_MISMATCH입니다. 내 차량이면 수정을 씁니다.",
         request=s.DriverVehicleSerializer,
-        responses={201: s.DriverVehicleSerializer, 400: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            201: s.DriverVehicleSerializer,
+            **errors({400: "INVALID_INPUT", 409: "VEHICLE_MISMATCH"}),
+        },
     )
     def post(self, request):
         data = parse(s.DriverVehicleSerializer, request)
@@ -420,9 +512,7 @@ class DriverVehicleDetailView(APIView):
         request=s.DriverVehicleSerializer(partial=True),
         responses={
             200: s.DriverVehicleSerializer,
-            400: s.ErrorSerializer,
-            404: s.ErrorSerializer,
-            409: s.ErrorSerializer,
+            **errors({400: "INVALID_INPUT", 404: "VEHICLE_NOT_FOUND", 409: "VEHICLE_MISMATCH, VEHICLE_IN_USE"}),
         },
     )
     def patch(self, request, vehicle_id):
@@ -450,7 +540,11 @@ class AvailabilityView(APIView):
         tags=["기사"],
         summary="운행 정보 등록",
         request=s.AvailabilityCreateSerializer,
-        responses={201: s.AvailabilitySerializer, 200: s.AvailabilitySerializer, 409: s.ErrorSerializer},
+        responses={
+            201: s.AvailabilitySerializer,
+            200: s.AvailabilitySerializer,
+            **errors({400: "INVALID_INPUT, INVALID_HUB", 409: "VEHICLE_MISMATCH"}),
+        },
     )
     def post(self, request):
         data = parse(s.AvailabilityCreateSerializer, request)
@@ -514,7 +608,10 @@ class AvailabilityDetailView(APIView):
         summary="운행 정보 수정",
         description="바꿀 값만 보냅니다. 확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막고, 받은 추천 콜은 새 조건으로 다시 검사합니다.",
         request=s.AvailabilityUpdateSerializer(partial=True),
-        responses={200: s.AvailabilitySerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            200: s.AvailabilitySerializer,
+            **errors({400: "INVALID_INPUT, INVALID_HUB", 404: "SCHEDULE_NOT_FOUND", 409: "SCHEDULE_IN_USE"}),
+        },
     )
     def patch(self, request, availability_id):
         with transaction.atomic():
@@ -533,7 +630,10 @@ class AvailabilityDetailView(APIView):
         tags=["기사"],
         summary="운행 정보 삭제",
         description="확정된 배차와 겹치는 일정은 SCHEDULE_IN_USE로 막습니다. 이 일정으로 받은 추천 콜은 마감됩니다.",
-        responses={204: None, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            204: None,
+            **errors({404: "SCHEDULE_NOT_FOUND", 409: "SCHEDULE_IN_USE"}),
+        },
     )
     def delete(self, request, availability_id):
         gone = Availability.with_deleted.filter(driver=request.member, pk=availability_id).exclude(deleted_at=None)
@@ -592,8 +692,8 @@ class CallAcceptView(APIView):
         responses={
             201: s.AssignmentSerializer,
             200: s.AssignmentSerializer,
-            409: s.ErrorSerializer,
             422: s.NotEligibleSerializer,
+            **errors({403: "NOT_APPROVED", 404: "REQUEST_NOT_FOUND", 409: "TAKEN, STALE_REQUEST, NOT_DIRECT, OVERLAP"}),
         },
     )
     def post(self, request, request_id):
@@ -634,7 +734,14 @@ class AssignmentListView(APIView):
 class AssignmentDetailView(APIView):
     permission_classes = [IsMember]
 
-    @extend_schema(tags=["배차"], summary="배차 상세", responses=s.AssignmentSerializer)
+    @extend_schema(
+        tags=["배차"],
+        summary="배차 상세",
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({404: "ASSIGNMENT_NOT_FOUND"}),
+        },
+    )
     def get(self, request, assignment_id):
         return Response(one_assignment(request, assignment_id))
 
@@ -647,7 +754,10 @@ class AssignmentStatusView(APIView):
         summary="운송 상태 변경",
         description="LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다.",
         request=s.StatusSerializer,
-        responses={200: s.AssignmentSerializer, 409: s.ErrorSerializer},
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED"}),
+        },
     )
     def post(self, request, assignment_id):
         status = parse(s.StatusSerializer, request)["status"]
@@ -664,7 +774,15 @@ class ProofListView(APIView):
         summary="인수증 사진 올리기",
         description="하차를 완료한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.",
         request={"multipart/form-data": s.ProofUploadSerializer},
-        responses={201: s.ProofSerializer, 200: s.ProofSerializer, 400: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            201: s.ProofSerializer,
+            200: s.ProofSerializer,
+            **errors({
+                400: "INVALID_INPUT, INVALID_IMAGE, FILE_TOO_LARGE",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_COMPLETED, TOO_MANY_PROOFS",
+            }),
+        },
     )
     def post(self, request, assignment_id):
         assignment = find_assignment(request, assignment_id)
@@ -688,7 +806,10 @@ class ProofImageView(APIView):
         tags=["배차"],
         summary="인수증 사진 보기",
         description="배차의 화주와 기사만 볼 수 있습니다.",
-        responses={(200, "image/jpeg"): OpenApiTypes.BINARY},
+        responses={
+            (200, "image/jpeg"): OpenApiTypes.BINARY,
+            **errors({404: "ASSIGNMENT_NOT_FOUND, PROOF_NOT_FOUND"}),
+        },
     )
     def get(self, request, assignment_id, proof_id):
         assignment = find_assignment(request, assignment_id)
@@ -707,7 +828,14 @@ class ProofImageView(APIView):
 class ContractView(APIView):
     permission_classes = [IsMember]
 
-    @extend_schema(tags=["계약"], summary="계약서 보기", responses=s.ContractSerializer)
+    @extend_schema(
+        tags=["계약"],
+        summary="계약서 보기",
+        responses={
+            200: s.ContractSerializer,
+            **errors({404: "ASSIGNMENT_NOT_FOUND"}),
+        },
+    )
     def get(self, request, assignment_id):
         assignment = find_assignment(request, assignment_id)
         contract = Contract.objects.filter(assignment=assignment).exclude(status="SUPERSEDED").get()
@@ -721,7 +849,10 @@ class ContractSignView(APIView):
         tags=["계약"],
         summary="계약서 서명",
         request=s.SignSerializer,
-        responses={200: s.ContractSerializer, 409: s.ErrorSerializer},
+        responses={
+            200: s.ContractSerializer,
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "STALE_CONTRACT"}),
+        },
     )
     def post(self, request, assignment_id):
         sha = parse(s.SignSerializer, request)["content_sha256"]
@@ -738,7 +869,15 @@ class FareItemListView(APIView):
         summary="추가 비용 올리기",
         description="양쪽이 서명한 뒤부터 정산이 끝나기 전까지 올립니다. 올린 비용은 고치거나 지울 수 없습니다.",
         request=s.FareItemCreateSerializer,
-        responses={201: s.FareItemSerializer, 200: s.FareItemSerializer, 409: s.ErrorSerializer},
+        responses={
+            201: s.FareItemSerializer,
+            200: s.FareItemSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "CONTRACT_NOT_SIGNED, SETTLED, PAYMENT_IN_PROGRESS",
+            }),
+        },
     )
     def post(self, request, assignment_id):
         assignment = find_assignment(request, assignment_id)
@@ -755,7 +894,14 @@ class FareItemDecideView(APIView):
         summary="추가 비용 승인·반려",
         description="같은 결정을 다시 보내면 처음 결과를 돌려줍니다. 승인한 비용만 정산액에 더합니다.",
         request=s.FareItemDecideSerializer,
-        responses={200: s.FareItemSerializer, 404: s.ErrorSerializer, 409: s.ErrorSerializer},
+        responses={
+            200: s.FareItemSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "FARE_ITEM_NOT_FOUND",
+                409: "ALREADY_DECIDED, SETTLED, PAYMENT_IN_PROGRESS",
+            }),
+        },
     )
     def post(self, request, fare_item_id):
         data = parse(s.FareItemDecideSerializer, request)
@@ -769,7 +915,10 @@ class SettlementView(APIView):
         tags=["정산"],
         summary="정산과 결제 내역",
         description="하차 전에는 status가 null이고 금액은 예정액입니다. 수수료와 결제 기록(shipper)은 화주에게만 보냅니다.",
-        responses=s.SettlementSerializer,
+        responses={
+            200: s.SettlementSerializer,
+            **errors({404: "ASSIGNMENT_NOT_FOUND"}),
+        },
     )
     def get(self, request, assignment_id):
         assignment = find_assignment(request, assignment_id)
@@ -792,7 +941,11 @@ class PaymentView(APIView):
             201: s.PaymentSerializer,
             200: s.PaymentSerializer,
             202: s.PaymentSerializer,
-            409: s.ErrorSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_COMPLETED, FARE_ITEM_PENDING, AMOUNT_CHANGED, PAYMENT_IN_PROGRESS, SETTLED",
+            }),
         },
     )
     def post(self, request, assignment_id):
@@ -806,7 +959,13 @@ class RequestSlotsPreviewView(APIView):
     permission_classes = [IsShipper]
 
     @extend_schema(tags=["화주"], summary="등록 전 시간대별 후보 수", request=s.RequestCreateSerializer,
-                   responses={200: s.UnregisteredSlotsSerializer, 503: s.ErrorSerializer})
+                   responses={
+            200: s.UnregisteredSlotsSerializer,
+            **errors({
+                400: "INVALID_INPUT, INVALID_HUB, NOT_AUTO, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS",
+                503: "LOOKUP_UNAVAILABLE",
+            }),
+        })
     def post(self, request):
         data = parse(s.RequestCreateSerializer, request)
         check_hubs(data)
