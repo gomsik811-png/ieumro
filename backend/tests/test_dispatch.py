@@ -9,6 +9,7 @@ from django.db import connection
 from django.utils import timezone
 
 from dispatch import services
+from dispatch.models import Availability, Vehicle
 
 ACCEPT = "/api/calls/1041/accept/"
 
@@ -203,6 +204,37 @@ def test_conditions_at_the_boundary(login, change, expected):
         assert codes(response) == expected
     else:
         assert response.status_code == 201, response.data
+
+
+def test_reason_comes_from_the_schedule_that_covers_the_call(login, demo):
+    """끝난 일정이나 다른 날의 일정이 진짜 이유를 가리지 않는다(#43)."""
+    d3 = login("d3")
+    day = Availability.objects.get(pk="AV-D3")
+
+    def copy(pk, start, end, **extra):
+        values = {f.attname: getattr(day, f.attname) for f in Availability._meta.concrete_fields}
+        values |= {"availability_id": pk, "available_from": start, "available_to": end, "vehicle_id": "V-OTHER", **extra}
+        Availability.objects.create(**values)
+
+    def reasons():
+        shown = codes_of(d3.get("/api/calls/").data[0])
+        refused = d3.post(ACCEPT)
+        assert (refused.status_code, codes(refused)) == (422, shown)  # 목록과 수락이 같은 이유를 말한다.
+        return shown
+
+    Availability.objects.filter(pk="AV-D3").update(deadhead_km=55)
+    Vehicle.objects.create(vehicle_id="V-OTHER", vehicle_type="DRY", capacity_kg=3000, capacity_volume_m3=20)
+    now = timezone.now()
+    copy("AV-PAST", now - timedelta(hours=5), now - timedelta(minutes=5), deadhead_km=1)
+    assert reasons() == ["DISTANCE_LIMIT"]
+    copy("AV-OTHER", at(demo, 14) + timedelta(days=1), at(demo, 20) + timedelta(days=1), deadhead_km=1)
+    assert reasons() == ["DISTANCE_LIMIT"]
+    # 이유가 더 많아도 그 시간의 일정이 기준이다.
+    Vehicle.objects.filter(pk="V-D3").update(capacity_kg=1)
+    assert reasons() == ["CAPACITY", "DISTANCE_LIMIT"]
+    # 끝난 일정만 있으면 일정을 등록하라고 안내한다.
+    Availability.objects.exclude(pk="AV-PAST").filter(driver_id="D3").update(deleted_at=now)
+    assert reasons() == ["MISSING_DATA"]
 
 
 def test_call_list_agrees_with_accept_for_unapproved_driver(login):

@@ -63,18 +63,25 @@ def reserved_trips(driver):
 
 
 def check(revision, driver, now, availabilities=None, trips=None):
-    """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다."""
+    """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다.
+
+    받을 수 없으면 기사가 실제로 고칠 이유를 알려 준다. 끝난 일정은 비교하지 않고,
+    다른 날의 일정보다 운송 시간과 겹치는 일정의 이유를 먼저 쓴다(#43).
+    """
     if availabilities is None:
         availabilities = list(driver.availabilities.select_related("vehicle"))
     if trips is None:
         trips = reserved_trips(driver)
-    results = [_check_one(revision, driver, a, now, trips) for a in availabilities]
+    results = [_check_one(revision, driver, a, now, trips) for a in availabilities if a.available_to > now]
     if not results:
         return Result(None, ["MISSING_DATA"])
     far = float("inf")
+    pickup, finish = revision.selected_pickup_at, revision.expected_unload_at
     return min(
         results,
         key=lambda r: (
+            not r.ok,
+            not (r.availability.available_from < finish and pickup < r.availability.available_to),
             len(r.reasons),
             "ROUTE" in r.reasons,
             far if r.availability.deadhead_km is None else r.availability.deadhead_km,
