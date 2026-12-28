@@ -1,4 +1,5 @@
 import hashlib
+from contextlib import contextmanager
 
 from django.conf import settings
 from django.contrib.auth.models import User
@@ -23,14 +24,17 @@ from .errors import Conflict
 from .models import (
     Assignment,
     Availability,
+    BodyType,
     CargoCategory,
     Contract,
     DeliveryProof,
     Driver,
+    DriverVehicle,
     Hub,
     Request,
     RequestRevision,
     Shipper,
+    TonnageClass,
     TransportEvent,
     Vehicle,
 )
@@ -357,6 +361,83 @@ class DriverMeView(APIView):
         return Response(me_data(request.user))
 
 
+class VehicleCodeListView(APIView):
+    @extend_schema(tags=["차량"], summary="적재함 형태와 톤급 목록", responses=s.VehicleCodesSerializer)
+    def get(self, request):
+        rows = {
+            "body_types": BodyType.objects.filter(active=True).order_by("sort_order", "code"),
+            "tonnage_classes": TonnageClass.objects.filter(active=True).order_by("size_rank"),
+        }
+        return Response(s.VehicleCodesSerializer(rows).data)
+
+
+@contextmanager
+def unique_plate(plate_no):
+    """차량번호가 이미 있으면 알린다. 같은 번호를 동시에 저장한 경우도 DB의 고유 제약으로 막는다."""
+    try:
+        with transaction.atomic():
+            yield
+    except IntegrityError as exc:
+        if Vehicle.objects.filter(plate_no=plate_no).exists():
+            raise Conflict("VEHICLE_MISMATCH", "이미 등록된 차량번호입니다.") from exc
+        raise
+
+
+class DriverVehicleListView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(tags=["차량"], summary="내 차량 목록", responses=s.DriverVehicleSerializer(many=True))
+    def get(self, request):
+        links = DriverVehicle.objects.filter(driver=request.member, active=True).select_related("vehicle")
+        rows = [link.vehicle for link in links.order_by("registered_at", "vehicle_id")]
+        return Response(s.DriverVehicleSerializer(rows, many=True).data)
+
+    @extend_schema(
+        tags=["차량"],
+        summary="차량 등록",
+        description="이미 있는 차량번호면 누구의 차량이든 VEHICLE_MISMATCH입니다. 내 차량이면 수정을 씁니다.",
+        request=s.DriverVehicleSerializer,
+        responses={201: s.DriverVehicleSerializer, 400: s.ErrorSerializer, 409: s.ErrorSerializer},
+    )
+    def post(self, request):
+        data = parse(s.DriverVehicleSerializer, request)
+        with unique_plate(data["plate_no"]):
+            vehicle = Vehicle.objects.create(vehicle_id=services.new_id("vehicle"), **data)
+            DriverVehicle.objects.create(driver=request.member, vehicle=vehicle)
+        return Response(s.DriverVehicleSerializer(vehicle).data, status=201)
+
+
+class DriverVehicleDetailView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["차량"],
+        summary="차량 수정",
+        description=(
+            "바꿀 값만 보냅니다. 끝나지 않은 배차에 쓰는 차량은 VEHICLE_IN_USE로 막고, "
+            "받은 추천 콜은 새 조건으로 다시 검사합니다."
+        ),
+        request=s.DriverVehicleSerializer(partial=True),
+        responses={
+            200: s.DriverVehicleSerializer,
+            400: s.ErrorSerializer,
+            404: s.ErrorSerializer,
+            409: s.ErrorSerializer,
+        },
+    )
+    def patch(self, request, vehicle_id):
+        with transaction.atomic():
+            vehicle = services.lock_vehicle(request.member, vehicle_id)
+            form = s.DriverVehicleSerializer(vehicle, data=request.data, partial=True)
+            form.is_valid(raise_exception=True)
+            for name, value in form.validated_data.items():
+                setattr(vehicle, name, value)
+            with unique_plate(vehicle.plate_no):
+                vehicle.save(update_fields=list(form.validated_data))
+        offers.refresh_driver(request.member)
+        return Response(s.DriverVehicleSerializer(vehicle).data)
+
+
 class AvailabilityView(APIView):
     permission_classes = [IsDriver]
 
@@ -394,7 +475,7 @@ class AvailabilityView(APIView):
 
     @staticmethod
     def own_vehicle(driver, vehicle_id):
-        mine = Availability.with_deleted.filter(driver=driver).values("vehicle_id")
+        mine = DriverVehicle.objects.filter(driver=driver, active=True).values("vehicle_id")
         vehicle = Vehicle.objects.filter(pk=vehicle_id).filter(pk__in=mine).first()
         if vehicle is None:
             raise ValidationError({"vehicle_id": ["등록한 내 차량을 골라 주세요."]})
@@ -408,8 +489,8 @@ class AvailabilityView(APIView):
         )
         if created:
             return vehicle
-        # 일정을 지워도 차량의 등록자는 그대로다.
-        others = Availability.with_deleted.filter(vehicle=vehicle).exclude(driver=driver).exists()
+        # 일정에 쓴 적이 없어도 다른 기사가 등록한 차량이면 막는다. 일정을 지워도 등록자는 그대로다.
+        others = vehicle.owners.exclude(driver=driver).exists()
         sent = {k: data[k] for k in ("capacity_volume_m3", *s.BAY_SIZES, *s.DOOR_SIZES) if data.get(k) is not None}
         if (
             others

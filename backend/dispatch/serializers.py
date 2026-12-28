@@ -8,7 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .mock_pg import CARDS
-from .models import Availability, CargoCategory, Hub, Vehicle
+from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
 
 VEHICLE_TYPES = [("DRY", "일반"), ("COLD", "냉장")]
 ROLES = [("SHIPPER", "화주"), ("DRIVER", "기사")]
@@ -334,13 +334,52 @@ class VehicleSerializer(serializers.ModelSerializer):
         fields = ["vehicle_id", "plate_no", "vehicle_type", "capacity_kg", "capacity_volume_m3", *BAY_SIZES, *DOOR_SIZES]
 
     def validate(self, data):
-        missing = [name for name in BAY_SIZES if data.get(name) is None]
+        # 고칠 때 보내지 않은 값은 저장된 값으로 본다.
+        size = {k: data.get(k, getattr(self.instance, k, None)) for k in (*BAY_SIZES, *DOOR_SIZES)}
+        missing = [name for name in BAY_SIZES if size[name] is None]
         if 0 < len(missing) < len(BAY_SIZES):
             raise serializers.ValidationError(dict.fromkeys(missing, "길이, 너비, 높이를 모두 입력해 주세요."))
-        missing = [name for name in DOOR_SIZES if data.get(name) is None]
+        missing = [name for name in DOOR_SIZES if size[name] is None]
         if len(missing) == 1:
             raise serializers.ValidationError(dict.fromkeys(missing, "문의 너비와 높이를 모두 입력해 주세요."))
         return data
+
+
+class CodeSerializer(serializers.Serializer):
+    code = serializers.CharField()
+    name = serializers.CharField()
+
+
+class VehicleCodesSerializer(serializers.Serializer):
+    body_types = CodeSerializer(many=True, help_text="적재함 형태. 화면에 보여 줄 순서")
+    tonnage_classes = CodeSerializer(many=True, help_text="톤급. 작은 차부터")
+
+
+class DriverVehicleSerializer(VehicleSerializer):
+    """기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다."""
+
+    # 응답의 null은 일정에서 바로 등록한 차량이다. 입력에서는 null을 받지 않는다.
+    body_type = serializers.CharField(source="body_type_id", allow_null=True, help_text="적재함 형태 코드. 고르지 않은 차량은 null")
+    tonnage_class = serializers.CharField(
+        source="tonnage_class_id", allow_null=True, help_text="톤급 코드. 고르지 않은 차량은 null"
+    )
+
+    class Meta(VehicleSerializer.Meta):
+        fields = [*VehicleSerializer.Meta.fields, "body_type", "tonnage_class"]
+
+    def _code(self, model, name, code, message):
+        if code is None:
+            raise serializers.ValidationError("목록에서 골라 주세요.")
+        # 숨긴 코드도 이미 저장된 차량을 고칠 때는 그대로 둘 수 있다.
+        if code != getattr(self.instance, name, None) and not model.objects.filter(pk=code, active=True).exists():
+            raise serializers.ValidationError(message)
+        return code
+
+    def validate_body_type(self, code):
+        return self._code(BodyType, "body_type_id", code, "목록에 없는 적재함 형태입니다.")
+
+    def validate_tonnage_class(self, code):
+        return self._code(TonnageClass, "tonnage_class_id", code, "목록에 없는 톤급입니다.")
 
 
 class AvailabilitySerializer(serializers.ModelSerializer):

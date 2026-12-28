@@ -210,6 +210,10 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | PATCH | `/api/driver/me/` | 콜 받기(`accepting_calls`), 이름(`display_name`), 연락처(`contact_phone`) 바꾸기. 바꿀 값만 보냄 |
+| GET | `/api/vehicle-codes/` | 고를 수 있는 적재함 형태(`body_types`)와 톤급(`tonnage_classes`). 화주도 볼 수 있음 |
+| GET | `/api/driver/vehicles/` | 내 차량 목록. 등록한 순서 |
+| POST | `/api/driver/vehicles/` | 차량 등록 |
+| PATCH | `/api/driver/vehicles/{차량 번호}/` | 차량 수정. 바꿀 값만 보냄 |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |
@@ -221,6 +225,25 @@
 | GET | `/api/calls/` | 직접 배차 콜 목록. `can_accept`와 못 받는 이유 포함 |
 | POST | `/api/calls/{요청 번호}/accept/` | 콜 수락 |
 
+차량 등록과 수정의 규칙입니다(#57).
+
+```json
+{"plate_no": "99가9999", "body_type": "CARGO", "tonnage_class": "T5", "vehicle_type": "DRY", "capacity_kg": 5000}
+```
+
+- 위 다섯 값은 등록할 때 모두 필수입니다. 적재 부피, 적재함 크기, 문 크기는 아래 표와 같은 선택 값이며, 수정할 때 `null`을 보내면 지웁니다.
+- 적재함 크기 세 값과 문 크기 두 값은 저장된 값과 합친 결과가 모두 있거나 모두 없어야 합니다. 이미 세 값이 있으면 길이만 보내도 됩니다.
+- 응답의 `body_type`, `tonnage_class`가 `null`이면 일정에서 바로 등록한 차량입니다. 형태와 톤급은 저장하고 보여 주기만 하며 배차 판정에는 쓰지 않습니다.
+- 이미 만든 계약서의 차량 내용은 차량을 고쳐도 바뀌지 않습니다.
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 404 | `VEHICLE_NOT_FOUND` | 없는 차량이거나 내 차량이 아님 |
+| 409 | `VEHICLE_MISMATCH` | 이미 등록된 차량번호, 또는 다른 기사도 쓰는 차량의 수정 |
+| 409 | `VEHICLE_IN_USE` | 아직 끝나지 않은 배차에 쓰는 차량의 수정 |
+
+차량을 고치면 받은 추천 콜을 다시 검사해, 조건이 맞지 않는 콜은 `INELIGIBLE`로 마감합니다.
+
 운행 정보의 `vehicle`에는 `plate_no`, `vehicle_type`, `capacity_kg`를 보냅니다. 아래 값은 선택입니다. 비워 두고 등록한 차량은 나중에 한 번 채울 수 있고, 이미 있는 값과 다르면 `VEHICLE_MISMATCH`입니다.
 
 | 선택 값 | 내용 |
@@ -229,7 +252,7 @@
 | `cargo_bay_length_m`, `cargo_bay_width_m`, `cargo_bay_height_m` | 적재함 안쪽의 길이, 너비, 높이. **화물 크기(cm)와 달리 m**이며 소수 셋째 자리, 30m까지. 셋을 함께 보냄 |
 | `door_width_m`, `door_height_m` | 적재함 문의 너비와 높이(m). 둘을 함께 보냄. 혼적을 찾을 때만 필요 |
 
-이미 등록한 내 차량은 `vehicle` 대신 `vehicle_id`만 보내면 됩니다. `vehicle_id`는 운행 정보 응답의 `vehicle` 안에 있습니다. 둘 중 하나만 보냅니다. 등록할 때 `submission_id`(선택)를 함께 보내면 같은 번호로 다시 보내도 한 건만 등록되고, 두 번째부터는 200과 처음 등록한 일정이 옵니다.
+이미 등록한 내 차량은 `vehicle` 대신 `vehicle_id`만 보내면 됩니다. `vehicle_id`는 내 차량 목록과 운행 정보 응답의 `vehicle` 안에 있습니다. 일정에 쓴 적 없는 차량도 됩니다. 둘 중 하나만 보냅니다. 등록할 때 `submission_id`(선택)를 함께 보내면 같은 번호로 다시 보내도 한 건만 등록되고, 두 번째부터는 200과 처음 등록한 일정이 옵니다.
 
 수정과 삭제의 규칙입니다.
 

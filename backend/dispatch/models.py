@@ -81,6 +81,20 @@ class Vehicle(models.Model):
         db_table = "vehicles"
 
 
+class DriverVehicle(models.Model):
+    """기사가 등록한 차량 한 대. 일정에 새 차량을 쓰면 DB 트리거가 넣는다."""
+
+    pk = models.CompositePrimaryKey("driver_id", "vehicle_id")
+    driver = models.ForeignKey(Driver, ONE)
+    vehicle = models.ForeignKey(Vehicle, ONE, related_name="owners")
+    registered_at = models.DateTimeField(db_default=Now())
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "driver_vehicles"
+
+
 class Source(models.Model):
     source_id = models.TextField(primary_key=True)
     title = models.TextField()
