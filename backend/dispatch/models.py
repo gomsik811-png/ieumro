@@ -185,6 +185,10 @@ class RequestRevision(models.Model):
     fare_krw = models.BigIntegerField(null=True)
     dispatch_mode = models.TextField(default="AUTO")
     submission_id = models.TextField(null=True)
+    # 계약서에 옮겨 적는 값. 화물적재요청자는 화주와 다를 때만 있다.
+    loading_requester_name = models.TextField(null=True)
+    loading_requester_phone = models.TextField(null=True)
+    payment_due_on = models.DateField(null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     objects = RequestRevisionQuerySet.as_manager()
@@ -359,6 +363,7 @@ class Contract(models.Model):
     status = models.TextField()
     terms = models.JSONField()
     contract_fare_krw = models.BigIntegerField()
+    payment_due_on = models.DateField(null=True)
     content_sha256 = models.TextField()
     created_at = models.DateTimeField()
 

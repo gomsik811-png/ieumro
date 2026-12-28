@@ -94,6 +94,13 @@
 
 `submission_id`는 등록 화면을 열 때 한 번 만들고, 응답이 없어 다시 보낼 때도 같은 값을 씁니다. 처음이면 201, 같은 번호가 이미 있으면 200과 처음 등록한 요청이 옵니다. 이때 바뀐 입력값은 반영하지 않으므로, 내용을 고쳐 새로 등록할 때는 새 번호를 만듭니다. 번호를 보내지 않으면 매번 새로 등록됩니다.
 
+계약서에 옮겨 적는 값도 등록할 때 보낼 수 있습니다. 모두 선택입니다.
+
+| 보낼 값 | 내용 |
+| --- | --- |
+| `payment_due_on` | 지급 예정일(`YYYY-MM-DD`). 오늘보다 앞이면 400. 콜과 요청 응답에도 있어 기사가 수락하기 전에 볼 수 있음 |
+| `loading_requester_name`, `loading_requester_phone` | 화물적재요청자. 화주와 다를 때만 보냄. 연락처만 보내면 400. 계약서에서만 보임 |
+
 화물 종류 목록은 화면에 보여 줄 순서대로 오고, `group_name`으로 묶어 보여 줍니다.
 
 ```json
@@ -413,6 +420,17 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | --- | --- | --- | --- |
 | GET | `/api/assignments/{배차 번호}/contract/` | 회원 | 배차와 함께 자동 생성된 계약서 |
 | POST | `/api/assignments/{배차 번호}/contract/sign/` | 회원 | 계약서의 `content_sha256`을 그대로 보내 서명 |
+
+`terms`는 수락한 조건의 사본이라 나중에 요청, 차량, 프로필이 바뀌어도 그대로입니다. 이미 만든 계약서도 새로 만들지 않습니다.
+
+| 값 | 내용 |
+| --- | --- |
+| `payment_due_on` | 지급 예정일. 정하지 않았으면 `null` |
+| `created_at`, `signatures` | 계약서를 만든 시각, 서명한 쪽(`role`)과 시각(`signed_at`) |
+| `terms.loading_requester` | 화물적재요청자의 `name`, `phone`. 따로 적지 않았으면 화주 |
+| `terms.vehicle.body_type`, `terms.vehicle.tonnage_class` | 적재함 형태와 톤급의 **이름**(예: 윙바디, 3.5톤). 등록하지 않았으면 `null` |
+| `terms.cargo[].category`, `category_name` | 품명, 화물 종류의 이름. 종류를 고르지 않았으면 `null` |
+| `terms.pickup_at`, `terms.expected_dropoff_at` | 상차와 하차 예정 시각. 혼적은 제안에서 본 예정 시각 |
 
 내용이 바뀐 계약서에 서명하면 `STALE_CONTRACT`가 나옵니다. 계약서를 다시 불러와 확인한 뒤 서명합니다.
 
