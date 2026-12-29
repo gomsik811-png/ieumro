@@ -210,6 +210,7 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | PATCH | `/api/driver/me/` | 콜 받기(`accepting_calls`), 이름(`display_name`), 연락처(`contact_phone`) 바꾸기. 바꿀 값만 보냄 |
+| GET, POST, DELETE | `/api/driver/location-consent/` | 위치 제공 동의 확인, 동의(`version`), 거두기. 거두면 저장된 실제 위치도 지움 |
 | GET | `/api/vehicle-codes/` | 고를 수 있는 적재함 형태(`body_types`)와 톤급(`tonnage_classes`). 화주도 볼 수 있음 |
 | GET | `/api/driver/vehicles/` | 내 차량 목록. 등록한 순서 |
 | POST | `/api/driver/vehicles/` | 차량 등록 |
@@ -379,7 +380,7 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | GET | `/api/assignments/{배차 번호}/` | 회원 | 배차 상세 |
 | POST | `/api/assignments/{배차 번호}/status/` | 기사 | `LOADED` → `IN_TRANSIT` → `COMPLETED` |
 | GET | `/api/assignments/{배차 번호}/location/` | 회원 | 운송 지도. 도로 경로 `path`와 기사의 마지막 위치 `position`. 운송 중이 아니면 `position`은 null |
-| POST | `/api/assignments/{배차 번호}/location/` | 기사 | 현재 위치 `lat`, `lon` 보내기. 운송 중이 아니면 409 `NOT_IN_TRANSIT`. `simulated`는 시연 서버에서만 |
+| POST | `/api/assignments/{배차 번호}/location/` | 기사 | 현재 위치 `lat`, `lon` 보내기. 운송 중이 아니면 409 `NOT_IN_TRANSIT`, 동의하지 않았으면 409 `LOCATION_CONSENT_REQUIRED`. `simulated`는 시연 서버에서만 |
 | POST | `/api/assignments/{배차 번호}/proofs/` | 기사 | 인수증 사진 올리기 |
 | GET | `/api/assignments/{배차 번호}/proofs/{사진 번호}/` | 회원 | 인수증 사진 보기 |
 

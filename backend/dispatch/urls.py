@@ -36,6 +36,7 @@ urlpatterns = [
     path("requests/<str:request_id>/matchings/", v.RequestMatchingView.as_view()),
     path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
     path("driver/me/", v.DriverMeView.as_view()),
+    path("driver/location-consent/", v.LocationConsentView.as_view()),
     path("vehicle-codes/", v.VehicleCodeListView.as_view()),
     path("driver/vehicles/", v.DriverVehicleListView.as_view()),
     path("driver/vehicles/<str:vehicle_id>/", v.DriverVehicleDetailView.as_view()),
