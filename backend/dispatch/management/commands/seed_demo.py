@@ -147,6 +147,9 @@ class Command(BaseCommand):
                 tonnage_class_id=row["tonnage_class"],
                 capacity_kg=int(row["capacity_kg"]),
                 capacity_volume_m3=row["capacity_volume_m3"],
+                cargo_bay_length_m=row["cargo_bay_length_m"],
+                cargo_bay_width_m=row["cargo_bay_width_m"],
+                cargo_bay_height_m=row["cargo_bay_height_m"],
             )
             Availability.objects.create(
                 availability_id=f"AV-{key}",
