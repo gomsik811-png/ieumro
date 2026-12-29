@@ -88,8 +88,8 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
 function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Order }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
-  const preview = useMutation({mutationFn: previewSlots})
-  const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form, categories))
+  // 숫자로 바꾸기 전의 입력을 구분한다. 빈칸과 0원은 서버 본문으로 변환하면 둘 다 0이 된다.
+  const formKey = JSON.stringify(form)
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
@@ -171,6 +171,12 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="품명 (선택)" hint={{ id: 'item-hint', text: '비워 두면 화물 종류 이름으로 저장합니다.' }} error={errorOf('cargo_category')}>
           <Input maxLength={50} placeholder="예: 사과 10kg 박스" aria-describedby="item-hint" {...field('item')} />
         </Field>
+        <div className="sm:col-span-2">
+          <Field label="배차 방식">
+            <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
+          </Field>
+          {form.mode === 'AUTO' && <p className="mt-1.5 text-sm text-sub">추천 운임 보기에서 운임별로 기사 추천 결과를 비교할 수 있습니다.</p>}
+        </div>
         <FareField
           conditions={{
             origin_hub_id: form.origin,
@@ -180,6 +186,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             ...(form.kind && { category_code: form.kind }),
           }}
           value={form.fare}
+          comparison={form.mode === 'AUTO' ? { request: toBody(form, categories), formKey } : undefined}
           onChange={(fare) => setForm((before) => ({ ...before, fare }))}
           error={errorOf('fare_krw')}
           disabled={!online || create.isPending}
@@ -212,18 +219,12 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             </Field>
           </>
         )}
-        <Field label="배차 방식">
-          <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
-        </Field>
-        {form.mode === 'AUTO' && <section className="grid gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" disabled={preview.isPending || !online} onClick={event => {
-            if (event.currentTarget.form?.reportValidity()) preview.mutate(toBody(form, categories))
-          }}>등록 전 후보 수 확인</Button>
-          {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
-          {currentPreview && <SlotRows slots={preview.data!.slots} choose={pickup => {
-            setForm(before => ({...before,preferred:toLocalInput(new Date(pickup))}))
-          }}/>}
-        </section>}
+        {form.mode === 'AUTO' && <CandidatePreview
+          key={formKey}
+          request={toBody(form, categories)}
+          disabled={!online || create.isPending}
+          choose={(pickup) => setForm((before) => ({ ...before, preferred: toLocalInput(new Date(pickup)) }))}
+        />}
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
           {form.mode === 'DIRECT' ? '직접 배차로 올립니다. 기사가 콜 목록에서 보고 수락합니다.' : '등록과 함께 최신 운행 조건으로 기사 찾기를 진행합니다.'}
         </p>
@@ -237,6 +238,24 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         </Button>
       </form>
     </TwoColumns>
+  )
+}
+
+/** 입력이 바뀌면 이 조회를 폐기한다. 원래 입력으로 돌아와도 늦게 도착한 예전 응답을 쓰지 않는다. */
+function CandidatePreview({ request, disabled, choose }: {
+  request: Omit<RequestCreate, 'submission_id'>
+  disabled: boolean
+  choose: (pickup: string) => void
+}) {
+  const preview = useMutation({ mutationFn: previewSlots })
+  return (
+    <section className="grid gap-2 sm:col-span-2">
+      <Button type="button" variant="outline" disabled={preview.isPending || disabled} onClick={(event) => {
+        if (event.currentTarget.form?.reportValidity()) preview.mutate(request)
+      }}>등록 전 후보 수 확인</Button>
+      {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
+      {preview.data && <SlotRows slots={preview.data.slots} choose={choose} />}
+    </section>
   )
 }
 

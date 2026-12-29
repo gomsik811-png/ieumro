@@ -16,6 +16,9 @@ const clock = (iso: string) => new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month:'numeric', day:'numeric', hour: '2-digit', minute:'2-digit', hour12:false,
 }).format(new Date(iso))
 type Slot = components['schemas']['Slot']
+export function noCandidateReason(slot: Slot) {
+  return slot.reason_codes[0] ? reason[slot.reason_codes[0]] ?? '조건 확인 필요' : '조회된 기사 없음'
+}
 type DriverRanking = components['schemas']['DriverRanking']
 const rankingMethod: Record<DriverRanking['source'], string> = { MODEL: '추천 모델', SCORE: '기본 점수식', DISTANCE: '거리순' }
 
@@ -54,7 +57,7 @@ export function SlotRows({ slots, choose, pausedPickup }: { slots: Slot[]; choos
               <Button type="button" size="sm" className="self-center sm:col-start-2 sm:row-span-2 sm:row-start-1"
                 onClick={() => choose(slot.pickup_at)}>이 시각으로 찾기</Button>}
             {slot.eligible_count === 0 && <p className="text-sm text-sub sm:col-span-2">
-              {slot.reason_codes[0] ? reason[slot.reason_codes[0]] ?? '조건 확인 필요' : '조회된 기사 없음'}
+              {noCandidateReason(slot)}
             </p>}
             {slot.eligible_count > 0 && slot.ranking && <Ranking ranking={slot.ranking} />}
           </li>
