@@ -6,6 +6,10 @@ API 목록은 [docs/API_목록.md](../docs/API_목록.md)에 있습니다. 서�
 
 ## 시연용 추천 모델
 
+[운임별 동시 비교와 혼적 검증 결과](../model/reports/comparison.md)에서 실행 조건, 화면과 예상값을 확인할 수 있습니다.
+혼적 시연은 새 시연용 DB에 `python manage.py seed_demo --add-ons`로 준비합니다.
+운임별 비교는 값을 저장하지 않고, 혼적 수락은 기존 운행에 배차와 계약을 추가합니다.
+
 [운임과 기사 추천 서비스](../model/reports/service.md)는 저장소의 `model/artifacts/`에 포함한 두 JSON 파일을 사용합니다.
 시연 모드에서 기사 모델을 끄려면 `DRIVER_MODEL_ENABLED=False`로 설정한 후 서버와 콜 작업자를 함께 재시작합니다.
 화주가 입력한 운임, 발송한 콜, 계약은 설정 변경으로 덮어쓰지 않습니다.
