@@ -106,11 +106,39 @@ class Source(models.Model):
         db_table = "sources"
 
 
+class Region(models.Model):
+    """기사가 선호 지역으로 고르는 시·군 또는 광역시 하나."""
+
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    full_name = models.TextField(unique=True)
+    sort_order = models.IntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "regions"
+
+
+class DriverPreferredRegion(models.Model):
+    """기사가 고른 선호 지역 하나. 아직 점수에 쓰지 않는다."""
+
+    pk = models.CompositePrimaryKey("driver_id", "region_id")
+    driver = models.ForeignKey(Driver, ONE, related_name="preferred_regions")
+    region = models.ForeignKey(Region, ONE, db_column="region_code")
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "driver_preferred_regions"
+
+
 class Hub(models.Model):
     hub_id = models.TextField(primary_key=True)
     hub_type = models.TextField()
     name = models.TextField()
     address = models.TextField()
+    region = models.ForeignKey(Region, ONE, db_column="region_code", null=True)
     area = models.TextField(null=True)
     lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
     lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
