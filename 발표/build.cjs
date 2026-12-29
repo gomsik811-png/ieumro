@@ -14,9 +14,9 @@ const bars=results.map((r,i)=>{
   check(+r[1]===10 && +r[2]===4716 && +(r[3]*100/r[2]).toFixed(2)===+r[4],'평가 분모 확인');
   return '<div><span>'+modelNames[i]+'</span><span>'+num(r[3])+'</span><b>'+Number(r[4]).toFixed(2)+'%</b><i style="--w:'+r[4]+'%"></i></div>';
 }).join('');
-const fares=csv('evidence/fare-summary.csv'),order=[0,3,4,1,2];
-const methods=['차량별 중앙값','차량별 직선거리 회귀','차량별 도로거리 회귀','릿지 회귀 · 기본 변수 21개','릿지 회귀 · 도로 포함 28개'];
-check(fares.every(f=>+f[2]===12504)&&fares.map(r=>Math.round(r[4])).join()==='104757,37497,35648,48602,46460','운임 오차 재확인');
+const fares=csv('evidence/fare-summary.csv'),order=[0,3,5,4,1,2];
+const methods=['차량별 중앙값','차량별 직선거리 회귀','차량별 도로거리 회귀','릿지 회귀 · 기본 변수 21개','릿지 회귀 · 도로 포함 28개','릿지 회귀 · 통행료 관련 제외 25개'];
+check(fares.every(f=>+f[2]===164989 && +f[3]===5525)&&fares.map(r=>Math.round(r[4])).join()==='104372,39125,33164,46682,49923,47632','운임 오차 재확인');
 const costs=order.map(i=>'<div><span>'+methods[i]+'</span><b class="won">'+num(Math.round(fares[i][4]))+'</b><i style="--w:'+100*fares[i][4]/105000+'%"></i></div>').join('');
 const pairs=csv('pairs.csv');
 const names=['상온식품','농산물','냉장식품','냉동식품','수산물','생활용품','가전','가구','기계','건축자재','비료사료','화학제품','위험물','기타'];

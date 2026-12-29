@@ -1,24 +1,41 @@
 <article id="result-fare" hidden>
-<h2>시장에서 제시한 평균 운임을 얼마나 가깝게 맞혔나</h2>
-<p>김승민이 전처리한 자료에 별도로 다섯 가지 방법을 적용했습니다.<br>
-최소·평균·최대 운임은 모델의 입력에서 제외했습니다.<br>
-평균 절대 오차는 각 예측과 카고링크 평균 예상 운임의 차이를 절댓값으로 바꾼 뒤 전체 12,504행에서 평균한 값입니다.</p>
+<h2>운송 방향과 차량 조건에 따라 예상 운임을 비교했습니다</h2>
+<p>김승민이 전처리한 2026년 11월 카고링크 예상 운임을 사용했습니다.
+동일한 164,989행에서 6개 방식을 비교했습니다.
+최소·평균·최대 운임은 모두 입력 변수에서 제외하고 평균 운임만 예측 대상으로 사용했습니다.
+평균 절대 오차는 각 예측과 시장 예상 운임의 차이를 절댓값으로 바꾼 뒤 전체 행에서 평균한 값입니다.</p>
 <h3>차량별 거리 회귀 비교</h3>
-<div class="overflow"><table><tr><th>기준</th><th>평균 절대 오차</th><th>오차 ±10% 이내</th><th>오차 ±20% 이내</th></tr>
-<tr><td>직선거리</td><td>37,497원</td><td>56.52%</td><td>91.01%</td></tr>
-<tr><td>도로 거리</td><td>35,648원</td><td>61.04%</td><td>94.07%</td></tr></table></div>
+<div class="overflow"><table><tr><th>입력</th><th>평균 절대 오차</th><th>오차 ±10% 이내</th><th>오차 ±20% 이내</th></tr>
+<tr><td>직선거리</td><td>39,125원</td><td>54.78%</td><td>89.46%</td></tr>
+<tr><td>도로 거리</td><td>33,164원</td><td>62.63%</td><td>95.33%</td></tr></table></div>
 <h3>지역이 겹치지 않게 비교했습니다</h3>
-<p>47개 시군구를 다섯 묶음으로 나누고 출발·도착 묶음의 조합에 따라 15번 평가했습니다.<br>
-평가할 두 지역 묶음은 그 회차의 학습에서 전부 뺐습니다.<br>
-왕복 242쌍의 양방향과 차종별 기록을 함께 묶어 각 행을 한 번씩 평가했습니다.</p>
-<p>도로 거리는 15개 묶음 중 9개에서 더 나았습니다.<br>
-전체 운임의 8.3%에 해당하는 표본입니다.
-시장에서 예상한 금액과 실제 계약액의 차이, 도로 정보가 없는 구간의 오차는 확인하지 못했습니다.</p>
-<h3>실행 출력 · 2026. 12. 28.</h3><pre>[[fare-run.txt]]</pre>
-<p>자료 출처　김승민 · APC_EDA / results / 20261228_124524_413086 / road_ready.csv<br>
-전처리 코드와 실행 파일을 검토했고, 동봉한 결과를 입력으로 재구성해 다시 실행했습니다.<br>
-운임 CSV 두 개와 표 13종의 데이터가 일치했습니다.<br>
-원본 수집 DB가 없어 최초 수집 단계는 확인하지 못했습니다.</p>
+<p>60개 시군구를 5개 묶음으로 나누고 출발·도착 묶음의 조합에 따라 15번 평가했습니다.
+평가에 쓰인 출발지와 도착지 묶음은 그 회차의 학습에서 전부 뺐습니다.
+거점쌍 2,763개와 시군구가 학습과 평가에 겹치지 않는지 확인했습니다.
+같은 구간의 방향과 차량 조건을 함께 묶어 각 행을 한 번씩 평가했습니다.</p>
+<p>15개 평가 묶음 중 14개에서 도로 거리의 오차가 더 작았습니다.
+나머지 한 묶음은 4,676행에서 평균 오차가 31,954원에서 32,666원으로 약 712원 늘었습니다.
+기존 발표와 비교 표본이 달라 이번 최종본 내의 결과만 서로 비교했습니다.</p>
+<h3>통행료 차종을 별도로 가정한 이유</h3>
+<p>통행료 차종은 실제 차량을 확인한 값이 아니라 톤수에 따른 추정입니다.
+1톤 미만 212행은 1종, 5톤축 11,050행은 4종, 5톤플러스 11,050행은 2종으로 가정했습니다.
+도로거리 회귀의 평균 절대 오차는 이 22,312행에서 35,581원, 나머지 142,677행에서 32,786원이었습니다.
+차종과 노선 구성이 다르므로 이 차이를 차종 가정만의 영향으로 단정할 수 없습니다.</p>
+<p>명목 톤수가 없는 212행도 남겼습니다.
+릿지 회귀에서는 각 회차의 학습 표본으로 계산한 중앙값과 누락 여부를 사용했습니다.
+기본 입력 21개, 도로 포함 28개, 통행료 관련 3개를 뺀 25개를 비교했습니다.
+변수를 늘려도 평균 오차가 항상 줄지는 않았습니다.</p>
+<h3>실행 출력 · 2026. 12. 29.</h3><pre>[[fare-run.txt]]</pre>
+<details><summary>지역 묶음별 학습·평가 건수와 오차</summary><pre>[[fare-folds.csv]]</pre></details>
+<h3>전처리 재현 범위</h3>
+<p>APC_EDA 최종본의 병합 입력으로 run_eda.cmd를 다시 실행했습니다.
+운임 CSV 2개와 통계표 16개가 모두 동봉본과 바이트 단위로 일치했습니다.
+fares_clean과 road_ready의 운임 데이터가 같아 road_ready만 사용했습니다.
+통행료 0원 11,712행과 이상치 후보 2,035행도 유지했습니다.
+수집 사이트와 원본 DB를 새로 조회하지는 않았습니다.</p>
+<details><summary>전처리 결과 18종과 통계 검증</summary><pre>[[apc-replay.json]]</pre></details>
+<p>11월 한 달의 시장 예상 운임과 12월 도로 조회값입니다.
+실제 계약액의 예측 오차나 전체 화물 시장의 성과로 해석할 수 없습니다.</p>
 </article>
 <article id="result-model" hidden>
 <h2>첫 제안에 수락한 가상 기사 수를 비교했습니다</h2>
@@ -58,8 +75,7 @@
 <tr><td>1062 · 마감</td><td>1061을 수락한 뒤 1062를 추가</td><td>기존 요청 1053의 16시 마감을 지킬 것</td><td>16시 5분 완료로 계산해 제외</td></tr>
 <tr><td>화면</td><td>{{UI_INPUT}}</td><td>{{UI_EXPECT}}</td><td>{{UI_RESULT}}</td></tr></table></div>
 <p>팀 모델 79건은 시간대 비교 15건, 시간대 공통 예시 1건, 혼적 29건, 공개 정책 6건, 추천 17건, 점수 11건입니다.<br>
-첫 실행은 시연 ZIP과 혼적 HTML이 빠져 18건이 오류로 끝났습니다.<br>
-같은 커밋에서 파일을 온전히 복원한 뒤 79건을 재실행했습니다.</p>
+12월 29일 학원 서버에서 팀 통합본으로 다시 실행했습니다.</p>
 <details><summary>팀 모델 79건의 실행 로그</summary><pre>[[develop.txt]]</pre></details>
 <h3>2. 화면 ↔ 서버 ↔ 저장소</h3>
 <div class="overflow"><table><tr><th>경로</th><th>검사 동작</th><th>통과 조건</th><th>관찰 결과</th></tr>
@@ -69,17 +85,17 @@
 <tr><td>1042 · 계약</td><td>같은 제안 동시 수락 2회 후 재시도</td><td>중복 생성 금지</td><td>배차 1건, 계약 1건</td></tr>
 <tr><td>1042 · 모의 결제</td><td>대기료 20,000원 승인, 시험 수수료 5%</td><td>정산 332,000원, 결제 348,600원</td><td>금액 일치, 모의 승인 후 정산 완료</td></tr></table></div>
 <p>{{RUN_DETAILS}}<br>{{RECOVERY}}</p>
-<details><summary>화면 시험 68건 · 두 실행에서 8개 파일 확인</summary><pre>[[frontend-tests.txt]]</pre></details>
-<details><summary>혼적·계약·추가비·모의 결제 72건</summary><pre>[[server-tests.txt]]</pre></details>
+<details><summary>화면 시험 77건 · 8개 파일</summary><pre>[[frontend-tests.txt]]</pre></details>
+<details><summary>혼적·계약·추가비·모의 결제·차량 조건 86건</summary><pre>[[server-tests.txt]]</pre></details>
 <details open><summary>웹 앱과 시험용 서버를 연결한 브라우저 시험 4건</summary><pre>[[browser-tests.txt]]</pre></details>
 <p>계약과 결제는 서버 시험, 직접 배차와 추천은 실제 브라우저에 시연용 데이터를 넣은 결과입니다.<br>실제 운송이나 금융 거래는 발생하지 않았습니다.</p>
 <h3>3. 개인 브랜치의 최종 확정 검사</h3>
-<p>팀 통합본에 화물 종류 검사 18건을 추가한 단위 시험 97건이 통과했습니다.<br>
+<p>12월 28일 검토본에 화물 종류 검사 18건을 추가한 단위 시험 97건이 통과했습니다.<br>
 기존과 같은 22개 회귀 시험에서 기대한 동작과 일치하는 건수는 10건에서 22건으로 늘었습니다.<br>
 잘못 수락된 6건, 거부 처리 차이 5건과 코드 누락 1건을 수정했습니다.</p>
 <p>14종의 같은 종류 14쌍과 서로 다른 종류 91쌍을 양쪽 순서로 비교했습니다.<br>
 정상 조회에서 54건만 제안했습니다.<br>
 나머지 142건을 의도적으로 잘못 제안했을 때는 저장 단계에서 모두 거부했고, 기존 계약은 유지했습니다.</p>
 <details><summary>개인 브랜치 단위 시험 97건</summary><pre>[[cargo.txt]]</pre></details>
-<p><a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/blob/5ec2277/docs/협업/명현_혼적_최종확정_20261228.md">혼적 확정 전후 비교와 시험 방법</a>　·　<a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/tree/0c0fe5b/frontend/e2e">브라우저 시험</a>　·　<a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/tree/0c0fe5b/backend/tests">서버 시험</a></p>
+<p><a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/blob/5ec2277/docs/협업/명현_혼적_최종확정_20261228.md">혼적 확정 전후 비교와 시험 방법</a>　·　<a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/tree/ed82aa4/frontend/e2e">브라우저 시험</a>　·　<a target="_blank" rel="noopener" href="https://github.com/gomsik811-png/ieumro/tree/ed82aa4/backend/tests">서버 시험</a></p>
 </article>

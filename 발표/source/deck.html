@@ -61,15 +61,15 @@
 </section>
 
 <section data-ch="소스 데이터　 /　 김승민 · 운임 전처리">
-  <h2>운임 자료 중 도로 정보까지 있는 행은 8.3%입니다</h2>
-  <p class="sub">농산물 산지유통센터(APC) 74곳을 오가는 5,047개 방향과 차량 조건 32종을 구분했습니다.</p>
+  <h2>운임 164,989건에 도로 정보를 연결했습니다</h2>
+  <p class="sub">농산물 산지유통센터(APC) 77곳 사이의 5,525개 운송 방향과 차량 조건 32종을 구분했습니다.</p>
   <div class="scene data">
-    <div class="bigcount"><b>150,777<small>행</small></b><div>2026년 11월 카고링크 시장 예상 운임<br>실제 운송 계약 금액은 포함하지 않았습니다.</div></div>
-    <div class="basis"><i></i><i></i><i></i></div>
-    <div class="legend"><span><i></i>도로 정보 연결 <b>12,504행</b></span><span><i></i>통행료 차종 미확정 <b>20,378행</b></span><span><i></i>경로 수집 대기 <b>117,895행</b></span></div>
-    <div class="notes"><p><b>중복과 누락 확인</b>방향과 차량 조건으로 중복을 검사하고<br>경로를 확인한 표본을 별도로 분리했습니다.</p><p><b>확인이 필요한 값 보존</b>통행료 0원 766행과 이상치 후보 2,141행은<br>원인을 확인할 수 있도록 남겼습니다.</p></div>
+    <div class="bigcount"><b>100<small>%</small></b><div>최종 운임 표본 164,989행 모두 도로 거리와 예상 시간을 확인했습니다.<br>같은 구간도 방향이나 차량 조건이 달라지면 별도 행으로 기록합니다.</div></div>
+    <div class="basis" aria-label="통행료 차종 기본 추정 86.5%, 별도 가정 13.5%"><i></i><i></i></div>
+    <div class="legend"><span><i></i>톤수 기준으로 통행료 차종 추정 <b>142,677행 · 86.5%</b></span><span><i></i>별도 가정 적용 <b>22,312행 · 13.5%</b></span></div>
+    <div class="notes"><p><b>도로 정보를 어떻게 연결했나</b>각 운송 방향에서 통행료 차종 5개를 조회해<br>경로 27,625건을 차량 조건에 맞춰 연결했습니다.</p><p><b>어디까지 가정했나</b>1톤 미만과 5톤축, 5톤플러스는 통행료 차종을<br>별도로 정하고 오차도 따로 확인했습니다.</p></div>
   </div>
-  <footer>김승민 · apc_eda.py　 /　 12월 28일 12시 45분 집계　 /　 도로 정보가 연결된 방향은 484개입니다.</footer>
+  <footer>김승민 · 12월 29일 최종본　 /　 11월 카고링크 시장 예상 운임과 12월 도로 조회값입니다. 실제 계약 금액과는 구분합니다.</footer>
 </section>
 
 <section data-ch="소스 데이터　 /　 예상 운임 비교">
@@ -96,21 +96,21 @@
   <footer>아산 둔포농협 산지유통센터 ↔ 태백농협　·　11월 시장 평균 예상 운임과 12월 도로 조회값　·　왼쪽은 거리 비교 개념도입니다.</footer>
 </section>
 <section data-ch="모델 실행　 /　 시장 운임 예측 실험">
-  <h2>도로 거리로 계산하니 평균 오차가 1,849원 줄었습니다</h2>
-  <p class="sub">도로 정보가 있는 12,504행을 비교했습니다.
+  <h2>도로 거리로 계산하니 평균 오차가 5,961원 줄었습니다</h2>
+  <p class="sub">같은 164,989행에서 여섯 방식을 비교했습니다.
 출발지와 도착지는 모두 해당 회차의 학습에서 제외했습니다.</p>
   <div class="scene models">
     <div class="rates"><div class="thead"><span>예측 방법</span><span style="grid-column:2/4">평균 절대 오차 (원)</span></div>
       <!--FAREROWS-->
     </div>
     <div class="comparebox">
-      <small>차량 조건별 거리 회귀식 비교</small><h3>4.93% <em>오차 감소</em></h3>
+      <small>차량 조건별 거리 회귀식 비교</small><h3>15.23% <em>오차 감소</em></h3>
       <p>예측값과 시장 예상 운임이 얼마나<br>다른지 원 단위로 비교했습니다.</p>
-      <p>15개 평가 묶음 중 9개는 개선됐고<br>6개는 오히려 오차가 커졌습니다.</p>
+      <p>15개 지역 묶음 중 14개에서 개선됐고<br>한 묶음은 약 712원 더 커졌습니다.</p>
       <a class="under" href="#e-fare">실행 결과와 평가 방법 보기 ↗</a>
     </div>
   </div>
-  <footer>김승민 전처리 자료를 사용한 추가 실험　 /　 도로 정보가 있는 484개 방향의 결과입니다. 실제 계약액 예측과는 구분합니다.</footer>
+  <footer>김승민 전처리 자료를 사용한 추가 실험　 /　 예상 운임을 예측한 결과입니다. 실제 계약 금액에 대한 정확도는 확인 전입니다.</footer>
 </section>
 
 <section data-ch="시스템 구성도　 /　 화면에서 저장까지" class="night">
@@ -157,14 +157,14 @@
 </section>
 
 <section data-ch="강사 피드백　 /　 이수성 · 류현우">
-  <h2>기사가 직접 정보와 일정을 고칠 수 있습니다</h2>
+  <h2>기사 정보와 차량을 따로 관리할 수 있습니다</h2>
   <div class="scene phones">
     <div class="mobile"><img data-ui="driver-me" alt="기사 내 정보에서 일정과 차량을 조회한 화면"></div>
-    <div class="mobile"><img data-ui="driver-vehicle" alt="일정을 추가하면서 새 차량의 적재 한도와 치수를 입력한 화면"></div>
+    <div class="mobile"><img data-ui="driver-vehicle" alt="내 차량의 톤급과 적재 한도, 크기를 수정하는 화면"></div>
     <div class="rows">
       <article><small>반영　·　내 정보</small><h3>이름과 연락처 수정</h3><p>운행 일정은 수정하거나 삭제하고, 다음 날로 복사할 수 있습니다.</p></article>
-      <article><small>반영　·　차량 등록</small><h3>일정에 새 차량 추가</h3><p>차량번호와 적재 한도, 부피와 적재함 크기를 함께 입력합니다.</p></article>
-      <article class="focus"><small>통합 대기　·　전용 차량 관리</small><p>차량만 따로 등록하고 고치는 화면은 팀 검토 중입니다.</p></article>
+      <article><small>반영　·　내 차량</small><h3>차량을 먼저 등록하고 일정에서 선택</h3><p>톤급과 적재함 형태, 크기와 출입문 치수를 별도로 고칠 수 있습니다.</p></article>
+      <article class="focus"><small>저장 후 다시 확인　·　시연 차량 D3</small><p>문 너비 1.9m와 높이 2.0m를 입력하고 다시 열어 같은 값이 표시되는지 확인했습니다.</p></article>
     </div>
   </div>
 </section>
@@ -252,7 +252,7 @@
     </tbody></table>
     <div class="resultLinks"><p>각 행의 사례는 대표 예시이며, 오른쪽은 해당 묶음의 통과 수와 전체 수입니다.<br>개인 브랜치의 시험은 팀 통합본과 따로 집계했습니다.</p><a class="under" href="#e-test">상세 결과서 열기 ↗</a></div>
   </div>
-  <footer>개발 기준　 /　 팀 통합본 0c0fe5b　·　 혼적 최종 검사 5ec2277　·　 12월 28일 실행</footer>
+  <footer>개발 기준　 /　 팀 통합본 ed82aa4 · 12월 29일　 /　 혼적 최종 검사 5ec2277 · 12월 28일</footer>
 </section>
 
 <section data-ch="시연　 /　 화주와 기사" class="night">
@@ -268,8 +268,8 @@
   <h2>다음에는 등록부터 정산까지 한 번에 확인합니다</h2>
   <div class="scene people">
     <table><thead><tr><th>담당</th><th>지금 확인한 작업</th><th>다음 확인 기준</th></tr></thead><tbody>
-      <tr><th>이수성<small>기획 · 화면</small></th><td>화물 종류 선택, 기사 정보와 일정 수정</td><td>차량 관리 화면을 합치고 화주 목록 한 줄 요약</td></tr>
-      <tr><th>김승민<small>데이터 · 정산</small></th><td>운임 전처리, 혼적 규칙, 모의 결제</td><td>시연 차량 치수와 경로 누락 자료 확인</td></tr>
+      <tr><th>이수성<small>기획 · 화면</small></th><td>화물 종류 선택, 차량과 기사 정보 관리</td><td>화주 목록 한 줄 요약과 직접 주소 입력</td></tr>
+      <tr><th>김승민<small>데이터 · 정산</small></th><td>운임·경로 연결, 시연 차량 치수, 모의 결제</td><td>보완한 통행료 차종과 출입구 좌표 확인</td></tr>
       <tr><th>류현우<small>서비스 · API</small></th><td>차량 등록, 혼적 수락, 계약 검증</td><td>직접 배차와 추천에서 같은 적재 조건 적용</td></tr>
       <tr><th>김명현<small>추천 · 검증</small></th><td>시간대별 추천, 혼적 확정 검사와 모델 비교</td><td>팀 통합본에서 혼적과 치수 경계 재검증</td></tr>
     </tbody></table>
@@ -287,7 +287,7 @@
 </div>
 </main>
 <div id="evidence" hidden>
-  <div class="head"><span>이음로　 /　 12월 28일 실행 기록</span><a id="back" href="#s17">발표로 돌아가기　×</a></div>
+  <div class="head"><span>이음로　 /　 12월 28~29일 실행 기록</span><a id="back" href="#s17">발표로 돌아가기　×</a></div>
   <!--EVIDENCE-->
 </div>
 <script>/*ASSETS*/

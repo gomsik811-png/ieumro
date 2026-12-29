@@ -1,24 +1,26 @@
-Fold 1-1 training 7606 test 675
-Fold 1-2 training 3919 test 1181
-Fold 1-3 training 4141 test 1078
-Fold 1-4 training 4096 test 1144
-Fold 1-5 training 4708 test 820
-Fold 2-2 training 7636 test 364
-Fold 2-3 training 4185 test 1092
-Fold 2-4 training 4069 test 1087
-Fold 2-5 training 5062 test 1144
-Fold 3-3 training 7961 test 560
-Fold 3-4 training 4340 test 1033
-Fold 3-5 training 5023 test 780
-Fold 4-4 training 7850 test 572
-Fold 4-5 training 4950 test 818
-Fold 5-5 training 8786 test 156
-segment                method  rows  directions   mae_won  mape_pct  within10_pct  within20_pct
-    all        median_vehicle 12504         484 104757.24    34.464        22.441        43.794
-    all line_vehicle_straight 12504         484  37497.25     9.806        56.518        91.011
-    all     line_vehicle_road 12504         484  35648.28     9.146        61.044        94.074
-    all               ridge21 12504         484  48602.29    15.698        44.722        75.488
-    all               ridge28 12504         484  46459.90    14.699        46.761        78.295
-Distinct directions: 484 regions: 47. No shared regions or route pairs.
-Number of folds: 15 lower MAE with 28 features: 10
+Fold 1-1 training 105395 test 6232
+Fold 1-2 training 48670 test 17065
+Fold 1-3 training 64370 test 11476
+Fold 1-4 training 64547 test 11662
+Fold 1-5 training 59133 test 13159
+Fold 2-2 training 91199 test 10288
+Fold 2-3 training 53413 test 14715
+Fold 2-4 training 53501 test 14812
+Fold 2-5 training 48688 test 16910
+Fold 3-3 training 112488 test 4667
+Fold 3-4 training 69953 test 9975
+Fold 3-5 training 64735 test 11668
+Fold 4-4 training 112479 test 4676
+Fold 4-5 training 64443 test 11385
+Fold 5-5 training 105568 test 6299
+segment                method   rows  directions   mae_won  mape_pct  within10_pct  within20_pct
+    all        median_vehicle 164989        5525 104372.33    31.333        23.149        43.242
+    all line_vehicle_straight 164989        5525  39124.95    10.274        54.775        89.459
+    all     line_vehicle_road 164989        5525  33164.29     8.634        62.627        95.330
+    all               ridge21 164989        5525  46681.59    14.638        48.807        78.242
+    all               ridge28 164989        5525  49923.14    15.526        45.174        75.917
+    all               ridge25 164989        5525  47631.71    15.327        48.426        77.417
+Distinct directions: 5525 regions: 60. No shared regions or route pairs.
+Number of folds: 15 lower MAE with 28 features: 3
+Lower MAE on road vs straight: 14 of 15 folds
 Numpy 2.3.5 Pandas 3.0.1 seed 20261228

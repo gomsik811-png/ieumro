@@ -1,6 +1,7 @@
-﻿segment,method,rows,directions,mae_won,mape_pct,within10_pct,within20_pct
-all,median_vehicle,12504,484,104757.24,34.464,22.441,43.794
-all,line_vehicle_straight,12504,484,37497.25,9.806,56.518,91.011
-all,line_vehicle_road,12504,484,35648.28,9.146,61.044,94.074
-all,ridge21,12504,484,48602.29,15.698,44.722,75.488
-all,ridge28,12504,484,46459.9,14.699,46.761,78.295
+segment,method,rows,directions,mae_won,mape_pct,within10_pct,within20_pct
+all,median_vehicle,164989,5525,104372.33,31.333,23.149,43.242
+all,line_vehicle_straight,164989,5525,39124.95,10.274,54.775,89.459
+all,line_vehicle_road,164989,5525,33164.29,8.634,62.627,95.33
+all,ridge21,164989,5525,46681.59,14.638,48.807,78.242
+all,ridge28,164989,5525,49923.14,15.526,45.174,75.917
+all,ridge25,164989,5525,47631.71,15.327,48.426,77.417

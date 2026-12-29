@@ -49,8 +49,8 @@ table{border-collapse:collapse;width:100%;font-size:28px;text-align:center}th{co
 .data{top:235px}.bigcount{justify-content:flex-start;gap:70px}
 .bigcount b{font-size:104px;letter-spacing:-.065em;line-height:1.15}.bigcount small{display:inline;font-size:36px;margin-left:14px;color:var(--gray)}.bigcount div{font-weight:560;font-size:26px;color:var(--gray)}
 .basis,.legend{display:flex}.basis{height:57px;gap:3px;margin:34px 0 22px}
-.basis i:first-child,.legend span:first-child i,.fares>div:nth-child(2) i{background:var(--teal)}.basis i:nth-child(2),.legend span:nth-child(2) i{background:#e9864c}.basis i:last-child,.legend span:last-child i{background:#a4bac9}
-.basis i:first-child{flex:12504}.basis i:nth-child(2){flex:20378}.basis i:last-child{flex:117895}
+.basis i:first-child,.legend span:first-child i,.fares>div:nth-child(2) i{background:var(--teal)}.basis i:nth-child(2),.legend span:nth-child(2) i{background:#e9864c}.basis i:last-child,.legend span:last-child i{background:#e9864c}
+.basis i:first-child{flex:142677}.basis i:last-child{flex:22312;background:#e9864c}
 .legend{justify-content:space-between;align-items:center;font-size:25px}.legend i,.mixrow i{display:inline-block;width:19px;height:19px;margin-right:13px}.legend b{margin-left:10px}
 .notes{margin-top:50px;padding-top:27px;border-top:2px solid var(--line);display:grid;grid-template-columns:1fr 1fr;gap:40px}.notes b{display:block;font-size:29px;color:var(--ink);margin-bottom:7px}
 .fare{display:grid;grid-template-columns:604px 1fr;gap:80px;align-items:center}
@@ -167,3 +167,5 @@ table{border-collapse:collapse;width:100%;font-size:28px;text-align:center}th{co
 
 #demoPics.solo{grid-template-columns:1fr}.solo figcaption{text-align:center}.rates>div .won{grid-column:2/4;font-size:32px}.rates>div .won+span{display:none}
 #evidence details{margin:18px 0}#evidence summary{font-weight:680;color:#006e5d;cursor:pointer}#evidence p{white-space:pre-line}
+#slides>section:nth-child(7) .rates>div:not(.thead){padding:11px 0 23px;font-size:26px}
+#slides>section:nth-child(7) .rates .won{font-size:30px}.data .notes p{font-size:26px}

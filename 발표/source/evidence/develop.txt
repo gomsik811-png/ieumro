@@ -79,6 +79,6 @@ test_ties_use_distance_then_driver_id (test_scoring.ScoringTests.test_ties_use_d
 test_shared_slots (test_slots.SlotTests.test_shared_slots) ... ok
 
 ----------------------------------------------------------------------
-Ran 79 tests in 18.940s
+Ran 79 tests in 1.224s
 
 OK

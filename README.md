@@ -6,8 +6,8 @@
 
 [발표 열기](https://gomsik811-png.github.io/ieumro/presentation/) · [시연 선택](https://gomsik811-png.github.io/ieumro/presentation/#s18) · [WBS](https://gomsik811-png.github.io/ieumro/presentation/#s20)
 
-팀 통합본 [0c0fe5b](https://github.com/gomsik811-png/ieumro/commit/0c0fe5b)과 김명현의 혼적 검토본 [5ec2277](https://github.com/gomsik811-png/ieumro/commit/5ec2277)을 구분했습니다.
-시연은 실제 웹과 격리 시험 DB를 연결한 화면 기록을 재생하며, 새로운 배차나 결제를 만들지 않습니다.
+팀 통합본 [ed82aa4](https://github.com/gomsik811-png/ieumro/commit/ed82aa4)과 김명현의 혼적 검토본 [5ec2277](https://github.com/gomsik811-png/ieumro/commit/5ec2277)을 구분했습니다.
+시연은 12월 28일에 실제 웹과 격리 시험 DB를 연결한 화면 기록을 재생하며, 새로운 배차나 결제를 만들지 않습니다.
 
 | 구간 | 자료 |
 | --- | --- |
@@ -26,15 +26,15 @@ Home과 End로 처음과 마지막 장에 이동합니다.
 ## 원본과 재현 자료
 
 - [본편](발표/source/deck.html) · [시연 화면](발표/source/ui/) · [장 이동 및 시연](발표/source/deck.js) · [실행 기록](발표/source/evidence/) · [결과서](발표/source/evidence.html)
-- [추천 모델](https://github.com/gomsik811-png/ieumro/blob/0c0fe5b/model/experiment.py) · [시간 변수 실험](https://github.com/gomsik811-png/ieumro/tree/0c0fe5b/docs/evidence/db-v05-20261222) · [혼적 통합 시험](https://github.com/gomsik811-png/ieumro/blob/5ec2277/docs/협업/명현_혼적_최종확정_20261228.md)
+- [추천 모델](https://github.com/gomsik811-png/ieumro/blob/ed82aa4/model/experiment.py) · [시간 변수 실험](https://github.com/gomsik811-png/ieumro/tree/ed82aa4/docs/evidence/db-v05-20261222) · [혼적 통합 시험](https://github.com/gomsik811-png/ieumro/blob/5ec2277/docs/협업/명현_혼적_최종확정_20261228.md)
 - [운임 비교 코드](발표/source/evidence/fare_eval.py) · [평균 오차](발표/source/evidence/fare-summary.csv) · [지도 출처](발표/source/map-source.txt) · [폰트 라이선스](발표/source/OFL.txt)
 - [12월 22일 배포본](https://github.com/gomsik811-png/ieumro/blob/5a423ba/presentation/index.html) · [12월 15일 원본](https://github.com/gomsik811-png/ieumro/tree/3b73c3c/발표)
 
 기사 응답은 합성 자료이고 운임은 카고링크 2026년 11월 시장 예상값입니다.
 회원 정보와 운임 원본 파일은 포함하지 않았습니다.
-승민의 입력 파일을 가진 팀원은 NumPy 2.3.5와 pandas 3.0.1을 사용해 다음 명령으로 5개 방식을 비교할 수 있습니다.
+승민의 입력 파일을 가진 팀원은 NumPy 2.3.5와 pandas 3.0.1을 사용해 다음 명령으로 6개 방식을 비교할 수 있습니다.
 
-    python 발표/source/evidence/fare_eval.py APC_EDA_전처리_전체.zip --output report
+    python 발표/source/evidence/fare_eval.py APC_EDA_최종_202611.zip --output report
 
 ## 빌드와 배포
 

@@ -1,0 +1,108 @@
+{
+  "stats": {
+    "road_keys": 27625,
+    "last_fare": "2026-12-28T11:32:43+00:00",
+    "month": "2026-11",
+    "raw": 164989,
+    "all5": 5525,
+    "ok_keys": 27625,
+    "route_directions": 5525,
+    "last_route": "2026-12-28T20:59:18+09:00",
+    "valid": 164989,
+    "excluded": 0,
+    "directions": 5525,
+    "pairs": 2763,
+    "sites": 77,
+    "combos": 32,
+    "road_rows": 164989,
+    "matched": 5525,
+    "zero": 11712,
+    "states": {
+      "사용가능": 164989
+    },
+    "compared": 82437,
+    "gap": 5.5,
+    "gap_won": 19000,
+    "flags": 2035,
+    "cold_pairs": 5524,
+    "cold_equal": 5374,
+    "matched_keys": 22030,
+    "supplement": 22312,
+    "supplement_ok": 22312,
+    "nominal_missing": 212
+  },
+  "files": {
+    "fares_clean.csv": {
+      "bytes_identical": true,
+      "size": 86482133
+    },
+    "road_ready.csv": {
+      "bytes_identical": true,
+      "size": 86482133
+    },
+    "tables/centers.csv": {
+      "bytes_identical": true,
+      "size": 9395
+    },
+    "tables/class_profile.csv": {
+      "bytes_identical": true,
+      "size": 322
+    },
+    "tables/correlations.csv": {
+      "bytes_identical": true,
+      "size": 1657
+    },
+    "tables/coverage.csv": {
+      "bytes_identical": true,
+      "size": 503
+    },
+    "tables/mapping_audit.csv": {
+      "bytes_identical": true,
+      "size": 4800705
+    },
+    "tables/mapping_summary.csv": {
+      "bytes_identical": true,
+      "size": 347
+    },
+    "tables/origin.csv": {
+      "bytes_identical": true,
+      "size": 969
+    },
+    "tables/outliers.csv": {
+      "bytes_identical": true,
+      "size": 339922
+    },
+    "tables/premiums.csv": {
+      "bytes_identical": true,
+      "size": 401
+    },
+    "tables/region_1t.csv": {
+      "bytes_identical": true,
+      "size": 34024
+    },
+    "tables/rejected.csv": {
+      "bytes_identical": true,
+      "size": 506
+    },
+    "tables/road.csv": {
+      "bytes_identical": true,
+      "size": 22271
+    },
+    "tables/road_review.csv": {
+      "bytes_identical": true,
+      "size": 141
+    },
+    "tables/roundtrip.csv": {
+      "bytes_identical": true,
+      "size": 1345
+    },
+    "tables/straight.csv": {
+      "bytes_identical": true,
+      "size": 21210
+    },
+    "tables/vehicle.csv": {
+      "bytes_identical": true,
+      "size": 2516
+    }
+  }
+}
