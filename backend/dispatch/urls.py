@@ -30,6 +30,7 @@ urlpatterns = [
     path("hubs/", v.HubListView.as_view()),
     path("cargo-categories/", v.CargoCategoryListView.as_view()),
     path("requests/", v.RequestListView.as_view()),
+    path("requests/fare/compare/", v.FareCompareView.as_view()),
     path("requests/fare/preview/", v.FarePreviewView.as_view()),
     path("requests/slots/preview/", v.RequestSlotsPreviewView.as_view()),
     path("requests/<str:request_id>/", v.RequestDetailView.as_view()),

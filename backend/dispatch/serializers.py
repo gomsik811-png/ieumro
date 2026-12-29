@@ -237,6 +237,30 @@ class FarePreviewInputSerializer(serializers.Serializer):
         return data
 
 
+class FareCompareInputSerializer(serializers.Serializer):
+    request = RequestCreateSerializer()
+    body_type = serializers.CharField(max_length=32)
+    tonnage_class = serializers.CharField(max_length=32)
+    custom_fare_krw = serializers.IntegerField(min_value=0, max_value=1_000_000_000, required=False)
+
+    def validate(self, data):
+        raw = self.initial_data
+        allowed = self.fields["request"].fields.keys() - {"submission_id"}
+        if set(raw) - self.fields.keys() or set(raw["request"]) - allowed:
+            raise serializers.ValidationError("등록 번호나 계산된 값은 비교에 보낼 수 없습니다.")
+        if data["request"]["dispatch_mode"] != "AUTO":
+            raise serializers.ValidationError("자동 추천만 비교할 수 있습니다.")
+        draft = data["request"]
+        quote = FarePreviewInputSerializer(data={
+            **{key: draft[key] for key in ("origin_hub_id", "destination_hub_id", "required_type", "weight_kg")},
+            "category_code": draft["cargo"]["category_id"],
+            "body_type": data["body_type"],
+            "tonnage_class": data["tonnage_class"],
+        })
+        quote.is_valid(raise_exception=True)
+        return {**data, "quote": quote.validated_data}
+
+
 class FarePreviewSerializer(serializers.Serializer):
     status = serializers.CharField()
     estimate_krw = serializers.IntegerField(allow_null=True)
@@ -266,6 +290,18 @@ class SlotSerializer(serializers.Serializer):
     reason_codes = serializers.ListField(
         child=serializers.CharField(), help_text="0명일 때 가장 많이 걸린 이유. 동률이면 정해진 순서로 하나"
     )
+
+
+class FareScenarioSerializer(serializers.Serializer):
+    source = serializers.ChoiceField(choices=["CURRENT", "MODEL", "CUSTOM"])
+    fare_krw = serializers.IntegerField()
+    slots = SlotSerializer(many=True)
+
+
+class FareCompareSerializer(serializers.Serializer):
+    evaluated_at = serializers.DateTimeField()
+    fare_preview = FarePreviewSerializer()
+    scenarios = FareScenarioSerializer(many=True, help_text="현재·참고·추가 운임 순서로 같은 금액은 한 번만 표시")
 
 
 class UnregisteredSlotsSerializer(serializers.Serializer):
@@ -495,7 +531,17 @@ class AddOnSegmentSerializer(serializers.Serializer):
     after_weight_kg = serializers.IntegerField(help_text="이 화물까지 실은 무게")
 
 
+class OperatingCostsSerializer(serializers.Serializer):
+    fuel_krw = serializers.IntegerField()
+    toll_krw = serializers.IntegerField()
+    other_krw = serializers.IntegerField()
+
+
 class AddOnSerializer(serializers.Serializer):
+    operating_costs = OperatingCostsSerializer(allow_null=True, help_text="예상 운행 비용의 구성. 다시 차감하지 않는다")
+    cost_source = serializers.CharField()
+    cost_calculated_at = serializers.DateTimeField(allow_null=True)
+    empty_delta_min = serializers.IntegerField(allow_null=True, help_text="제안 후 공차 주행 분 − 기존 공차 주행 분")
     trip_id = serializers.CharField()
     additional_profit_krw = serializers.IntegerField(help_text="추가 순수익 = 운임 - 예상 운행 비용")
     additional_cost_krw = serializers.IntegerField(help_text="예상 운행 비용. 화주가 승인하는 추가 비용과 다르다")

@@ -1005,6 +1005,21 @@ class FarePreviewView(APIView):
         return Response(s.FarePreviewSerializer(model_fares.preview(data)).data)
 
 
+class FareCompareView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="같은 기사와 시각으로 운임별 추천 결과 비교",
+                   request=s.FareCompareInputSerializer,
+                   responses={200: s.FareCompareSerializer, **errors({
+                       400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS",
+                       503: "LOOKUP_UNAVAILABLE",
+                   })})
+    def post(self, request):
+        data = parse(s.FareCompareInputSerializer, request)
+        check_hubs(data["request"])
+        return Response(s.FareCompareSerializer(recommend.compare_fares(data)).data)
+
+
 class RequestSlotsPreviewView(APIView):
     permission_classes = [IsShipper]
 
