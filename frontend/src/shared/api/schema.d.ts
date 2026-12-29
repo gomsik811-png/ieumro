@@ -661,6 +661,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/fare/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 차량 조건과 서버 구간 거리로 시장 예상 운임 비교 */
+        post: operations["requests_fare_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/slots/preview/": {
         parameters: {
             query?: never;
@@ -1001,6 +1018,17 @@ export interface components {
          * @enum {string}
          */
         DispatchModeEnum: "DIRECT" | "AUTO";
+        DriverRanking: {
+            source: components["schemas"]["SourceEnum"];
+            model_version: string | null;
+            /**
+             * Format: double
+             * @description 먼저 공개되는 등급의 1순위 추천 지수. 실제 수락률과 구분
+             */
+            score: number | null;
+            reasons: string[];
+            fallback_reason: string | null;
+        };
         /** @description 기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다. */
         DriverVehicle: {
             readonly vehicle_id: string;
@@ -1074,6 +1102,31 @@ export interface components {
          * @enum {string}
          */
         FareItemDecideStatusEnum: "APPROVED" | "REJECTED";
+        FarePreview: {
+            status: string;
+            estimate_krw: number | null;
+            /** @description 지역을 분리해 검증한 평균 절대 오차(원) */
+            mae_krw: number | null;
+            /** @description 차량별 평균 절대 오차를 산출한 검증 표본 수 */
+            sample_count: number;
+            vehicle_label: string | null;
+            model_version: string;
+            price_month: string;
+            message: string;
+            /** Format: double */
+            route_km: number | null;
+            /** @description DEMO는 시연 구간 거리, PENDING은 경로 확인 대기 */
+            distance_source: string;
+        };
+        FarePreviewInput: {
+            origin_hub_id: string;
+            destination_hub_id: string;
+            required_type: components["schemas"]["VehicleTypeEnum"];
+            weight_kg: number;
+            category_code?: string | null;
+            body_type: string;
+            tonnage_class: string;
+        };
         Fit: {
             /**
              * Format: date-time
@@ -1616,6 +1669,7 @@ export interface components {
             phone?: string;
         };
         Slot: {
+            ranking?: components["schemas"]["DriverRanking"];
             /** Format: date-time */
             pickup_at: string;
             /** Format: date-time */
@@ -1640,6 +1694,13 @@ export interface components {
             request_id: string;
             revision: number;
         };
+        /**
+         * @description * `MODEL` - MODEL
+         *     * `SCORE` - SCORE
+         *     * `DISTANCE` - DISTANCE
+         * @enum {string}
+         */
+        SourceEnum: "MODEL" | "SCORE" | "DISTANCE";
         Status: {
             status: components["schemas"]["StatusStatusEnum"];
         };
@@ -3309,6 +3370,38 @@ export interface operations {
             };
             /** @description LOOKUP_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_fare_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FarePreviewInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FarePreview"];
+                };
+            };
+            /** @description INVALID_INPUT, INVALID_HUB */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

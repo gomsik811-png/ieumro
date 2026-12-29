@@ -216,7 +216,50 @@ class SigningSerializer(serializers.Serializer):
     signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
 
 
+class FarePreviewInputSerializer(serializers.Serializer):
+    origin_hub_id = serializers.CharField(max_length=100)
+    destination_hub_id = serializers.CharField(max_length=100)
+    required_type = serializers.ChoiceField(VEHICLE_TYPES)
+    weight_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
+    category_code = serializers.CharField(max_length=50, required=False, allow_null=True, allow_blank=True)
+    body_type = serializers.CharField(max_length=32)
+    tonnage_class = serializers.CharField(max_length=32)
+
+    def validate(self, data):
+        if set(self.initial_data) - self.fields.keys():
+            raise serializers.ValidationError("운임 조회에 필요한 항목만 보내 주세요.")
+        if not BodyType.objects.filter(pk=data["body_type"], active=True).exists():
+            raise serializers.ValidationError({"body_type": "비교할 적재함을 선택해 주세요."})
+        if not TonnageClass.objects.filter(pk=data["tonnage_class"], active=True).exists():
+            raise serializers.ValidationError({"tonnage_class": "비교할 차량 톤급을 선택해 주세요."})
+        if data.get("category_code") and not CargoCategory.objects.filter(pk=data["category_code"], active=True).exists():
+            raise serializers.ValidationError({"category_code": "화물 종류를 확인해 주세요."})
+        return data
+
+
+class FarePreviewSerializer(serializers.Serializer):
+    status = serializers.CharField()
+    estimate_krw = serializers.IntegerField(allow_null=True)
+    mae_krw = serializers.IntegerField(allow_null=True, help_text="지역을 분리해 검증한 평균 절대 오차(원)")
+    sample_count = serializers.IntegerField(help_text="차량별 평균 절대 오차를 산출한 검증 표본 수")
+    vehicle_label = serializers.CharField(allow_null=True)
+    model_version = serializers.CharField()
+    price_month = serializers.CharField()
+    message = serializers.CharField()
+    route_km = serializers.FloatField(allow_null=True)
+    distance_source = serializers.CharField(help_text="DEMO는 시연 구간 거리, PENDING은 경로 확인 대기")
+
+
+class DriverRankingSerializer(serializers.Serializer):
+    source = serializers.ChoiceField(choices=["MODEL", "SCORE", "DISTANCE"])
+    model_version = serializers.CharField(allow_null=True)
+    score = serializers.FloatField(allow_null=True, help_text="먼저 공개되는 등급의 1순위 추천 지수. 실제 수락률과 구분")
+    reasons = serializers.ListField(child=serializers.CharField())
+    fallback_reason = serializers.CharField(allow_null=True)
+
+
 class SlotSerializer(serializers.Serializer):
+    ranking = DriverRankingSerializer(required=False)
     pickup_at = serializers.DateTimeField()
     expected_unload_at = serializers.DateTimeField()
     eligible_count = serializers.IntegerField(help_text="받을 수 있는 기사 수")

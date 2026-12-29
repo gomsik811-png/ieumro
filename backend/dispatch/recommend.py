@@ -184,6 +184,8 @@ def _compare(revision):
             "request": request_payload(revision),
         },
         snapshot_lookup(*shifts_for(revision, now)),
+        route_km=revision.route_km,
+        driver_ranking=settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO",
     )
     return shipper_preview(comparison)
 
