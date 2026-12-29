@@ -1,11 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useConnection } from '@/features/connection'
-import { splitSchedules, useAvailability, useDeleteAvailability, vehiclesOf } from '@/features/availability'
+import { splitSchedules, useAvailability, useDeleteAvailability } from '@/features/availability'
 import { useHubs } from '@/features/requests'
 import { useLogout, useMe } from '@/features/session'
+import { codeName, useVehicleCodes, useVehicles } from '@/features/vehicles'
 import { serverNow } from '@/shared/api/clock'
-import type { Availability, Hub, Vehicle } from '@/shared/api/types'
+import type { Availability, Hub, MyVehicle, VehicleCodes } from '@/shared/api/types'
 import { clock, day, duration, kg, km, vehicleType } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -25,7 +26,8 @@ export function MyInfoPage() {
   const hubs = useHubs()
   const logout = useLogout()
   const { upcoming, past } = splitSchedules(rows.data ?? [], serverNow())
-  const vehicles = vehiclesOf(rows.data ?? [])
+  const vehicles = useVehicles()
+  const codes = useVehicleCodes()
 
   return (
     <DriverPage title="내 정보">
@@ -46,12 +48,17 @@ export function MyInfoPage() {
         )}
       </Card>
 
-      <Card title="내 차량">
-        {rows.data && vehicles.length === 0 && (
-          <p className="text-[15px] text-sub">운행 일정을 등록할 때 차량도 함께 등록됩니다.</p>
+      <Card
+        title="내 차량"
+        action={<Button asChild size="sm" variant="outline"><Link to="/driver/me/vehicles/new">차량 추가</Link></Button>}
+      >
+        {vehicles.isPending && <Loading rows={1} />}
+        {vehicles.isError && !vehicles.data && <LoadFailed message={vehicles.error.message} onRetry={() => void vehicles.refetch()} />}
+        {vehicles.data?.length === 0 && (
+          <p className="text-[15px] text-sub">운송에 쓸 차량을 등록해 주세요. 여러 대를 등록할 수 있습니다.</p>
         )}
         <ul className="grid gap-2">
-          {vehicles.map((vehicle) => <VehicleItem key={vehicle.plate_no} vehicle={vehicle} />)}
+          {vehicles.data?.map((vehicle) => <VehicleItem key={vehicle.vehicle_id} vehicle={vehicle} codes={codes.data} />)}
         </ul>
       </Card>
 
@@ -96,16 +103,32 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
   )
 }
 
-function VehicleItem({ vehicle }: { vehicle: Vehicle }) {
+function VehicleItem({ vehicle, codes }: { vehicle: MyVehicle; codes?: VehicleCodes }) {
   const bay = [vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m]
   const volume = vehicle.capacity_volume_m3
+  const facts = [
+    codeName(codes?.body_types, vehicle.body_type),
+    codeName(codes?.tonnage_classes, vehicle.tonnage_class),
+    vehicleType(vehicle.vehicle_type),
+    kg(vehicle.capacity_kg),
+    volume ? `${Number(volume).toLocaleString('ko-KR')}m³` : '적재 부피 미등록',
+  ]
   return (
     <li className="rounded-lg border border-road-line p-3">
-      <p className="font-bold">{vehicle.plate_no}</p>
-      <p className="text-[15px] text-sub">
-        {vehicleType(vehicle.vehicle_type)} · {kg(vehicle.capacity_kg)}
-        {volume ? ` · ${Number(volume).toLocaleString('ko-KR')}m³` : ' · 적재 부피 미등록'}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold">{vehicle.plate_no}</p>
+        <Link
+          to={`/driver/me/vehicles/${encodeURIComponent(vehicle.vehicle_id)}`}
+          aria-label={`${vehicle.plate_no} 수정`}
+          className="-my-2 inline-flex min-h-11 min-w-11 items-center justify-end text-[15px] font-semibold text-sign"
+        >
+          수정
+        </Link>
+      </div>
+      <p className="text-[15px] text-sub">{facts.filter(Boolean).join(' · ')}</p>
+      {(!vehicle.body_type || !vehicle.tonnage_class) && (
+        <p className="text-sm text-sub">적재함 형태와 톤급이 비어 있습니다. 수정에서 골라 주세요.</p>
+      )}
       {bay.every(Boolean) && (
         <p className="text-sm text-sub">적재함 {bay.map((side) => Number(side).toLocaleString('ko-KR')).join(' × ')}m</p>
       )}

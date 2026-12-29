@@ -407,6 +407,47 @@ export interface paths {
         patch: operations["driver_me_partial_update"];
         trace?: never;
     };
+    "/api/driver/vehicles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 내 차량 목록 */
+        get: operations["driver_vehicles_list"];
+        put?: never;
+        /**
+         * 차량 등록
+         * @description 이미 있는 차량번호면 누구의 차량이든 VEHICLE_MISMATCH입니다. 내 차량이면 수정을 씁니다.
+         */
+        post: operations["driver_vehicles_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/driver/vehicles/{vehicle_id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 차량 수정
+         * @description 바꿀 값만 보냅니다. 끝나지 않은 배차에 쓰는 차량은 VEHICLE_IN_USE로 막고, 받은 추천 콜은 새 조건으로 다시 검사합니다.
+         */
+        patch: operations["driver_vehicles_partial_update"];
+        trace?: never;
+    };
     "/api/fare-items/{fare_item_id}/decide/": {
         parameters: {
             query?: never;
@@ -470,7 +511,7 @@ export interface paths {
         };
         /**
          * 추천 콜 목록
-         * @description 나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. 점수와 등급은 보내지 않습니다.
+         * @description 나에게 공개되어 응답할 수 있는 콜이 점수순으로 오고, 그 뒤에 최근 10분 안에 마감된 콜이 옵니다. 점수와 등급은 보내지 않습니다. trip_id를 보내면 그 운행에 함께 실을 수 있는 혼적 제안만 추가 순수익이 큰 순서로 옵니다.
          */
         get: operations["offers_list"];
         put?: never;
@@ -491,7 +532,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 추천 콜 수락·거절
+         * 추천 콜과 혼적 제안 수락·거절
          * @description 먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.
          */
         post: operations["offers_respond_create"];
@@ -613,10 +654,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trips/{trip_id}/add-ons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 함께 실을 화물 찾기
+         * @description 상차를 시작하지 않은 내 운행에, 이미 들르기로 한 곳에서 싣고 내릴 수 있는 화물을 찾아 제안을 만듭니다. 앞서 찾은 제안은 마감됩니다. 결과는 GET /api/offers/?trip_id=로 봅니다.
+         */
+        post: operations["trips_add_ons_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicle-codes/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 적재함 형태와 톤급 목록 */
+        get: operations["vehicle_codes_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddOn: {
+            trip_id: string;
+            /** @description 추가 순수익 = 운임 - 예상 운행 비용 */
+            additional_profit_krw: number;
+            /** @description 예상 운행 비용. 화주가 승인하는 추가 비용과 다르다 */
+            additional_cost_krw: number;
+            /** @description 운행이 끝나는 시각이 늦어지는 시간 */
+            detour_min: number;
+            /** @description 함께 실은 뒤 기존 화물의 배송 마감까지 남는 가장 짧은 시간 */
+            delivery_slack_min: number;
+            /**
+             * Format: date-time
+             * @description 이 화물의 예상 상차 시작 시각
+             */
+            load_at: string;
+            /**
+             * Format: date-time
+             * @description 함께 실었을 때 운행이 끝나는 시각
+             */
+            trip_ends_at: string;
+            /** @description 구간별 실은 무게. 방문 순서 */
+            segments: components["schemas"]["AddOnSegment"][];
+        };
+        AddOnResult: {
+            trip_id: string;
+            /** @description 지금 받을 수 있는 혼적 제안 수. 내용은 GET /offers/?trip_id=로 본다 */
+            offer_count: number;
+        };
+        AddOnSearch: {
+            /** @description 화면이 만든 번호. 같은 번호로 다시 보내면 다시 찾지 않는다. 처음에 검사할 요청이 없었으면 다시 찾는다 */
+            submission_id?: string;
+        };
+        AddOnSegment: {
+            from_hub: string;
+            to_hub: string;
+            /** @description 지금 실을 무게 */
+            before_weight_kg: number;
+            /** @description 이 화물까지 실은 무게 */
+            after_weight_kg: number;
+        };
         Assignment: {
             assignment_id: string;
             /** @description PENDING_SIGN, SIGNED */
@@ -740,6 +858,11 @@ export interface components {
              */
             fare_per_km: number | null;
             allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일. 화주가 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
             can_accept: boolean;
             reasons: components["schemas"]["Reason"][];
             /** @description 이 구간의 운행 정보가 없으면 null */
@@ -758,6 +881,10 @@ export interface components {
             /** @description 목록에서 묶어 보여 줄 이름 */
             group_name: string | null;
         };
+        Code: {
+            code: string;
+            name: string;
+        };
         Contract: {
             contract_id: string;
             version: number;
@@ -766,9 +893,83 @@ export interface components {
             contract_fare_krw: number;
             /** @description 서명할 때 그대로 보낸다 */
             content_sha256: string;
+            /**
+             * Format: date
+             * @description 지급 예정일. 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
+            /**
+             * Format: date-time
+             * @description 계약서를 만든 시각
+             */
+            created_at: string;
             readonly signed_roles: string[];
+            /** @description 서명한 쪽과 시각. 서명한 순서 */
+            readonly signatures: components["schemas"]["Signature"][];
             /** @description 수락 시점의 조건 사본 */
-            terms: unknown;
+            terms: components["schemas"]["ContractTerms"];
+        };
+        ContractCargo: {
+            /** @description 품명 */
+            category: string | null;
+            /** @description 화물 종류의 이름 */
+            category_name?: string | null;
+            quantity: number | null;
+            weight_kg: number;
+            /** Format: double */
+            volume_m3: number | null;
+            /** Format: double */
+            length_m: number | null;
+            /** Format: double */
+            width_m: number | null;
+            /** Format: double */
+            height_m: number | null;
+        };
+        ContractPlace: {
+            name: string;
+            address: string;
+        };
+        ContractShipper: {
+            name: string | null;
+            phone: string | null;
+            contact_name: string | null;
+        };
+        /**
+         * @description 계약 조건의 형식. SQL의 contract_terms()가 만든 값을 그대로 보내므로 API 문서에만 쓴다.
+         *
+         *     필수가 아닌 값은 0017 전에 만든 계약서에 없다.
+         */
+        ContractTerms: {
+            request_id: string;
+            request_revision: number;
+            shipper: components["schemas"]["ContractShipper"];
+            /** @description 화물적재요청자. 따로 적지 않았으면 화주 */
+            loading_requester: components["schemas"]["Party"];
+            driver: components["schemas"]["Party"];
+            vehicle: components["schemas"]["ContractVehicle"];
+            cargo: components["schemas"]["ContractCargo"][];
+            origin: components["schemas"]["ContractPlace"];
+            destination: components["schemas"]["ContractPlace"];
+            /** Format: date-time */
+            pickup_at: string;
+            /** Format: date-time */
+            pickup_latest_at: string;
+            /** Format: date-time */
+            expected_dropoff_at: string;
+            /** Format: date-time */
+            delivery_deadline_at: string | null;
+            allow_consolidation: boolean;
+            fare_krw: number;
+            extra_cost_rule: string;
+        };
+        ContractVehicle: {
+            plate_no: string | null;
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            /** @description 적재함 형태의 이름. 예: 윙바디 */
+            body_type: string | null;
+            /** @description 톤급의 이름. 예: 3.5톤 */
+            tonnage_class?: string | null;
+            capacity_kg: number;
         };
         /**
          * @description * `DIRECT` - 직접 배차
@@ -776,6 +977,47 @@ export interface components {
          * @enum {string}
          */
         DispatchModeEnum: "DIRECT" | "AUTO";
+        /** @description 기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다. */
+        DriverVehicle: {
+            readonly vehicle_id: string;
+            plate_no: string;
+            vehicle_type: components["schemas"]["VehicleTypeEnum"];
+            capacity_kg: number;
+            /**
+             * Format: decimal
+             * @description 적재 부피. 비어 있으면 부피를 입력한 화물을 받을 수 없다
+             */
+            capacity_volume_m3?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 길이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_length_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 너비(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 높이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_height_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 너비(m). 두 값을 함께 보낸다
+             */
+            door_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 높이(m). 두 값을 함께 보낸다
+             */
+            door_height_m?: string | null;
+            /** @description 적재함 형태 코드. 고르지 않은 차량은 null */
+            body_type: string | null;
+            /** @description 톤급 코드. 고르지 않은 차량은 null */
+            tonnage_class: string | null;
+        };
         Error: {
             code: string;
             message: string;
@@ -941,6 +1183,11 @@ export interface components {
              */
             fare_per_km: number | null;
             allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일. 화주가 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
             offer_id: string;
             /** @description PENDING, EXPIRED, CANCELLED */
             response: string;
@@ -952,6 +1199,8 @@ export interface components {
              */
             expires_at: string;
             fit: components["schemas"]["Fit"];
+            /** @description 혼적 제안에만 있다 */
+            add_on?: components["schemas"]["AddOn"];
         };
         OfferResult: components["schemas"]["Assignment"] | components["schemas"]["Rejected"];
         Offering: {
@@ -1005,6 +1254,15 @@ export interface components {
              */
             fare_per_km: number | null;
             allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일. 화주가 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
+        };
+        Party: {
+            name: string | null;
+            phone: string | null;
         };
         /** @description 바꿀 값만 보낸다. 추천 이력이 일정과 차량을 함께 가리키므로 차량은 바꾸지 않는다. */
         PatchedAvailabilityUpdate: {
@@ -1030,6 +1288,47 @@ export interface components {
             display_name?: string;
             /** @description null이면 지운다 */
             contact_phone?: string | null;
+        };
+        /** @description 기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다. */
+        PatchedDriverVehicle: {
+            readonly vehicle_id?: string;
+            plate_no?: string;
+            vehicle_type?: components["schemas"]["VehicleTypeEnum"];
+            capacity_kg?: number;
+            /**
+             * Format: decimal
+             * @description 적재 부피. 비어 있으면 부피를 입력한 화물을 받을 수 없다
+             */
+            capacity_volume_m3?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 길이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_length_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 너비(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 안쪽의 높이(m). 세 값을 함께 보낸다
+             */
+            cargo_bay_height_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 너비(m). 두 값을 함께 보낸다
+             */
+            door_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 높이(m). 두 값을 함께 보낸다
+             */
+            door_height_m?: string | null;
+            /** @description 적재함 형태 코드. 고르지 않은 차량은 null */
+            body_type?: string | null;
+            /** @description 톤급 코드. 고르지 않은 차량은 null */
+            tonnage_class?: string | null;
         };
         Payment: {
             payment_id: string;
@@ -1126,6 +1425,11 @@ export interface components {
              */
             fare_per_km: number | null;
             allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일. 화주가 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
             /** @description 배차 전이면 null */
             assignment: components["schemas"]["Signing"] | null;
             /** @description 기사를 찾는 중(OFFERING)일 때만 */
@@ -1187,6 +1491,15 @@ export interface components {
             dispatch_mode: components["schemas"]["DispatchModeEnum"];
             /** @default false */
             allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일(YYYY-MM-DD). 기사가 수락하기 전에 보이고 계약서에 들어간다
+             */
+            payment_due_on?: string | null;
+            /** @description 화물적재요청자. 화주와 다를 때만 보낸다 */
+            loading_requester_name?: string | null;
+            /** @description 화물적재요청자의 연락처. 이름과 함께 보낸다 */
+            loading_requester_phone?: string | null;
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
         };
@@ -1232,6 +1545,11 @@ export interface components {
         };
         Sign: {
             content_sha256: string;
+        };
+        Signature: {
+            role: components["schemas"]["RoleEnum"];
+            /** Format: date-time */
+            signed_at: string;
         };
         Signing: {
             assignment_id: string;
@@ -1339,6 +1657,22 @@ export interface components {
              * @description 적재함 안쪽의 높이(m). 세 값을 함께 보낸다
              */
             cargo_bay_height_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 너비(m). 두 값을 함께 보낸다
+             */
+            door_width_m?: string | null;
+            /**
+             * Format: decimal
+             * @description 적재함 문의 높이(m). 두 값을 함께 보낸다
+             */
+            door_height_m?: string | null;
+        };
+        VehicleCodes: {
+            /** @description 적재함 형태. 화면에 보여 줄 순서 */
+            body_types: components["schemas"]["Code"][];
+            /** @description 톤급. 작은 차부터 */
+            tonnage_classes: components["schemas"]["Code"][];
         };
         /**
          * @description * `DRY` - 일반
@@ -1393,6 +1727,15 @@ export interface operations {
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     assignments_contract_retrieve: {
@@ -1412,6 +1755,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Contract"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1439,6 +1791,25 @@ export interface operations {
                     "application/json": components["schemas"]["Contract"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_CONTRACT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1480,6 +1851,25 @@ export interface operations {
                     "application/json": components["schemas"]["FareItem"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CONTRACT_NOT_SIGNED, SETTLED, PAYMENT_IN_PROGRESS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1529,6 +1919,25 @@ export interface operations {
                     "application/json": components["schemas"]["Payment"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_COMPLETED, FARE_ITEM_PENDING, AMOUNT_CHANGED, PAYMENT_IN_PROGRESS, SETTLED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1570,6 +1979,7 @@ export interface operations {
                     "application/json": components["schemas"]["Proof"];
                 };
             };
+            /** @description INVALID_INPUT, INVALID_IMAGE, FILE_TOO_LARGE */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1578,6 +1988,16 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_COMPLETED, TOO_MANY_PROOFS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1608,6 +2028,15 @@ export interface operations {
                     "image/jpeg": string;
                 };
             };
+            /** @description ASSIGNMENT_NOT_FOUND, PROOF_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     assignments_settlement_retrieve: {
@@ -1627,6 +2056,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settlement"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1654,6 +2092,25 @@ export interface operations {
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1685,6 +2142,24 @@ export interface operations {
                     "application/json": components["schemas"]["TokenObtainPair"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NO_ACTIVE_ACCOUNT */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     auth_logout_create: {
@@ -1707,6 +2182,15 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description INVALID_INPUT, INVALID_TOKEN: 만료됐거나 내 것이 아닌 토큰 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     auth_refresh_create: {
@@ -1728,6 +2212,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenRefresh"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TOKEN_NOT_VALID: 만료됐거나 이미 쓴 토큰 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -1753,6 +2255,24 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description USERNAME_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     auth_username_check_retrieve: {
@@ -1774,6 +2294,7 @@ export interface operations {
                     "application/json": components["schemas"]["UsernameCheck"];
                 };
             };
+            /** @description INVALID_INPUT */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -1782,6 +2303,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description THROTTLED */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -1838,6 +2360,25 @@ export interface operations {
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
+            /** @description NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TAKEN, STALE_REQUEST, NOT_DIRECT, OVERLAP */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1923,6 +2464,16 @@ export interface operations {
                     "application/json": components["schemas"]["Availability"];
                 };
             };
+            /** @description INVALID_INPUT, INVALID_HUB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VEHICLE_MISMATCH */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1951,6 +2502,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            /** @description SCHEDULE_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -1959,6 +2511,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description SCHEDULE_IN_USE */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -1992,6 +2545,16 @@ export interface operations {
                     "application/json": components["schemas"]["Availability"];
                 };
             };
+            /** @description INVALID_INPUT, INVALID_HUB */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SCHEDULE_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2000,6 +2563,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description SCHEDULE_IN_USE */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2031,6 +2595,127 @@ export interface operations {
                     "application/json": components["schemas"]["Me"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_vehicles_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverVehicle"][];
+                };
+            };
+        };
+    };
+    driver_vehicles_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DriverVehicle"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverVehicle"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VEHICLE_MISMATCH */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_vehicles_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicle_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedDriverVehicle"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DriverVehicle"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VEHICLE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description VEHICLE_MISMATCH, VEHICLE_IN_USE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     fare_items_decide_create: {
@@ -2056,6 +2741,16 @@ export interface operations {
                     "application/json": components["schemas"]["FareItem"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description FARE_ITEM_NOT_FOUND */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2064,6 +2759,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description ALREADY_DECIDED, SETTLED, PAYMENT_IN_PROGRESS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2114,7 +2810,10 @@ export interface operations {
     };
     offers_list: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 내 운행 번호 */
+                trip_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2127,6 +2826,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferCard"][];
+                };
+            };
+            /** @description TRIP_NOT_FOUND: trip_id를 보냈을 때만 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -2162,7 +2879,44 @@ export interface operations {
                     "application/json": components["schemas"]["Assignment"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_APPROVED: 혼적 제안에서만 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description OFFER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TAKEN, EXPIRED, OVERLAP, OFF_DUTY, INELIGIBLE, REVISED, REQUEST_CANCELLED, REJECTED, ALREADY_ACCEPTED, NOT_OPEN. 혼적 제안은 STALE_ROUTE, TRIP_STARTED, CONSOLIDATION_NOT_ALLOWED, VEHICLE_SIZE_REQUIRED, REVIEW_REQUIRED도 있음 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2220,6 +2974,15 @@ export interface operations {
                     "application/json": components["schemas"]["Request"];
                 };
             };
+            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     requests_retrieve: {
@@ -2241,6 +3004,24 @@ export interface operations {
                     "application/json": components["schemas"]["Request"];
                 };
             };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE: 기사를 찾는 중이거나 보류인 요청에서만 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     requests_cancel_create: {
@@ -2260,6 +3041,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Request"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -2287,6 +3086,25 @@ export interface operations {
                     "application/json": components["schemas"]["Request"];
                 };
             };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_REQUEST, ALREADY_OFFERING, PAUSED_OFFERS, INVALID_PICKUP, REQUEST_LOCKED, NOT_AUTO */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2295,6 +3113,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description LOOKUP_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2324,6 +3143,25 @@ export interface operations {
                     "application/json": components["schemas"]["Slots"];
                 };
             };
+            /** @description TOO_MANY_SLOTS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_AUTO, STALE_REQUEST */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2332,6 +3170,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description LOOKUP_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -2363,12 +3202,111 @@ export interface operations {
                     "application/json": components["schemas"]["UnregisteredSlots"];
                 };
             };
+            /** @description INVALID_INPUT, INVALID_HUB, NOT_AUTO, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    trips_add_ons_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                trip_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AddOnSearch"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddOnResult"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_APPROVED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TRIP_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description TRIP_STARTED, OFF_DUTY, CONSOLIDATION_NOT_ALLOWED, VEHICLE_SIZE_REQUIRED, REVIEW_REQUIRED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    vehicle_codes_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleCodes"];
                 };
             };
         };

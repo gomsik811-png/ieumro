@@ -7,6 +7,7 @@ import { MyInfoPage } from './MyInfoPage'
 import { ScheduleFormPage } from './ScheduleFormPage'
 import { ProfileFormPage } from './ProfileFormPage'
 import { TripPage } from './TripPage'
+import { VehicleFormPage } from './VehicleFormPage'
 import { OfferPage } from './OfferPage'
 
 export default function DriverRoutes() {
@@ -21,6 +22,8 @@ export default function DriverRoutes() {
         <Route path="me/edit" element={<ProfileFormPage />} />
         <Route path="me/schedule/new" element={<ScheduleFormPage />} />
         <Route path="me/schedule/:availabilityId" element={<ScheduleFormPage />} />
+        <Route path="me/vehicles/new" element={<VehicleFormPage />} />
+        <Route path="me/vehicles/:vehicleId" element={<VehicleFormPage />} />
         <Route path="assignments/:assignmentId/contract" element={<ContractPage />} />
         <Route path="*" element={<Navigate to="/driver/calls" replace />} />
       </Route>
