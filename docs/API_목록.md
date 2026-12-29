@@ -124,7 +124,8 @@
 - 크기와 `volume_m3`를 함께 보내거나 세 변 중 일부만 보내면 400 `INVALID_INPUT`입니다.
 - `weight_kg`는 화물 전체의 무게라 수량을 곱하지 않습니다.
 - 등록 전 시간대 비교(`slots/preview/`)에도 같은 값을 보냅니다.
-- **부피가 있는 화물은 적재 부피를 등록한 차량만 받을 수 있습니다.** 적재 부피가 없는 차량은 `MISSING_DATA`, 부피가 넘치면 `CAPACITY`로 제외합니다. 화물의 한 변과 적재함의 길이·높이는 아직 비교하지 않습니다.
+- **부피가 있는 화물은 적재 부피를 등록한 차량만 받을 수 있습니다.** 적재 부피가 없는 차량은 `MISSING_DATA`로 제외합니다. 직접 수락은 화물 부피가 **적재 부피의 80%**를 넘으면 `CAPACITY`로 제외합니다.
+- **크기가 있는 화물은 직접 수락에서 적재함과도 비교합니다.** 세운 채로 바닥에서만 돌려, 긴 변·짧은 변·높이가 모두 들어가야 합니다. 넘치면 `CARGO_DIMENSIONS`, 적재함 크기가 없는 차량은 `MISSING_DATA`입니다. 문 크기는 비교하지 않습니다.
 
 목록, 상세, 등록, 취소의 응답에는 공통 모양에 `assignment`가 더 붙습니다. 배차 전이면 `null`입니다. 자동 추천으로 등록하면 기사 찾기까지 한 번에 처리합니다. 등록은 됐는데 기사를 찾지 못했으면(서버 장애) `OPEN`으로 남으므로 `matchings/`로 다시 찾습니다.
 
@@ -296,7 +297,7 @@
 | 409 | `NOT_DIRECT` | 자동 추천 요청이라 콜 목록에서 받을 수 없음 |
 | 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
 
-`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
+`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `CARGO_DIMENSIONS`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
 
 운행 일정이 여러 개면 운송 시간과 겹치는 일정의 사유를 먼저 보냅니다. 이미 끝난 일정은 비교하지 않으며, 남은 일정이 없으면 `MISSING_DATA`입니다.
 

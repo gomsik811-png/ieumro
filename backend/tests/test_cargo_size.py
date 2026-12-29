@@ -103,10 +103,11 @@ def test_preview_and_rematch_use_the_size(login, demo, scalar):
     assert scalar(f"SELECT length_m {ITEM}", rid) == Decimal("1.2")
 
 
-@pytest.mark.parametrize(("capacity", "status"), [(None, 422), ("7.1999", 422), ("7.2", 201)])
+@pytest.mark.parametrize(("capacity", "status"), [(None, 422), ("8.9999", 422), ("9", 201)])
 def test_driver_registers_vehicle_volume(login, demo, capacity, status):
+    """화물 7.2m³는 적재 부피의 80%가 7.2m³인 9m³ 차량부터 실을 수 있다."""
     d3 = login("d3")
-    vehicle = {} if capacity is None else {"capacity_volume_m3": capacity}
+    vehicle = BAY if capacity is None else {**BAY, "capacity_volume_m3": capacity}
     # 시연 자료의 근무와 섞이지 않게 D3의 원래 근무를 지운다.
     Availability.objects.filter(driver_id="D3").delete()
     created = register(d3, demo, **vehicle)
@@ -139,6 +140,42 @@ def test_driver_registers_cargo_bay_size(login, demo, scalar):
     assert saved.items() <= d3.get("/api/driver/availability/").data[-1]["vehicle"].items()
     for name, value in saved.items():
         assert scalar(f"SELECT {name} FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(value)
+
+
+@pytest.mark.parametrize(
+    ("size", "reasons"),
+    [
+        ((420, 180, 180.5), []),  # 적재함과 같은 크기
+        ((180, 420, 180.5), []),  # 바닥에서 돌리면 들어간다
+        ((420.1, 100, 100), ["CARGO_DIMENSIONS"]),
+        ((200, 180.1, 100), ["CARGO_DIMENSIONS"]),
+        ((100, 100, 180.6), ["CARGO_DIMENSIONS"]),  # 눕히지 않는다
+    ],
+)
+def test_cargo_must_fit_the_bay(login, demo, scalar, size, reasons):
+    Availability.objects.filter(driver_id="D3").delete()
+    d3 = login("d3")
+    assert register(d3, demo, **BAY, capacity_volume_m3="100").status_code == 201
+    cargo = dict(zip(SIZE, map(str, size), strict=True))
+    rid = new_request(login("shipper"), demo, **cargo).data["request_id"]
+    call = next(c for c in d3.get("/api/calls/").data if c["request_id"] == rid)
+    assert ([r["code"] for r in call["reasons"]], call["can_accept"]) == (reasons, not reasons)
+    response = d3.post(f"/api/calls/{rid}/accept/")
+    assert response.status_code == (422 if reasons else 201), response.data
+    if reasons:
+        assert codes(response) == reasons
+        assert scalar("SELECT reason_codes FROM match_candidates WHERE driver_id='D3'") == reasons
+
+
+def test_bay_size_is_needed_only_when_cargo_has_a_size(login, demo):
+    Availability.objects.filter(driver_id="D3").delete()
+    d3, shipper = login("d3"), login("shipper")
+    assert register(d3, demo, capacity_volume_m3="100").status_code == 201
+    sized = new_request(shipper, demo, **SIZE).data["request_id"]
+    refused = d3.post(f"/api/calls/{sized}/accept/")
+    assert (refused.status_code, codes(refused)) == (422, ["MISSING_DATA"])
+    volume_only = new_request(shipper, demo, volume_m3="1.8").data["request_id"]
+    assert d3.post(f"/api/calls/{volume_only}/accept/").status_code == 201
 
 
 def test_bay_size_of_a_known_vehicle_can_be_filled_once(login, demo):

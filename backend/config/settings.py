@@ -93,6 +93,8 @@ DATA_MODE = env("DATA_MODE")
 DEMO_PASSWORD = env("DEMO_PASSWORD")
 # 기획서 7장의 제안 거리와 17장의 만료 시간(10분은 제안 값)
 MAX_DEADHEAD_KM = 30
+# 차량 적재 부피 중 실제로 쓸 수 있는 비율(#31). DB는 100%를 최종 한도로 지킨다.
+VOLUME_FILL_RATE = Decimal("0.8")
 OFFER_EXPIRES_MIN = 10
 # 혼적 규칙(cargo_compatibility)의 버전
 CARGO_RULE_VERSION = "CARGO-v1"
