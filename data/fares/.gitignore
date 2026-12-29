@@ -1,0 +1,19 @@
+# 카카오 키
+kakao_keys.txt
+
+# 수집 DB와 실행 중 생기는 파일
+*.sqlite3
+*.sqlite3-*
+*.lock
+*.tmp
+
+# Windows용 내장 파이썬과 Playwright
+runtime/
+
+# 운임 원본과 행 단위 결과는 올리지 않는다 (*.csv는 data/.gitignore에서 제외)
+preprocess/input/
+preprocess/results/
+
+# 입력 거점 목록과 데이터 명세서는 올린다
+!collect_fares/APC_sample_77.csv
+!docs/02_데이터_명세서.csv
