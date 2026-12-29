@@ -1,10 +1,20 @@
 """시연 구간의 거리와 주행 시간. 실제 도로 경로를 계산하지 않고 정해 둔 가상 값을 쓴다."""
 
+import json
+from pathlib import Path
+
 # (출발 거점, 도착 거점): (거리 km, 주행 분)
 LANES = {
     ("YI", "HS"): (55, 80),
     ("DJ", "BS"): (260, 210),
     ("GJ", "GN"): (420, 300),
+}
+
+# 지도에 그릴 도로 경로 [[위도, 경도], …]. OSRM으로 한 번 받아 줄여 둔 값이다. © OpenStreetMap contributors (ODbL)
+# 위의 거리와 시간은 배차 계산용 가상 값이라 이 선의 길이와 조금 다르다.
+PATHS = {
+    tuple(lane.split("-")): path
+    for lane, path in json.loads(Path(__file__).with_name("demo").joinpath("lane_paths.json").read_text()).items()
 }
 
 # 이미 들르는 곳에서 화물을 더 싣고 내릴 때 늘어나는 운행 비용(원). 실제 유류비가 아니라 정해 둔 가상 값이다.

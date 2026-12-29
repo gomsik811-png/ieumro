@@ -1,4 +1,4 @@
-import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, ShipperRequest, VehicleCodes } from '@/shared/api/types'
+import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -6,6 +6,8 @@ export type Db = {
   requests: Omit<ShipperRequest, 'assignment'>[]
   assignments: StoredAssignment[]
   submissions: Record<string, string>
+  /** 배차별 마지막 위치 */
+  positions: Record<string, Tracking['position']>
   members: Record<string, Me>
   /** 아이디별 운행 정보 */
   availability: Record<string, Availability[]>
@@ -13,16 +15,16 @@ export type Db = {
   vehicles: Record<string, MyVehicle[]>
 }
 
-const KEY = 'ieumro.mock.v7'
+const KEY = 'ieumro.mock.v8'
 
-const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
+const hub = (hub_id: string, area: string, name: string, lat: string, lon: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat, lon })
 export const HUBS = [
-  hub('YI', '용인', '용인시농협조합공동사업법인'),
-  hub('HS', '화성', '화성시 농산물 산지유통센터(APC)'),
-  hub('DJ', '대전', '오정농수산물도매시장'),
-  hub('BS', '부산', '강동농협 APC'),
-  hub('GJ', '광주 북구', '각화농산물도매시장'),
-  hub('GN', '강릉', '강릉농협'),
+  hub('YI', '용인', '용인시농협조합공동사업법인', '37.193509', '127.321407'),
+  hub('HS', '화성', '화성시 농산물 산지유통센터(APC)', '37.155556', '126.900026'),
+  hub('DJ', '대전', '오정농수산물도매시장', '36.357964', '127.408259'),
+  hub('BS', '부산', '강동농협 APC', '35.211318', '128.933714'),
+  hub('GJ', '광주 북구', '각화농산물도매시장', '35.184337', '126.934343'),
+  hub('GN', '강릉', '강릉농협', '37.736603', '128.912485'),
 ]
 // 서버의 화물 종류 코드표(0011 마이그레이션)와 같은 순서와 묶음
 const category = (group_name: string, list: [string, string][]): CargoCategory[] =>
@@ -95,6 +97,7 @@ function seed(): Db {
     ],
     assignments: [],
     submissions: {},
+    positions: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
       d1: [shift('av-d1', at('08:00'), at('12:00'), v1, 3, 10)],

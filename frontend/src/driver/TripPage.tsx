@@ -11,6 +11,7 @@ import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed, StatePanel } from '@/shared/ui/StatePanel'
 import { Steps } from '@/shared/ui/Steps'
 import { DriverPage } from './DriverLayout'
+import { TripMapCard } from './TripMapCard'
 
 /** DR06 내 운송. 상차가 빠른 운송을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
 export function TripPage() {
@@ -48,6 +49,7 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
         <RouteSign order={request} />
         <p className="px-2 pt-3.5 text-[21px] leading-snug font-bold tracking-tight" aria-live="polite">{view.message}</p>
       </section>
+      <TripMapCard assignment={assignment} />
       <section className="rounded-xl bg-white p-4">
         <Steps
           current={view.step}

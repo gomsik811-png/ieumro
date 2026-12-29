@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 
 from . import eligibility
 from .errors import Conflict
-from .lanes import LANES
+from .lanes import LANES, PATHS
 from .models import (
     Assignment,
     Availability,
@@ -415,6 +415,35 @@ def change_status(assignment, status):
             settlement_id=new_id("settlement"), assignment=assignment, amount_krw=None, data_mode=request.data_mode
         )
     return request
+
+
+SIMULATED = "시연 주행"
+
+
+@transaction.atomic
+def record_location(assignment, lat, lon, simulated=False):
+    """기사의 현재 위치를 남긴다. 화주에게 보이는 값이라 운송 중에만 받는다."""
+    request = Request.objects.select_for_update().get(pk=assignment.request_id)
+    if request.status != "IN_TRANSIT":
+        raise Conflict("NOT_IN_TRANSIT", "운송 중일 때만 위치를 보낼 수 있습니다.")
+    return TransportEvent.objects.create(
+        event_id=new_id("event"),
+        assignment=assignment,
+        event_type="LOCATION",
+        occurred_at=db_now(),
+        lat=lat,
+        lon=lon,
+        note=SIMULATED if simulated else None,
+        data_mode=request.data_mode,
+    )
+
+
+def tracking(assignment, status, lane):
+    """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
+    position = None
+    if status == "IN_TRANSIT":
+        position = assignment.events.filter(event_type="LOCATION").order_by("-occurred_at", "-event_id").first()
+    return {"status": status, "path": PATHS.get(lane, []), "position": position}
 
 
 def list_calls(driver):

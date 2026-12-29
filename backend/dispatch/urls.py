@@ -49,6 +49,7 @@ urlpatterns = [
     path("assignments/", v.AssignmentListView.as_view()),
     path("assignments/<str:assignment_id>/", v.AssignmentDetailView.as_view()),
     path("assignments/<str:assignment_id>/status/", v.AssignmentStatusView.as_view()),
+    path("assignments/<str:assignment_id>/location/", v.AssignmentLocationView.as_view()),
     path("assignments/<str:assignment_id>/proofs/", v.ProofListView.as_view()),
     path("assignments/<str:assignment_id>/proofs/<str:proof_id>/", v.ProofImageView.as_view()),
     path("assignments/<str:assignment_id>/fare-items/", v.FareItemListView.as_view()),
