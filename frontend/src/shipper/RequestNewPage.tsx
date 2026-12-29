@@ -17,6 +17,7 @@ import { HubSelect } from '@/shared/ui/HubSelect'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { TwoColumns } from './Frame'
+import { FareField } from './FareField'
 
 /** SH02 화물 등록 */
 export function RequestNewPage() {
@@ -170,9 +171,19 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="품명 (선택)" hint={{ id: 'item-hint', text: '비워 두면 화물 종류 이름으로 저장합니다.' }} error={errorOf('cargo_category')}>
           <Input maxLength={50} placeholder="예: 사과 10kg 박스" aria-describedby="item-hint" {...field('item')} />
         </Field>
-        <Field label="운임(원)" error={errorOf('fare_krw')}>
-          <Input type="number" inputMode="numeric" required min={0} step={1} {...field('fare')} />
-        </Field>
+        <FareField
+          conditions={{
+            origin_hub_id: form.origin,
+            destination_hub_id: form.destination,
+            required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
+            weight_kg: Number(form.weight),
+            ...(form.kind && { category_code: form.kind }),
+          }}
+          value={form.fare}
+          onChange={(fare) => setForm((before) => ({ ...before, fare }))}
+          error={errorOf('fare_krw')}
+          disabled={!online || create.isPending}
+        />
         <Field label="상차 작업 시간(분)" error={errorOf('load_min')}>
           <Input type="number" inputMode="numeric" required min={0} max={600} {...field('load')} />
         </Field>
