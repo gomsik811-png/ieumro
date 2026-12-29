@@ -391,6 +391,9 @@ class TransportEvent(models.Model):
     assignment = models.ForeignKey(Assignment, ONE, related_name="events")
     event_type = models.TextField()
     occurred_at = models.DateTimeField()
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    note = models.TextField(null=True)
     data_mode = models.TextField()
 
     class Meta:

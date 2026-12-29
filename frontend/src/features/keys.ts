@@ -14,6 +14,7 @@ export const keys = {
   availability: ['availability'],
   assignments: ['assignments'],
   assignment: (id: string) => ['assignments', id],
+  location: (assignmentId: string) => ['location', assignmentId],
   contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
 } as const
 

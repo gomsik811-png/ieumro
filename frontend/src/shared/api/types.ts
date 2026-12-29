@@ -12,6 +12,9 @@ export type Order = Schemas['Order']
 export type ShipperRequest = Schemas['Request']
 export type Call = Schemas['Call']
 export type Assignment = Schemas['Assignment']
+/** 운송 지도: 도로 경로와 기사의 마지막 위치 */
+export type Tracking = Schemas['Tracking']
+export type LocationInput = Schemas['Location']
 export type TripStatus = Schemas['StatusStatusEnum']
 /** 기사의 운행 정보 한 건(근무 시간, 구간, 차량) */
 export type Availability = Schemas['Availability']

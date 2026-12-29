@@ -765,6 +765,43 @@ class AssignmentStatusView(APIView):
         return Response(one_assignment(request, assignment_id))
 
 
+class AssignmentLocationView(APIView):
+    def get_permissions(self):
+        return [IsDriver() if self.request.method == "POST" else IsMember()]
+
+    @staticmethod
+    def tracking(request, assignment_id):
+        assignment = find_assignment(request, assignment_id)
+        revision = RequestRevision.objects.get(
+            request_id=assignment.request_id, revision=assignment.request_revision
+        )
+        lane = (revision.origin_hub_id, revision.destination_hub_id)
+        return s.TrackingSerializer(services.tracking(assignment, assignment.request.status, lane)).data
+
+    @extend_schema(
+        tags=["배차"],
+        summary="운송 지도",
+        description="배차의 화주와 기사만 봅니다. 화면이 몇 초마다 다시 조회합니다.",
+        responses={200: s.TrackingSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND"})},
+    )
+    def get(self, request, assignment_id):
+        return Response(self.tracking(request, assignment_id))
+
+    @extend_schema(
+        tags=["배차"],
+        summary="현재 위치 보내기",
+        description="운송 중(IN_TRANSIT)인 기사 앱이 몇 초마다 보냅니다. 조회와 같은 값을 돌려줍니다.",
+        request=s.LocationSerializer,
+        responses={
+            201: s.TrackingSerializer,
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT"}),
+        },
+    )
+    def post(self, request, assignment_id):
+        services.record_location(find_assignment(request, assignment_id), **parse(s.LocationSerializer, request))
+        return Response(self.tracking(request, assignment_id), status=201)
+
+
 class ProofListView(APIView):
     permission_classes = [IsDriver]
     parser_classes = [MultiPartParser]

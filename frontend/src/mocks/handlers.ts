@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, Me, MyVehicle, Order, RequestCreate, Role, ShipperRequest, Signup, VehicleInput } from '@/shared/api/types'
+import type { Assignment, Availability, Call, Contract, Me, MyVehicle, Order, RequestCreate, Role, LocationInput, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
 import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
@@ -24,6 +24,13 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
 function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: StoredAssignment): Assignment {
   const request = find(db, item.request_id) as Order
   return { ...item, status: request.status, request }
+}
+
+/** 모의 자료의 경로는 두 거점을 이은 선이다. 실제 도로 경로는 서버에만 있다. */
+function trackingOf(db: Db, item: StoredAssignment): Tracking {
+  const { status, origin, destination } = find(db, item.request_id)!
+  const path = [origin, destination].map(({ lat, lon }) => [Number(lat), Number(lon)])
+  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null }
 }
 
 function contractOf(item: StoredAssignment): Contract {
@@ -299,6 +306,18 @@ export const handlers = [
       return HttpResponse.json(path ? contractOf(item) : assignmentOf(db, item))
     })),
   ),
+  http.get('*/api/assignments/:id/location/', as(null, ({ db, me, id }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    return item ? HttpResponse.json(trackingOf(db, item)) : reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+  })),
+  http.post('*/api/assignments/:id/location/', as('DRIVER', ({ db, me, id, body }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+    if (find(db, item.request_id)?.status !== 'IN_TRANSIT') return reject(409, 'NOT_IN_TRANSIT', '운송 중일 때만 위치를 보낼 수 있습니다.')
+    const { lat, lon, simulated = false } = body as LocationInput
+    db.positions[item.assignment_id] = { lat, lon, simulated, recorded_at: new Date().toISOString() }
+    return HttpResponse.json(trackingOf(db, item), { status: 201 })
+  })),
   http.post('*/api/assignments/:id/contract/sign/', as(null, ({ db, me, id }) => {
     const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
     if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { useAssignments } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
+import { useDriveTracker } from '@/features/location'
 import { useLogout, useMe, useToggleCalling } from '@/features/session'
 import { OfflineBanner } from '@/shared/ui/OfflineBanner'
 
@@ -19,6 +20,7 @@ export function DriverLayout() {
   const toggle = useToggleCalling()
   const connection = useConnection()
   const assignments = useAssignments()
+  const tracker = useDriveTracker(assignments.data)
   const active = assignments.data?.filter((assignment) => assignment.status !== 'COMPLETED').length ?? 0
   const accepting = toggle.isPending ? toggle.variables : (me.data?.accepting_calls ?? false)
 
@@ -40,7 +42,7 @@ export function DriverLayout() {
         </button>
       </header>
       <OfflineBanner {...connection} />
-      <Outlet />
+      <Outlet context={tracker} />
       <nav aria-label="기사 메뉴" className="grid grid-cols-4 border-t border-road-line bg-white pb-[env(safe-area-inset-bottom)]">
         {MENU.map(({ to, name }) => (
           <NavLink

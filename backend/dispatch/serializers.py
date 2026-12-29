@@ -1,5 +1,7 @@
+import math
 from decimal import ROUND_UP, Decimal
 
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
@@ -551,6 +553,42 @@ class AssignmentSerializer(SigningSerializer):
 
 class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(["LOADED", "IN_TRANSIT", "COMPLETED"])
+
+
+class PositionSerializer(serializers.Serializer):
+    lat = serializers.FloatField()
+    lon = serializers.FloatField()
+    recorded_at = serializers.DateTimeField(source="occurred_at", help_text="서버가 위치를 받은 시각")
+    simulated = serializers.SerializerMethodField(help_text="실제 GPS가 아니라 시연 주행으로 만든 위치")
+
+    def get_simulated(self, event) -> bool:
+        return event.note is not None
+
+
+class TrackingSerializer(serializers.Serializer):
+    status = serializers.CharField()
+    path = serializers.ListField(
+        child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),
+        help_text="상차지에서 하차지까지 도로 경로 [[위도, 경도], …]. 경로를 모르면 빈 배열",
+    )
+    position = PositionSerializer(allow_null=True, help_text="기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null")
+
+
+class LocationSerializer(serializers.Serializer):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+    simulated = serializers.BooleanField(default=False, help_text="시연 주행으로 만든 위치. 시연 서버에서만 받는다")
+
+    def validate_simulated(self, value):
+        if value and settings.DATA_MODE != "DEMO":
+            raise serializers.ValidationError("시연 서버에서만 쓸 수 있습니다.")
+        return value
+
+    def validate(self, data):
+        if not all(math.isfinite(data[name]) for name in ("lat", "lon")):
+            raise serializers.ValidationError("위도와 경도를 확인해 주세요.")
+        # DB의 numeric(9,6)에 맞춘다. 브라우저는 더 긴 소수를 보낸다.
+        return data | {name: round(Decimal(str(data[name])), 6) for name in ("lat", "lon")}
 
 
 class SignatureSerializer(serializers.Serializer):

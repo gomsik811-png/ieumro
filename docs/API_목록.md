@@ -378,6 +378,8 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | GET | `/api/assignments/` | 회원 | 내 배차 목록 |
 | GET | `/api/assignments/{배차 번호}/` | 회원 | 배차 상세 |
 | POST | `/api/assignments/{배차 번호}/status/` | 기사 | `LOADED` → `IN_TRANSIT` → `COMPLETED` |
+| GET | `/api/assignments/{배차 번호}/location/` | 회원 | 운송 지도. 도로 경로 `path`와 기사의 마지막 위치 `position`. 운송 중이 아니면 `position`은 null |
+| POST | `/api/assignments/{배차 번호}/location/` | 기사 | 현재 위치 `lat`, `lon` 보내기. 운송 중이 아니면 409 `NOT_IN_TRANSIT`. `simulated`는 시연 서버에서만 |
 | POST | `/api/assignments/{배차 번호}/proofs/` | 기사 | 인수증 사진 올리기 |
 | GET | `/api/assignments/{배차 번호}/proofs/{사진 번호}/` | 회원 | 인수증 사진 보기 |
 

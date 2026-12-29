@@ -95,6 +95,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{assignment_id}/location/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 운송 지도
+         * @description 배차의 화주와 기사만 봅니다. 화면이 몇 초마다 다시 조회합니다.
+         */
+        get: operations["assignments_location_retrieve"];
+        put?: never;
+        /**
+         * 현재 위치 보내기
+         * @description 운송 중(IN_TRANSIT)인 기사 앱이 몇 초마다 보냅니다. 조회와 같은 값을 돌려줍니다.
+         */
+        post: operations["assignments_location_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments/{assignment_id}/payments/": {
         parameters: {
             query?: never;
@@ -1110,6 +1134,17 @@ export interface components {
             /** Format: decimal */
             lon?: string | null;
         };
+        Location: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /**
+             * @description 시연 주행으로 만든 위치. 시연 서버에서만 받는다
+             * @default false
+             */
+            simulated: boolean;
+        };
         Logout: {
             refresh: string;
         };
@@ -1359,6 +1394,19 @@ export interface components {
              *     * `NO_RESPONSE` - 응답이 오지 않는 시험 카드. 다시 확인하면 승인된다
              */
             card: components["schemas"]["CardEnum"];
+        };
+        Position: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lon: number;
+            /**
+             * Format: date-time
+             * @description 서버가 위치를 받은 시각
+             */
+            recorded_at: string;
+            /** @description 실제 GPS가 아니라 시연 주행으로 만든 위치 */
+            readonly simulated: boolean;
         };
         Proof: {
             proof_id: string;
@@ -1611,6 +1659,13 @@ export interface components {
         TokenRefresh: {
             readonly access: string;
             refresh: string;
+        };
+        Tracking: {
+            status: string;
+            /** @description 상차지에서 하차지까지 도로 경로 [[위도, 경도], …]. 경로를 모르면 빈 배열 */
+            path: number[][];
+            /** @description 기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null */
+            position: components["schemas"]["Position"] | null;
         };
         UnregisteredSlots: {
             /**
@@ -1870,6 +1925,88 @@ export interface operations {
                 };
             };
             /** @description CONTRACT_NOT_SIGNED, SETTLED, PAYMENT_IN_PROGRESS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_location_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_location_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Location"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Tracking"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_IN_TRANSIT */
             409: {
                 headers: {
                     [name: string]: unknown;
