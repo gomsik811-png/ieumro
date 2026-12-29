@@ -68,6 +68,7 @@
 | POST | `/api/requests/` | 화물 등록 |
 | GET | `/api/requests/{요청 번호}/` | 요청 상세 |
 | POST | `/api/requests/{요청 번호}/cancel/` | 배차 확정 전 취소 |
+| POST | `/api/requests/fare/preview/` | 비교 차량과 서버 구간 거리로 참고 운임 계산(화주 전용, 저장 없음) |
 | POST | `/api/requests/slots/preview/` | A33 등록 전 시각별 후보 수(자동 추천 입력, 저장 없음) |
 | GET | `/api/requests/{요청 번호}/slots/` | 시각별 후보 수(자동 추천 요청만) |
 | POST | `/api/requests/{요청 번호}/matchings/` | 기사 찾기, 시각을 바꿔 다시 찾기(자동 추천 요청만) |
@@ -175,6 +176,25 @@
 | 409 | `NOT_AUTO` | 직접 배차 요청 |
 | 503 | `LOOKUP_UNAVAILABLE` | 후보를 확인하지 못함 |
 
+### 등록 전 추천 운임
+
+화주가 `POST /api/requests/fare/preview/`로 다음과 같이 보냅니다.
+비교용 적재함과 톤급은 등록할 화물의 차량 조건과 구분합니다.
+
+```json
+{"origin_hub_id":"DJ","destination_hub_id":"BS","required_type":"COLD","weight_kg":800,"category_code":"CHILLED_FOOD","body_type":"BOX","tonnage_class":"T1"}
+```
+
+- `category_code`만 선택 입력입니다.
+  거리, 가격, 모델 버전은 입력받지 않습니다.
+  화주 외 403, 미인증 401, 미등록 거점·잘못된 코드·허용하지 않은 필드 400입니다.
+- 응답에는 `status`, `estimate_krw`, `mae_krw`, `sample_count`, `vehicle_label`, `model_version`, `price_month`, `message`, `route_km`, `distance_source`가 들어갑니다.
+  시연 거리 260km의 1톤 냉장탑은 `OK`, 324,518원, 검증 표본 5,520행, 평균 절대 오차 22,192원입니다.
+  적용 버튼을 눌러야 화주의 입력값이 바뀝니다.
+- 경로 확인 대기(`ROUTE_PENDING`), 차종·화물 미지원(`UNSUPPORTED_VEHICLE`, `UNSUPPORTED_CARGO`), 비교 중량 초과(`WEIGHT_OUT_OF_RANGE`), 거리 범위 밖(`OUT_OF_RANGE`), 모형 장애(`MODEL_UNAVAILABLE`)에서는 HTTP 200과 사유를 반환합니다.
+  운임과 오차는 null, 검증 표본 수는 0입니다.
+  `distance_source=DEMO`는 시연 구간 거리이며 실제 길찾기까지 확인한 값은 아닙니다.
+
 ### 시각별 후보 수
 
 희망 시각부터 허용 시각까지 30분 간격으로 받을 수 있는 기사 수를 비교합니다. **조회만 하며** 상차 시각, 차수, 제안을 바꾸지 않습니다. 계산은 김명현의 추천 모듈(`model/`)이 합니다.
@@ -187,12 +207,19 @@
   "selected_pickup_at": "2026-12-24T10:00:00+09:00",
   "slots": [
     {"pickup_at": "2026-12-24T10:00:00+09:00", "expected_unload_at": "2026-12-24T14:00:00+09:00", "eligible_count": 0, "reason_codes": ["TOO_EARLY"]},
-    {"pickup_at": "2026-12-24T10:30:00+09:00", "expected_unload_at": "2026-12-24T14:30:00+09:00", "eligible_count": 1, "reason_codes": []},
-    {"pickup_at": "2026-12-24T11:00:00+09:00", "expected_unload_at": "2026-12-24T15:00:00+09:00", "eligible_count": 2, "reason_codes": []}
+    {"pickup_at": "2026-12-24T10:30:00+09:00", "expected_unload_at": "2026-12-24T14:30:00+09:00", "eligible_count": 1, "reason_codes": [],
+     "ranking": {"source":"MODEL","model_version":"driver-logit-sim-v1","score":16.7902,"fallback_reason":null,"reasons":["공차 거리·운임 단가·시간 여유·적재율·선호 반영","같은 공개 등급 안에서 비교"]}},
+    {"pickup_at": "2026-12-24T11:00:00+09:00", "expected_unload_at": "2026-12-24T15:00:00+09:00", "eligible_count": 2, "reason_codes": [],
+     "ranking": {"source":"MODEL","model_version":"driver-logit-sim-v1","score":51.4619,"fallback_reason":null,"reasons":["공차 거리·운임 단가·시간 여유·적재율·선호 반영","같은 공개 등급 안에서 비교"]}}
   ]
 }
 ```
 
+- 위 예시는 기존 운임 312,000원을 사용했습니다.
+  적격자가 있으면 등록 전후 모두 `ranking`에 첫 공개 등급 1순위의 비교 지수를 표시합니다.
+  `MODEL`은 합성 응답 모델, `SCORE`는 기본 점수식, `DISTANCE`는 거리순입니다.
+  점수를 계산할 수 없는 거리순에서는 `score`가 null입니다.
+  [모델 동작과 한계](../model/reports/service.md)를 참고하세요.
 - 0명인 시각에는 같은 방향의 기사에게 가장 많이 걸린 이유가 옵니다. 동률이면 정해진 순서에서 하나만 선택합니다.
 다른 방향의 기사만 조회되면 `ROUTE`, 조회된 기사가 아예 없으면 빈 배열입니다.
 - **조회에 실패하면 0명이 아니라 503과 `LOOKUP_UNAVAILABLE`이 옵니다.** 화면에서 "후보 없음"으로 표시하면 안 됩니다.

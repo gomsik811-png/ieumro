@@ -12,6 +12,7 @@
 | 12/16 · 03 | 같은 데이터로 첫 멘토링 결과 재현, 점수식 추가, 저장한 학습 모델로 1042 재추론 | [e2b207e](https://github.com/gomsik811-png/ieumro/commit/e2b207e) · [실험표](MODELS.md) | 기존 네 방식 수락 건수 일치. LightGBM 2,624건. 두 번째 모델과 격차 31건 |
 | 12/16 · 04 | 같은 요청에서 모델별 선택을 대조하고 공개 간격 세 가지를 비교 | [e7c35a0](https://github.com/gomsik811-png/ieumro/commit/e7c35a0) · [공개 시간](POLICY.md) | 기획안의 배차 시간 중앙값 62초, 평균 공개 3.74명. 모의 배차 시험 6개 통과 |
 | 12/16 · 05 | 3개 도표와 재실행 명령, 검토할 사항 정리 | [비교](images/comparison.png) · [1042](images/timeline.png) · [공개 시간](images/policy.png) | 팀 검토용. 서비스 적용 전 |
+| 12/29 · 모델 서비스 | 시연 운임 조회, 등급 내 학습 순위, 공개 콜 정렬, 입력 누락 시 복귀 | [구현·시험·실패 기록](reports/service.md) · [운임](reports/fare-service.md) · [추천](reports/driver_model.md) | 개인 브랜치. 화주가 금액을 선택하며 등급과 확정 규칙은 유지 |
 
 ### 다음 모임과 담당
 

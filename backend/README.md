@@ -4,6 +4,13 @@ Django REST Framework로 만든 기본 배차콜 API입니다. 요청 1041을 �
 
 API 목록은 [docs/API_목록.md](../docs/API_목록.md)에 있습니다. 서버를 켜면 `http://127.0.0.1:8000/api/docs/`에서 직접 호출해 볼 수 있습니다.
 
+## 시연용 추천 모델
+
+[운임과 기사 추천 서비스](../model/reports/service.md)는 저장소의 `model/artifacts/`에 포함한 두 JSON 파일을 사용합니다.
+시연 모드에서 기사 모델을 끄려면 `DRIVER_MODEL_ENABLED=False`로 설정한 후 서버와 콜 작업자를 함께 재시작합니다.
+화주가 입력한 운임, 발송한 콜, 계약은 설정 변경으로 덮어쓰지 않습니다.
+학습 패키지는 서버 실행 시 설치할 필요가 없습니다.
+
 ## 처음 한 번 준비하기
 
 Ubuntu 24.04 기준입니다. PostgreSQL 16과 PostGIS 3.4에서 확인했습니다.
