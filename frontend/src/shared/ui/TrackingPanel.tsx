@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { serverNow } from '@/shared/api/clock'
 import type { Order, Tracking } from '@/shared/api/types'
@@ -14,11 +14,17 @@ export function TrackingPanel({ tracking, order, waiting, children }: {
   waiting: string
   children?: ReactNode
 }) {
+  // 새 위치가 끊기면 조회 결과가 그대로라 화면이 다시 그려지지 않는다. 지난 시간은 따로 센다.
+  const [now, setNow] = useState(serverNow)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(serverNow()), 1_000)
+    return () => clearInterval(timer)
+  }, [])
   const { position } = tracking.data ?? {}
   const path = (tracking.data?.path ?? []) as Point[]
   const truck: Point | null = position ? [position.lat, position.lon] : null
   const left = truck && remainingKm(path, truck)
-  const fresh = position && freshness(position.recorded_at, serverNow())
+  const fresh = position && freshness(position.recorded_at, now)
 
   return (
     <section className="grid gap-3 rounded-xl bg-white p-4">
