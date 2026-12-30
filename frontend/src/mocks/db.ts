@@ -1,4 +1,4 @@
-import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
+import type { Assignment, Availability, CargoCategory, Contract, FareItem, Hub, Me, MyVehicle, Order, Payment, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -9,6 +9,8 @@ export type Db = {
   /** 배차별 마지막 위치 */
   positions: Record<string, Tracking['position']>
   members: Record<string, Me>
+  /** 배차별 추가 비용과 결제. 처음 쓸 때 만든다. */
+  settlements?: Record<string, { items: FareItem[]; payments: Payment[] }>
   /** 아이디별 운행 정보 */
   availability: Record<string, Availability[]>
   /** 아이디별 내 차량 */

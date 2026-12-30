@@ -9,7 +9,7 @@ export type ShipperView = {
   step: number
 }
 
-/** 화주의 가운데 화면과 상태 문구. 기능 명세서 2장의 P6 표를 따르며 정산과 시간대 비교는 API가 생기면 추가한다. */
+/** 화주의 가운데 화면과 상태 문구. 기능 명세서 2장의 P6 표를 따르며 하차 뒤의 정산(15~18번)은 요청 목록에 정산 상태가 없어 SettlementPanel이 고른다. */
 export function shipperView(request: ShipperRequest, now: Date): ShipperView {
   const { status, assignment } = request
   switch (status) {

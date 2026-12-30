@@ -9,6 +9,7 @@ import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { Steps } from '@/shared/ui/Steps'
 import { DriverPanel } from './DriverPanel'
 import { RequestFrame } from './Frame'
+import { SettlementPanel } from './SettlementPanel'
 import { TransitMap } from './TransitMap'
 
 const TITLE: Record<string, string> = {
@@ -19,7 +20,7 @@ const TITLE: Record<string, string> = {
 }
 const PROGRESS = ['ASSIGNED', 'LOADED', 'IN_TRANSIT', 'COMPLETED']
 
-/** SH07 운송 진행. 화주가 바꿀 수 있는 운송 상태는 없다. */
+/** SH07 운송 진행과 SH08~SH10 정산. 화주가 바꿀 수 있는 운송 상태는 없다. */
 export function TransitView({ request, view }: { request: ShipperRequest; view: ShipperView }) {
   const contract = useContract(request.assignment!.assignment_id)
   const [open, setOpen] = useState(false)
@@ -40,6 +41,7 @@ export function TransitView({ request, view }: { request: ShipperRequest; view: 
       }
     >
       {request.status !== 'COMPLETED' && <TransitMap request={request} />}
+      <SettlementPanel assignmentId={request.assignment!.assignment_id} />
       <section className="rounded-xl bg-white px-5 py-4">
         <h2 className="mb-3 text-lg font-bold">운송 단계</h2>
         <Steps

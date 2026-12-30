@@ -16,6 +16,7 @@ export const keys = {
   assignment: (id: string) => ['assignments', id],
   location: (assignmentId: string) => ['location', assignmentId],
   contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
+  settlement: (assignmentId: string) => ['assignments', assignmentId, 'settlement'],
 } as const
 
 export const refetch = (
