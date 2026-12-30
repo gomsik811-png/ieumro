@@ -341,3 +341,29 @@ it('이름에 공백만 넣으면 보내지 않고 알린다', async () => {
   expect(await screen.findByText('이름을 입력해 주세요.')).toBeTruthy()
   expect(readDb().members.d3?.display_name).toBe('기사 D3')
 })
+
+it('선호 지역을 여러 곳 고르고, 모두 지울 수도 있다', async () => {
+  open('d3', '/driver/me')
+  const card = async () => within(await screen.findByRole('region', { name: '선호 지역' }))
+  expect(await (await card()).findByText('화성')).toBeTruthy()
+  await userEvent.click(screen.getByRole('link', { name: '선호 지역 수정' }))
+  expect((await screen.findByRole<HTMLInputElement>('checkbox', { name: '화성' })).checked).toBe(true)
+  await userEvent.click(screen.getByRole('checkbox', { name: '부산' }))
+  await userEvent.click(screen.getByRole('checkbox', { name: '용인' }))
+  await save()
+  expect(await (await card()).findByText('용인, 화성, 부산')).toBeTruthy()
+
+  await userEvent.click(screen.getByRole('link', { name: '선호 지역 수정' }))
+  for (const name of ['용인', '화성', '부산']) await userEvent.click(await screen.findByRole('checkbox', { name }))
+  await save()
+  expect(await (await card()).findByText(/고른 지역이 없습니다/)).toBeTruthy()
+})
+
+it('선호 지역을 저장하지 못하면 이유를 알리고 고른 값을 남긴다', async () => {
+  server.use(http.put('*/api/driver/preferred-regions/', () => HttpResponse.json({ code: 'SERVER_ERROR', message: '저장하지 못했습니다.' }, { status: 500 })))
+  open('d3', '/driver/me/regions')
+  await userEvent.click(await screen.findByRole('checkbox', { name: '부산' }))
+  await save()
+  expect((await screen.findByRole('alert')).textContent).toContain('저장하지 못했습니다.')
+  expect(screen.getByRole<HTMLInputElement>('checkbox', { name: '부산' }).checked).toBe(true)
+})

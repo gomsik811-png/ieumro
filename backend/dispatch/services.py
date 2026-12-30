@@ -18,7 +18,9 @@ from .models import (
     CargoItem,
     Contract,
     ContractSignature,
+    Driver,
     DriverVehicle,
+    LocationConsent,
     MatchCandidate,
     MatchRun,
     Offer,
@@ -420,6 +422,37 @@ def change_status(assignment, status):
 
 
 SIMULATED = "시연 주행"
+# 기사 화면의 동의 문구(LocationConsent.tsx)를 바꾸면 함께 올린다. 예전 문구에 동의한 기사에게 다시 묻는다.
+CONSENT_VERSION = "LOC-v1"
+
+
+def location_consent(driver_id):
+    """지금 문구에 동의한 기록. 없으면 None."""
+    return LocationConsent.objects.filter(
+        driver_id=driver_id, policy_version=CONSENT_VERSION, withdrawn_at=None
+    ).first()
+
+
+@transaction.atomic
+def agree_location(driver, version):
+    if version != CONSENT_VERSION:
+        raise Conflict("STALE_CONSENT", "동의 내용이 바뀌었습니다. 화면을 새로 고쳐 다시 확인해 주세요.")
+    Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
+    if consent := location_consent(driver.pk):
+        return consent
+    now = db_now()
+    LocationConsent.objects.filter(driver=driver, withdrawn_at=None).update(withdrawn_at=now)
+    return LocationConsent.objects.create(
+        consent_id=new_id("consent"), driver=driver, policy_version=version, agreed_at=now
+    )
+
+
+@transaction.atomic
+def withdraw_location(driver):
+    """동의를 거두면 이미 받은 실제 위치도 지운다. 시연 주행의 가상 위치는 개인의 위치가 아니라 남긴다."""
+    Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
+    LocationConsent.objects.filter(driver=driver, withdrawn_at=None).update(withdrawn_at=db_now())
+    TransportEvent.objects.filter(assignment__driver=driver, event_type="LOCATION", note=None).delete()
 
 
 @transaction.atomic
@@ -428,6 +461,10 @@ def record_location(assignment, lat, lon, simulated=False):
     request = Request.objects.select_for_update().get(pk=assignment.request_id)
     if request.status != "IN_TRANSIT":
         raise Conflict("NOT_IN_TRANSIT", "운송 중일 때만 위치를 보낼 수 있습니다.")
+    # 동의를 거두는 처리와 겹쳐도 지운 뒤에 위치가 다시 남지 않게 기사를 잠그고 확인한다.
+    Driver.objects.select_for_update(no_key=True).get(pk=assignment.driver_id)
+    if not simulated and location_consent(assignment.driver_id) is None:
+        raise Conflict("LOCATION_CONSENT_REQUIRED", "위치 제공에 동의해야 위치를 보낼 수 있습니다.")
     return TransportEvent.objects.create(
         event_id=new_id("event"),
         assignment=assignment,
@@ -442,10 +479,18 @@ def record_location(assignment, lat, lon, simulated=False):
 
 def tracking(assignment, status, lane):
     """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
-    position = None
+    position, sharing = None, location_consent(assignment.driver_id) is not None
     if status == "IN_TRANSIT":
-        position = assignment.events.filter(event_type="LOCATION").order_by("-occurred_at", "-event_id").first()
-    return {"status": status, "path": PATHS.get(lane, []), "position": position}
+        found = assignment.events.filter(event_type="LOCATION")
+        if not sharing:
+            found = found.exclude(note=None)
+        position = found.order_by("-occurred_at", "-event_id").first()
+    return {
+        "status": status,
+        "path": PATHS.get(lane, []),
+        "position": position,
+        "sharing": sharing or position is not None,
+    }
 
 
 def list_calls(driver):

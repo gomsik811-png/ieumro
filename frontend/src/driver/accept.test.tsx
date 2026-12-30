@@ -1,4 +1,4 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
@@ -24,6 +24,15 @@ it('빠르게 두 번 눌러도 요청은 한 번만 보낸다', async () => {
   const seen = vi.fn()
   server.events.on('request:start', ({ request }) => void (request.url.includes('/accept/') && seen()))
   await userEvent.dblClick(await openDialog())
+  expect(await screen.findByRole('heading', { name: '계약서 확인' })).toBeTruthy()
+  expect(seen).toHaveBeenCalledTimes(1)
+})
+
+it('화면이 바뀌기 전에 다시 눌려도 요청은 한 번만 보낸다', async () => {
+  const seen = vi.fn()
+  server.events.on('request:start', ({ request }) => void (request.url.includes('/accept/') && seen()))
+  const button = await openDialog()
+  act(() => { button.click(); button.click() })
   expect(await screen.findByRole('heading', { name: '계약서 확인' })).toBeTruthy()
   expect(seen).toHaveBeenCalledTimes(1)
 })

@@ -3,6 +3,7 @@ import { NavLink, Outlet } from 'react-router'
 import { useAssignments } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
 import { useDriveTracker } from '@/features/location'
+import { useLocationConsent } from '@/features/locationConsent'
 import { useLogout, useMe, useToggleCalling } from '@/features/session'
 import { OfflineBanner } from '@/shared/ui/OfflineBanner'
 
@@ -20,7 +21,8 @@ export function DriverLayout() {
   const toggle = useToggleCalling()
   const connection = useConnection()
   const assignments = useAssignments()
-  const tracker = useDriveTracker(assignments.data)
+  const consent = useLocationConsent()
+  const tracker = useDriveTracker(assignments.data, !!consent.data?.agreed_at)
   const active = assignments.data?.filter((assignment) => assignment.status !== 'COMPLETED').length ?? 0
   const accepting = toggle.isPending ? toggle.variables : (me.data?.accepting_calls ?? false)
 
