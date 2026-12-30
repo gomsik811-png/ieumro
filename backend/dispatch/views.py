@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import add_ons, eligibility, fare_items, offers, payments, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
+from .lanes import PATHS
 from .models import (
     Assignment,
     Availability,
@@ -223,6 +224,21 @@ class HubListView(APIView):
     @extend_schema(tags=["거점"], summary="거점 목록", responses=s.HubSerializer(many=True))
     def get(self, request):
         return Response(s.HubSerializer(Hub.objects.order_by("hub_id"), many=True).data)
+
+
+class HubPathView(APIView):
+    @extend_schema(
+        tags=["거점"],
+        summary="두 거점 사이의 도로 경로",
+        description="수락하기 전에 지도에 그릴 경로입니다. 콜 목록은 자주 다시 조회하므로 경로를 따로 받습니다.",
+        parameters=[s.HubPathQuerySerializer],
+        responses=s.HubPathSerializer,
+    )
+    def get(self, request):
+        query = s.HubPathQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        lane = (query.validated_data["origin_hub_id"], query.validated_data["destination_hub_id"])
+        return Response(s.HubPathSerializer({"path": PATHS.get(lane, [])}).data)
 
 
 class CargoCategoryListView(APIView):

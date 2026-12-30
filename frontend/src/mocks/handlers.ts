@@ -87,14 +87,14 @@ function rejectVehicle(db: Db, input: VehicleInput, id?: string) {
 }
 
 /** 로그인한 회원을 확인하고, 처리한 뒤 바뀐 자료를 저장한다. */
-function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown }) => Response) {
+function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown; query: URLSearchParams }) => Response) {
   return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
     const db = readDb()
     const me = db.members[request.headers.get('Authorization')?.replace('Bearer ', '') ?? '']
     if (!me) return reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
     if (role && me.role !== role) return reject(403, 'PERMISSION_DENIED', '사용할 수 없는 기능입니다.')
     const text = await request.text()
-    const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null })
+    const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null, query: new URL(request.url).searchParams })
     writeDb(db)
     return response
   }
@@ -220,6 +220,10 @@ export const handlers = [
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
+  http.get('*/api/hubs/path/', as(null, ({ query }) => {
+    const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))
+    return HttpResponse.json({ path: ends.every((hub) => hub) ? ends.map((hub) => [Number(hub!.lat), Number(hub!.lon)]) : [] })
+  })),
 
   http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),
   http.post('*/api/requests/', as('SHIPPER', ({ db, body }) => {
