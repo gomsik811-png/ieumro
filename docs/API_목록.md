@@ -135,7 +135,7 @@
 
 거리와 주행 시간은 서버가 정해 둔 시연 값으로 채웁니다. 지금은 용인 → 화성, 대전 → 부산, 광주 북구 → 강릉만 등록할 수 있습니다.
 
-기사를 찾는 중(`OFFERING`)이면 `offering`, 보류(`ON_HOLD`)면 `hold`가 붙고, 나머지는 `null`입니다.
+기사를 찾는 중(`OFFERING`)이면 `offering`, 보류(`ON_HOLD`)면 `hold`, 하차를 완료했으면(`COMPLETED`) `settlement`가 붙고, 나머지는 `null`입니다.
 
 ```json
 {
@@ -149,7 +149,8 @@
     "pending_count": 2,
     "rejected_count": 0
   },
-  "hold": {"checked_at": "2026-12-24T07:00:00+09:00", "available_slot_count": 2, "reason_codes": ["TOO_EARLY"]}
+  "hold": {"checked_at": "2026-12-24T07:00:00+09:00", "available_slot_count": 2, "reason_codes": ["TOO_EARLY"]},
+  "settlement": {"status": "PENDING", "pending_fare_item_count": 1, "last_payment_status": null}
 }
 ```
 

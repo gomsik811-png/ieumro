@@ -277,10 +277,19 @@ class MatchingSerializer(serializers.Serializer):
     submission_id = serializers.CharField(max_length=100, help_text="같은 번호로 다시 보내면 콜을 또 보내지 않는다")
 
 
+class RequestSettlementSerializer(serializers.Serializer):
+    status = serializers.CharField(help_text="PENDING, COMPLETED")
+    pending_fare_item_count = serializers.IntegerField(help_text="화주가 승인이나 반려를 해야 할 추가 비용의 수")
+    last_payment_status = serializers.CharField(
+        allow_null=True, help_text="마지막 결제: REQUESTED, APPROVED, DECLINED. 결제한 적이 없으면 null"
+    )
+
+
 class RequestSerializer(OrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
     hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")
+    settlement = RequestSettlementSerializer(allow_null=True, help_text="하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다")
 
 
 class ReasonSerializer(serializers.Serializer):
