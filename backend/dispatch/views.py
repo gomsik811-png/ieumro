@@ -21,6 +21,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from . import add_ons, eligibility, fare_items, offers, payments, proofs, recommend, services
 from . import serializers as s
 from .errors import Conflict
+from .lanes import PATHS
 from .models import (
     Assignment,
     Availability,
@@ -29,8 +30,10 @@ from .models import (
     Contract,
     DeliveryProof,
     Driver,
+    DriverPreferredRegion,
     DriverVehicle,
     Hub,
+    Region,
     Request,
     RequestRevision,
     Shipper,
@@ -96,8 +99,10 @@ def request_data(request, request_id=None):
     found = with_signing(Assignment.objects.filter(request_id__in=[r.request_id for r in rows]))
     assignments = {a.request_id: add_signing(a) for a in found}
     offering = offers.offering_summary([r for r in rows if r.request.status == "OFFERING"])
+    settlements = payments.request_summary(list(assignments))
     for row in rows:
         row.assignment = assignments.get(row.request_id)
+        row.settlement = settlements.get(row.request_id)
         row.offering = offering.get(row.request_id)
         row.hold = offers.hold_summary(row, request.member) if row.request.status == "ON_HOLD" else None
     return s.RequestSerializer(rows, many=True).data
@@ -221,6 +226,21 @@ class HubListView(APIView):
     @extend_schema(tags=["거점"], summary="거점 목록", responses=s.HubSerializer(many=True))
     def get(self, request):
         return Response(s.HubSerializer(Hub.objects.order_by("hub_id"), many=True).data)
+
+
+class HubPathView(APIView):
+    @extend_schema(
+        tags=["거점"],
+        summary="두 거점 사이의 도로 경로",
+        description="수락하기 전에 지도에 그릴 경로입니다. 콜 목록은 자주 다시 조회하므로 경로를 따로 받습니다.",
+        parameters=[s.HubPathQuerySerializer],
+        responses=s.HubPathSerializer,
+    )
+    def get(self, request):
+        query = s.HubPathQuerySerializer(data=request.query_params)
+        query.is_valid(raise_exception=True)
+        lane = (query.validated_data["origin_hub_id"], query.validated_data["destination_hub_id"])
+        return Response(s.HubPathSerializer({"path": PATHS.get(lane, [])}).data)
 
 
 class CargoCategoryListView(APIView):
@@ -450,6 +470,41 @@ class DriverMeView(APIView):
         return Response(me_data(request.user))
 
 
+class LocationConsentView(APIView):
+    permission_classes = [IsDriver]
+
+    @staticmethod
+    def consent(request):
+        found = services.location_consent(request.member.pk)
+        data = {"version": services.CONSENT_VERSION, "agreed_at": found and found.agreed_at}
+        return Response(s.LocationConsentSerializer(data).data)
+
+    @extend_schema(tags=["기사"], summary="위치 제공 동의 확인", responses=s.LocationConsentSerializer)
+    def get(self, request):
+        return self.consent(request)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="위치 제공 동의",
+        description="이미 동의했으면 처음 동의한 시각을 그대로 돌려줍니다.",
+        request=s.LocationAgreeSerializer,
+        responses={200: s.LocationConsentSerializer, **errors({400: "INVALID_INPUT", 409: "STALE_CONSENT"})},
+    )
+    def post(self, request):
+        services.agree_location(request.member, parse(s.LocationAgreeSerializer, request)["version"])
+        return self.consent(request)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="위치 제공 동의 거두기",
+        description="위치를 더 받지 않고, 저장된 실제 위치도 지웁니다. 되돌릴 수 없습니다.",
+        responses=s.LocationConsentSerializer,
+    )
+    def delete(self, request):
+        services.withdraw_location(request.member)
+        return self.consent(request)
+
+
 class VehicleCodeListView(APIView):
     @extend_schema(tags=["차량"], summary="적재함 형태와 톤급 목록", responses=s.VehicleCodesSerializer)
     def get(self, request):
@@ -458,6 +513,47 @@ class VehicleCodeListView(APIView):
             "tonnage_classes": TonnageClass.objects.filter(active=True).order_by("size_rank"),
         }
         return Response(s.VehicleCodesSerializer(rows).data)
+
+
+class RegionListView(APIView):
+    @extend_schema(tags=["기사"], summary="고를 수 있는 지역 목록", responses=s.RegionSerializer(many=True))
+    def get(self, request):
+        return Response(s.RegionSerializer(Region.objects.filter(active=True).order_by("sort_order", "code"), many=True).data)
+
+
+class PreferredRegionView(APIView):
+    """선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43)."""
+
+    permission_classes = [IsDriver]
+
+    def rows(self, driver):
+        chosen = Region.objects.filter(driverpreferredregion__driver=driver)
+        return Response(s.RegionSerializer(chosen.order_by("sort_order", "code"), many=True).data)
+
+    @extend_schema(tags=["기사"], summary="내 선호 지역", responses=s.RegionSerializer(many=True))
+    def get(self, request):
+        return self.rows(request.member)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="선호 지역을 보낸 목록으로 바꾸기",
+        request=s.PreferredRegionsSerializer,
+        responses={200: s.RegionSerializer(many=True), **errors({400: "INVALID_INPUT"})},
+    )
+    @transaction.atomic
+    def put(self, request):
+        codes = set(parse(s.PreferredRegionsSerializer, request)["region_codes"])
+        # 두 화면에서 동시에 저장해도 두 목록이 섞이지 않게 기사 행을 잠근다.
+        driver = Driver.objects.select_for_update().get(pk=request.member.pk)
+        mine = DriverPreferredRegion.objects.filter(driver=driver)
+        before = set(mine.values_list("region_id", flat=True))
+        added = codes - before
+        # 이미 고른 지역은 목록에서 숨겨진 뒤에도 그대로 둘 수 있다.
+        if Region.objects.filter(pk__in=added, active=True).count() != len(added):
+            raise ValidationError({"region_codes": ["목록에 없는 지역입니다."]})
+        mine.filter(region_id__in=before - codes).delete()
+        DriverPreferredRegion.objects.bulk_create(DriverPreferredRegion(driver=driver, region_id=c) for c in sorted(added))
+        return self.rows(driver)
 
 
 @contextmanager
@@ -794,7 +890,7 @@ class AssignmentLocationView(APIView):
         request=s.LocationSerializer,
         responses={
             201: s.TrackingSerializer,
-            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT"}),
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT, LOCATION_CONSENT_REQUIRED"}),
         },
     )
     def post(self, request, assignment_id):

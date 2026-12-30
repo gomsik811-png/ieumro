@@ -7,6 +7,7 @@ export type Signup = Schemas['Signup']
 export type UsernameCheck = Schemas['UsernameCheck']
 export type Role = Schemas['RoleEnum']
 export type Hub = Schemas['Hub']
+export type HubPath = Schemas['HubPath']
 /** 화주의 요청, 기사의 콜, 배차가 함께 쓰는 화물 정보 */
 export type Order = Schemas['Order']
 export type ShipperRequest = Schemas['Request']
@@ -14,6 +15,7 @@ export type Call = Schemas['Call']
 export type Assignment = Schemas['Assignment']
 /** 운송 지도: 도로 경로와 기사의 마지막 위치 */
 export type Tracking = Schemas['Tracking']
+export type LocationConsent = Schemas['LocationConsent']
 export type LocationInput = Schemas['Location']
 export type TripStatus = Schemas['StatusStatusEnum']
 /** 기사의 운행 정보 한 건(근무 시간, 구간, 차량) */
@@ -24,6 +26,8 @@ export type Vehicle = Schemas['Vehicle']
 export type MyVehicle = Schemas['DriverVehicle']
 export type VehicleInput = Omit<MyVehicle, 'vehicle_id'>
 export type VehicleCodes = Schemas['VehicleCodes']
+/** 선호 지역으로 고르는 시·군 또는 광역시 */
+export type Region = Schemas['Region']
 export type CargoCategory = Schemas['CargoCategory']
 
 export type RequestCreate = Schemas['RequestCreate']

@@ -128,6 +128,7 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await d3.getByRole('button', { name: '상차 완료하기' }).click()
     await expect(shipper.getByRole('heading', { name: '기사가 짐을 모두 실었습니다' })).toBeVisible()
     await d3.getByRole('button', { name: '운송 시작하기' }).click()
+    await d3.getByRole('button', { name: '동의하지 않고 운송 시작' }).click()
     await expect(shipper.getByRole('heading', { name: '하차지로 이동하고 있습니다' })).toBeVisible()
     await d3.reload()
     await expect(d3.getByText('화성 하차지로 이동 중입니다')).toBeVisible()

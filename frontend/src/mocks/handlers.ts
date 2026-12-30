@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, Me, MyVehicle, Order, Payment, PaymentCreate, RequestCreate, Role, LocationInput, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
-import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
+import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
+import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
 
@@ -30,8 +30,10 @@ function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: Store
 function trackingOf(db: Db, item: StoredAssignment): Tracking {
   const { status, origin, destination } = find(db, item.request_id)!
   const path = [origin, destination].map(({ lat, lon }) => [Number(lat), Number(lon)])
-  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null }
+  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null, sharing: item.driver in db.consents }
 }
+
+const consentOf = (db: Db, me: Me) => HttpResponse.json({ version: 'LOC-v1', agreed_at: db.consents[me.username] ?? null })
 
 function contractOf(item: StoredAssignment): Contract {
   return {
@@ -115,14 +117,14 @@ function rejectVehicle(db: Db, input: VehicleInput, id?: string) {
 }
 
 /** 로그인한 회원을 확인하고, 처리한 뒤 바뀐 자료를 저장한다. */
-function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown }) => Response) {
+function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown; query: URLSearchParams }) => Response) {
   return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
     const db = readDb()
     const me = db.members[request.headers.get('Authorization')?.replace('Bearer ', '') ?? '']
     if (!me) return reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
     if (role && me.role !== role) return reject(403, 'PERMISSION_DENIED', '사용할 수 없는 기능입니다.')
     const text = await request.text()
-    const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null })
+    const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null, query: new URL(request.url).searchParams })
     writeDb(db)
     return response
   }
@@ -138,6 +140,8 @@ const inUse = (db: Db, me: Me, row: Availability) =>
     Date.parse(item.expected_unload_at) > Date.parse(row.available_from))
 const SCHEDULE_IN_USE = () =>
   reject(409, 'SCHEDULE_IN_USE', '확정된 배차가 있어 바꿀 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.')
+
+const regionsOf = (db: Db, me: Me) => REGIONS.filter(({ code }) => db.regions?.[me.username]?.includes(code))
 
 const mine = (db: Db, me: Me) => (me.role === 'DRIVER' ? db.assignments.filter((item) => item.driver === me.username) : db.assignments)
 const NEXT: Record<string, string> = { ASSIGNED: 'LOADED', LOADED: 'IN_TRANSIT', IN_TRANSIT: 'COMPLETED' }
@@ -235,8 +239,21 @@ export const handlers = [
     for (const row of db.availability[me.username] ?? []) if (row.vehicle.vehicle_id === id) row.vehicle = vehicle
     return HttpResponse.json(vehicle)
   })),
+  http.get('*/api/regions/', as(null, () => HttpResponse.json(REGIONS))),
+  http.get('*/api/driver/preferred-regions/', as('DRIVER', ({ db, me }) => HttpResponse.json(regionsOf(db, me)))),
+  http.put('*/api/driver/preferred-regions/', as('DRIVER', ({ db, me, body }) => {
+    const { region_codes } = body as { region_codes: string[] }
+    if (region_codes.some((code) => !REGIONS.some((region) => region.code === code)))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { region_codes: ['목록에 없는 지역입니다.'] } })
+    ;(db.regions ??= {})[me.username] = region_codes
+    return HttpResponse.json(regionsOf(db, me))
+  })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
+  http.get('*/api/hubs/path/', as(null, ({ query }) => {
+    const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))
+    return HttpResponse.json({ path: ends.every((hub) => hub) ? ends.map((hub) => [Number(hub!.lat), Number(hub!.lon)]) : [] })
+  })),
 
   http.get('*/api/assignments/:id/settlement/', as(null, ({ db, me, id }) => {
     const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
@@ -398,6 +415,16 @@ export const handlers = [
       return HttpResponse.json(path ? contractOf(item) : assignmentOf(db, item))
     })),
   ),
+  http.get('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => consentOf(db, me))),
+  http.post('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => {
+    db.consents[me.username] ??= new Date().toISOString()
+    return consentOf(db, me)
+  })),
+  http.delete('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => {
+    delete db.consents[me.username]
+    for (const item of mine(db, me)) if (!db.positions[item.assignment_id]?.simulated) delete db.positions[item.assignment_id]
+    return consentOf(db, me)
+  })),
   http.get('*/api/assignments/:id/location/', as(null, ({ db, me, id }) => {
     const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
     return item ? HttpResponse.json(trackingOf(db, item)) : reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
@@ -407,6 +434,7 @@ export const handlers = [
     if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
     if (find(db, item.request_id)?.status !== 'IN_TRANSIT') return reject(409, 'NOT_IN_TRANSIT', '운송 중일 때만 위치를 보낼 수 있습니다.')
     const { lat, lon, simulated = false } = body as LocationInput
+    if (!simulated && !(me.username in db.consents)) return reject(409, 'LOCATION_CONSENT_REQUIRED', '위치 제공에 동의해야 위치를 보낼 수 있습니다.')
     db.positions[item.assignment_id] = { lat, lon, simulated, recorded_at: new Date().toISOString() }
     return HttpResponse.json(trackingOf(db, item), { status: 201 })
   })),

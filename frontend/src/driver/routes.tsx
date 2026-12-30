@@ -5,6 +5,7 @@ import { ContractPage } from './ContractPage'
 import { CostFormPage } from './CostFormPage'
 import { DriverLayout } from './DriverLayout'
 import { MyInfoPage } from './MyInfoPage'
+import { RegionFormPage } from './RegionFormPage'
 import { ScheduleFormPage } from './ScheduleFormPage'
 import { SettlementListPage } from './SettlementListPage'
 import { SettlementPage } from './SettlementPage'
@@ -26,6 +27,7 @@ export default function DriverRoutes() {
         <Route path="settlement/:assignmentId/cost" element={<CostFormPage />} />
         <Route path="me" element={<MyInfoPage />} />
         <Route path="me/edit" element={<ProfileFormPage />} />
+        <Route path="me/regions" element={<RegionFormPage />} />
         <Route path="me/schedule/new" element={<ScheduleFormPage />} />
         <Route path="me/schedule/:availabilityId" element={<ScheduleFormPage />} />
         <Route path="me/vehicles/new" element={<VehicleFormPage />} />

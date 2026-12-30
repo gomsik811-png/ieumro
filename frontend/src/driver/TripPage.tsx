@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useAssignments, useChangeStatus } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
+import { useLocationConsent } from '@/features/locationConsent'
 import type { Assignment } from '@/shared/api/types'
 import { clock, dayClock, kg, vehicleType, won } from '@/shared/state/format'
 import { tripView } from '@/shared/state/tripView'
@@ -11,6 +13,7 @@ import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed, StatePanel } from '@/shared/ui/StatePanel'
 import { Steps } from '@/shared/ui/Steps'
 import { DriverPage } from './DriverLayout'
+import { LocationConsentDialog } from './LocationConsentDialog'
 import { TripMapCard } from './TripMapCard'
 
 /** DR06 내 운송. 상차가 빠른 운송을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
@@ -85,6 +88,8 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
 function NextAction({ assignment }: { assignment: Assignment }) {
   const change = useChangeStatus(assignment.assignment_id)
   const { online } = useConnection()
+  const consent = useLocationConsent()
+  const [asking, setAsking] = useState(false)
   const { action } = tripView(assignment)
   if (!action) return null
   if (action.kind === 'sign')
@@ -98,6 +103,15 @@ function NextAction({ assignment }: { assignment: Assignment }) {
       </Button>
     </>
   )
+  if (action.to === 'IN_TRANSIT') {
+    const start = () => change.mutate('IN_TRANSIT')
+    return (
+      <>
+        {button(consent.data?.agreed_at ? start : () => setAsking(true))}
+        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={start} onDecline={start} />}
+      </>
+    )
+  }
   if (action.to !== 'COMPLETED') return button(() => change.mutate(action.to))
   return (
     <ConfirmDialog
