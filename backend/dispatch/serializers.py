@@ -352,6 +352,17 @@ class CodeSerializer(serializers.Serializer):
     name = serializers.CharField()
 
 
+class RegionSerializer(CodeSerializer):
+    full_name = serializers.CharField(help_text="시·도까지 적은 이름")
+
+
+class PreferredRegionsSerializer(serializers.Serializer):
+    region_codes = serializers.ListField(
+        child=serializers.CharField(max_length=5), max_length=300,
+        help_text="고른 지역 전체. 보낸 목록으로 바꾸고, 빈 목록이면 모두 지운다",
+    )
+
+
 class VehicleCodesSerializer(serializers.Serializer):
     body_types = CodeSerializer(many=True, help_text="적재함 형태. 화면에 보여 줄 순서")
     tonnage_classes = CodeSerializer(many=True, help_text="톤급. 작은 차부터")
