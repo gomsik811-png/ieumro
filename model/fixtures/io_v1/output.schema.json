@@ -112,6 +112,17 @@
           ],
           "title": "Load Ratio"
         },
+        "prefers_origin": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prefers Origin"
+        },
         "prefers_destination": {
           "anyOf": [
             {
@@ -294,7 +305,10 @@
         "model_version": {
           "anyOf": [
             {
-              "const": "score-v1.1",
+              "enum": [
+                "score-v1.1",
+                "score-v1.2"
+              ],
               "type": "string"
             },
             {
