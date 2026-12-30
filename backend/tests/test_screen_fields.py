@@ -19,7 +19,12 @@ def test_shipper_sees_assignment_and_signing(login):
     shipper, d3 = login("shipper"), login("d3")
     assert shipper.get("/api/requests/1041/").data["assignment"] is None
     assignment_id = d3.post(ACCEPT).data["assignment_id"]
-    expected = {"assignment_id": assignment_id, "contract_status": "PENDING_SIGN", "signed_roles": []}
+    receipt = dict.fromkeys(
+        ("receiver_name", "receiver_phone", "arrived_at", "code", "exception", "confirmed_at", "confirmed_by")
+    )
+    expected = {
+        "assignment_id": assignment_id, "contract_status": "PENDING_SIGN", "signed_roles": [], "receipt": receipt,
+    }
     assert shipper.get("/api/requests/1041/").data["assignment"] == expected
 
     base = f"/api/assignments/{assignment_id}/contract"

@@ -96,6 +96,8 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     offering: null,
     hold: null,
     settlement: null,
+    receiver_name: null,
+    receiver_phone: null,
     payment_due_on: null,
     ...more,
   }

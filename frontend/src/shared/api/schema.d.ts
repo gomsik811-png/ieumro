@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assignments/{assignment_id}/arrive/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 하차지 도착
+         * @description 받는 사람에게 인수 번호를 보냅니다. 다시 보내도 새 번호를 보내지 않습니다.
+         */
+        post: operations["assignments_arrive_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assignments/{assignment_id}/contract/": {
         parameters: {
             query?: never;
@@ -150,7 +170,7 @@ export interface paths {
         put?: never;
         /**
          * 인수증 사진 올리기
-         * @description 하차를 완료한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.
+         * @description 하차지에 도착한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.
          */
         post: operations["assignments_proofs_create"];
         delete?: never;
@@ -173,6 +193,86 @@ export interface paths {
         get: operations["assignments_proofs_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/receipt-code/send/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 인수 번호 다시 보내기
+         * @description 이전 번호는 무효가 됩니다. 1분 간격으로, 받는 휴대폰마다 처음 보낸 것을 포함해 5번까지 보냅니다.
+         */
+        post: operations["assignments_receipt_code_send_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/receipt-code/verify/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 인수 번호 확인
+         * @description 번호가 맞으면 하차를 완료합니다. 5번 틀리면 잠기고 새 번호를 보내야 합니다.
+         */
+        post: operations["assignments_receipt_code_verify_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/receipt-exception/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 화주에게 승인 요청
+         * @description 번호를 받지 못했을 때 씁니다. 사진을 먼저 올려야 합니다. 이미 기다리는 요청이 있으면 그대로 둡니다.
+         */
+        post: operations["assignments_receipt_exception_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assignments/{assignment_id}/receipt-exception/decide/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 승인 요청 처리
+         * @description 승인하면 하차를 완료합니다. 반려하면 기사가 번호를 입력하거나 다시 요청할 수 있습니다.
+         */
+        post: operations["assignments_receipt_exception_decide_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -727,6 +827,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/receiver/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 받는 사람 고치기
+         * @description 하차를 완료하기 전까지 화주만 고칩니다. 도착한 뒤 이름이나 휴대폰이 바뀌면 이전 인수 번호는 무효가 되고 새 번호로 다시 보냅니다.
+         */
+        put: operations["requests_receiver_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/{request_id}/receiver-messages/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 받는 사람 휴대폰(시연)
+         * @description 실제로 보내지 않은 문자를 보여 줍니다. 인수 번호가 그대로 있어 기사는 볼 수 없고, 시연이 아니면 404입니다.
+         */
+        get: operations["requests_receiver_messages_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/{request_id}/slots/": {
         parameters: {
             query?: never;
@@ -851,6 +991,7 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            readonly receipt: components["schemas"]["Receipt"];
             trip_id: string;
             request_id: string;
             status: string;
@@ -1080,6 +1221,12 @@ export interface components {
             /** @description 톤급의 이름. 예: 3.5톤 */
             tonnage_class?: string | null;
             capacity_kg: number;
+        };
+        DemoMessage: {
+            receiver_phone: string;
+            body: string;
+            /** Format: date-time */
+            sent_at: string;
         };
         /**
          * @description * `DIRECT` - 직접 배차
@@ -1535,6 +1682,59 @@ export interface components {
             code: string;
             message: string;
         };
+        /** @description 인수 확인 상태. 인수 번호는 기사와 화주 누구에게도 여기로 보내지 않는다. */
+        Receipt: {
+            receiver_name: string | null;
+            receiver_phone: string | null;
+            /**
+             * Format: date-time
+             * @description 하차지에 도착한 시각
+             */
+            arrived_at: string | null;
+            /** @description 보낸 번호가 없으면 null */
+            code: components["schemas"]["ReceiptCode"] | null;
+            /** @description 화주 승인 요청. 사진은 배차의 proofs */
+            exception: components["schemas"]["ReceiptException"] | null;
+            /** Format: date-time */
+            confirmed_at: string | null;
+            /** @description CODE 번호로 확인, SHIPPER 화주가 승인 */
+            confirmed_by: string | null;
+        };
+        ReceiptAsk: {
+            /** @description 번호를 받지 못한 사유 */
+            reason: string;
+        };
+        ReceiptCode: {
+            /** @description SENT, EXPIRED, LOCKED */
+            status: string;
+            /** Format: date-time */
+            expires_at: string;
+            /** @description 더 틀릴 수 있는 횟수. 0이면 잠김 */
+            remaining_attempts: number;
+            /**
+             * Format: date-time
+             * @description 이 시각부터 다시 보낼 수 있다
+             */
+            resend_at: string;
+        };
+        ReceiptCodeInput: {
+            /** @description 받는 사람이 알려 준 숫자 6자리 */
+            code: string;
+        };
+        ReceiptException: {
+            /** @description PENDING, APPROVED, REJECTED */
+            status: string;
+            reason: string;
+            /** Format: date-time */
+            requested_at: string;
+            reject_reason: string | null;
+        };
+        Receiver: {
+            /** @description 받는 사람의 이름 */
+            receiver_name: string;
+            /** @description 받는 사람의 휴대폰. 010-1234-5678로 저장한다 */
+            receiver_phone: string;
+        };
         Region: {
             code: string;
             name: string;
@@ -1591,6 +1791,8 @@ export interface components {
              * @description 지급 예정일. 화주가 정하지 않았으면 null
              */
             payment_due_on: string | null;
+            receiver_name: string | null;
+            receiver_phone: string | null;
             /** @description 배차 전이면 null */
             assignment: components["schemas"]["Signing"] | null;
             /** @description 기사를 찾는 중(OFFERING)일 때만 */
@@ -1665,6 +1867,10 @@ export interface components {
             loading_requester_phone?: string | null;
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
+            /** @description 받는 사람의 이름. 휴대폰과 함께 보낸다 */
+            receiver_name?: string;
+            /** @description 인수 번호를 받을 휴대폰 */
+            receiver_phone?: string;
         };
         RequestSettlement: {
             /** @description PENDING, COMPLETED */
@@ -1728,6 +1934,7 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            readonly receipt: components["schemas"]["Receipt"];
         };
         /** @description 가입과 중복 확인이 같은 형식 검사를 쓰게 한다. */
         Signup: {
@@ -1921,6 +2128,45 @@ export interface operations {
             };
             /** @description ASSIGNMENT_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_arrive_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_IN_TRANSIT */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2271,7 +2517,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_COMPLETED, TOO_MANY_PROOFS */
+            /** @description NOT_ARRIVED, TOO_MANY_PROOFS */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2304,6 +2550,219 @@ export interface operations {
             };
             /** @description ASSIGNMENT_NOT_FOUND, PROOF_NOT_FOUND */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_receipt_code_send_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_ARRIVED, NO_RECEIVER, SEND_UNAVAILABLE, ALREADY_CONFIRMED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description RESEND_TOO_SOON, RESEND_LIMIT */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_receipt_code_verify_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptCodeInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description CODE_MISMATCH. remaining_attempts를 함께 보낸다 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_receipt_exception_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiptAsk"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_ARRIVED, PROOF_REQUIRED, ALREADY_CONFIRMED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignments_receipt_exception_decide_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assignment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareItemDecide"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Assignment"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ASSIGNMENT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2384,7 +2843,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED */
+            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3561,6 +4020,88 @@ export interface operations {
             };
             /** @description LOOKUP_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_receiver_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Receiver"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_LOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_receiver_messages_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoMessage"][];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

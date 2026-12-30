@@ -397,7 +397,7 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 
 ### 인수증 사진 (기획서 D-8, 권장 기능)
 
-하차를 완료한 뒤 기사가 한 장씩 올립니다. 다른 API와 달리 본문이 JSON이 아니라 `multipart/form-data`입니다.
+하차지에 도착한 뒤 기사가 한 장씩 올립니다. 다른 API와 달리 본문이 JSON이 아니라 `multipart/form-data`입니다.
 
 | 보낼 값 | 내용 |
 | --- | --- |
@@ -418,8 +418,48 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | --- | --- | --- |
 | 400 | `INVALID_IMAGE` | JPG나 PNG 사진이 아님 |
 | 400 | `FILE_TOO_LARGE` | 10MB나 6,000만 화소를 넘음 |
-| 409 | `NOT_COMPLETED` | 아직 하차를 완료하지 않음 |
+| 409 | `NOT_ARRIVED` | 아직 하차지에 도착하지 않음 |
 | 409 | `TOO_MANY_PROOFS` | 이미 10장을 올림 |
+
+### 인수 번호 확인 (이슈 72)
+
+받는 사람이 알려 준 번호나 화주의 승인으로 하차를 완료합니다. **번호는 기사와 화주의 응답 어디에도 넣지 않고**, 시연용 `receiver-messages/`에서만 보입니다.
+
+| 방식 | 주소 | 누가 | 하는 일 |
+| --- | --- | --- | --- |
+| PUT | `/api/requests/{요청 번호}/receiver/` | 화주 | 받는 사람의 이름과 휴대폰(`receiver_name`, `receiver_phone`). 하차 완료 전까지 고칠 수 있음. 등록할 때 함께 보내도 됨 |
+| POST | `/api/assignments/{배차 번호}/arrive/` | 기사 | 하차지 도착. 받는 사람에게 번호를 보냄 |
+| POST | `/api/assignments/{배차 번호}/receipt-code/send/` | 회원 | 번호 다시 보내기. 이전 번호는 무효 |
+| POST | `/api/assignments/{배차 번호}/receipt-code/verify/` | 기사 | `code` 숫자 6자리. 맞으면 하차 완료 |
+| POST | `/api/assignments/{배차 번호}/receipt-exception/` | 기사 | 번호를 받지 못했을 때 `reason`으로 화주에게 승인 요청. 사진을 먼저 올려야 함 |
+| POST | `/api/assignments/{배차 번호}/receipt-exception/decide/` | 화주 | `status`가 `APPROVED`면 하차 완료, `REJECTED`면 `reject_reason` 필수 |
+| GET | `/api/requests/{요청 번호}/receiver-messages/` | 화주 | 받는 사람 휴대폰(시연). `DATA_MODE`가 `DEMO`가 아니면 404 |
+
+배차와 화주 요청의 `assignment`에 아래 `receipt`가 붙습니다.
+
+```json
+{
+  "receiver_name": "김인수", "receiver_phone": "010-1234-5678",
+  "arrived_at": "2026-12-31T10:52:00+09:00",
+  "code": {"status": "SENT", "expires_at": "2026-12-31T11:22:00+09:00", "remaining_attempts": 5, "resend_at": "2026-12-31T10:53:00+09:00"},
+  "exception": null, "confirmed_at": null, "confirmed_by": null
+}
+```
+
+- `code.status`: `SENT` 입력 대기, `EXPIRED` 30분이 지남, `LOCKED` 5번 틀림. 보낸 번호가 없으면 `code`가 `null`입니다.
+- `exception.status`: `PENDING`, `APPROVED`, `REJECTED`. 기다리는 동안 번호로 확인하면 요청은 더 보여 주지 않고 `null`이 됩니다.
+- `confirmed_by`: `CODE` 번호로 확인, `SHIPPER` 화주가 승인
+- 번호는 1분 간격으로, 받는 휴대폰마다 처음 보낸 것을 포함해 5번까지 보냅니다. 도착한 뒤 화주가 이름이나 휴대폰을 고치면 이전 번호는 무효가 되고 새 번호를 바로 보냅니다.
+- 도착을 누른 배차는 `status/`로 `COMPLETED`를 보내도 `RECEIPT_REQUIRED`로 막습니다. **도착을 누르지 않은 배차는 화면이 바뀔 때까지 지금처럼 완료됩니다.**
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 409 | `NOT_IN_TRANSIT`, `NOT_ARRIVED` | 운송 중이 아님, 도착을 누르지 않음 |
+| 422 | `CODE_MISMATCH` | 번호가 틀림. `remaining_attempts`가 함께 옴 |
+| 409 | `CODE_EXPIRED`, `CODE_LOCKED` | 유효 시간이 지남, 잠김. 다시 보내야 함 |
+| 409 | `NO_RECEIVER`, `SEND_UNAVAILABLE` | 받는 사람이 없음, 시연이 아니라 보낼 수 없음 |
+| 429 | `RESEND_TOO_SOON`, `RESEND_LIMIT` | 1분이 지나지 않음, 5번을 모두 보냄 |
+| 409 | `PROOF_REQUIRED`, `NO_PENDING_EXCEPTION`, `ALREADY_CONFIRMED` | 사진이 없음, 기다리는 요청이 없음, 이미 확인함 |
 
 ### 추가 비용 (기획서 S-7, D-7)
 

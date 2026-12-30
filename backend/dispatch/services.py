@@ -108,8 +108,9 @@ def create_request(shipper, data):
         # 받을 수 있는 기사가 없는 요청이다. 다른 입력 오류처럼 칸 아래에 보여 줄 수 있게 알린다.
         raise ValidationError({"delivery_deadline_at": ["예상 하차 시각보다 빠를 수 없습니다."]})
     cargo = data.pop("cargo")
+    receiver = {name: data.pop(name, None) for name in ("receiver_name", "receiver_phone")}
     number = _one("SELECT nextval('freight.request_number_seq')", [])[0]
-    request = Request.objects.create(request_id=str(number), shipper=shipper, data_mode=settings.DATA_MODE)
+    request = Request.objects.create(request_id=str(number), shipper=shipper, data_mode=settings.DATA_MODE, **receiver)
     RequestRevision.objects.create(
         request=request,
         revision=1,
@@ -392,6 +393,9 @@ def change_status(assignment, status, lat=None, lon=None):
         return request
     if NEXT_STATUS.get(request.status) != status:
         raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
+    unconfirmed = Assignment.objects.filter(pk=assignment.pk, arrived_at__isnull=False, delivery_confirmation=None)
+    if status == "COMPLETED" and unconfirmed.exists():
+        raise Conflict("RECEIPT_REQUIRED", "받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.")
     if status == "LOADED":
         if lat is not None:
             # 동의를 거두는 처리와 겹치지 않게 record_location과 같은 순서로 잠근다.

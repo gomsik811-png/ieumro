@@ -76,7 +76,7 @@ def test_only_after_unloading(login, media):
     d3 = login("d3")
     base = f"/api/assignments/{d3.post(ACCEPT).data['assignment_id']}"
     response = send(d3, f"{base}/proofs/")
-    assert (response.status_code, response.data["code"]) == (409, "NOT_COMPLETED")
+    assert (response.status_code, response.data["code"]) == (409, "NOT_ARRIVED")
     assert files(media) == []
 
 

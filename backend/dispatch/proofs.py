@@ -60,8 +60,8 @@ def add_proof(assignment, upload, submission_id=None):
             Assignment.objects.select_for_update().get(pk=assignment.pk)
             if done := DeliveryProof.objects.filter(pk=proof_id).first():
                 return done, False
-            if assignment.request.status != "COMPLETED":
-                raise Conflict("NOT_COMPLETED", "하차를 완료한 뒤 인수증을 올려 주세요.")
+            if assignment.arrived_at is None and assignment.request.status != "COMPLETED":
+                raise Conflict("NOT_ARRIVED", "하차지에 도착한 뒤 사진을 올려 주세요.")
             if DeliveryProof.objects.filter(assignment=assignment).count() >= MAX_PER_ASSIGNMENT:
                 raise Conflict("TOO_MANY_PROOFS", f"인수증은 배차마다 {MAX_PER_ASSIGNMENT}장까지 올릴 수 있습니다.")
             name = files.save(f"proofs/{proof_id}.jpg", content)

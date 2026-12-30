@@ -16,7 +16,7 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
   return {
     ...item,
     assignment: found
-      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles }
+      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles, receipt: found.receipt }
       : null,
   }
 }
@@ -287,6 +287,7 @@ export const handlers = [
       loaded_at: null,
       in_transit_at: null,
       proofs: [],
+      receipt: { receiver_name: null, receiver_phone: null, arrived_at: null, code: null, exception: null, confirmed_at: null, confirmed_by: null },
       depart_at: call.fit!.depart_at!,
       expected_unload_at: call.fit!.expected_unload_at,
       terms: {
