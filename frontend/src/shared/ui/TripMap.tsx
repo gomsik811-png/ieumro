@@ -15,12 +15,15 @@ function label(text: string, className: string) {
 }
 
 /** 상차지, 하차지, 도로 경로, 기사의 현재 위치를 카카오맵에 그린다. 지도를 받지 못해도 남은 거리 같은 나머지 화면은 그대로 쓴다. */
-export function TripMap({ origin, destination, path, truck, live = true }: {
+export function TripMap({ origin, destination, path, truck, live = true, name = '운송 지도', failure = '지도를 불러오지 못했습니다. 위치와 남은 거리는 계속 갱신됩니다.' }: {
   origin: Place
   destination: Place
   path: Point[]
   truck: Point | null
   live?: boolean
+  name?: string
+  /** 지도를 받지 못했을 때의 문구 */
+  failure?: string
 }) {
   const box = useRef<HTMLDivElement>(null)
   const [drawn, setDrawn] = useState<{ maps: KakaoMaps; map: KakaoMap } | null>(null)
@@ -98,9 +101,9 @@ export function TripMap({ origin, destination, path, truck, live = true }: {
   }, [drawn, lat, lon, live])
 
   return (
-    <div role="region" aria-label="운송 지도" className="relative isolate h-64 w-full overflow-hidden rounded-lg bg-road lg:h-96">
+    <div role="region" aria-label={name} className="relative isolate h-64 w-full overflow-hidden rounded-lg bg-road lg:h-96">
       <div ref={box} className="size-full" />
-      {failed && <p className="absolute inset-0 grid place-items-center p-4 text-center text-[15px] text-sub">지도를 불러오지 못했습니다. 위치와 남은 거리는 계속 갱신됩니다.</p>}
+      {failed && <p className="absolute inset-0 grid place-items-center p-4 text-center text-[15px] text-sub">{failure}</p>}
     </div>
   )
 }

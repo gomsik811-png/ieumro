@@ -73,6 +73,18 @@ class HubSerializer(serializers.ModelSerializer):
         fields = ["hub_id", "name", "address", "area", "lat", "lon"]
 
 
+class HubPathQuerySerializer(serializers.Serializer):
+    origin_hub_id = serializers.CharField(help_text="상차 거점 번호")
+    destination_hub_id = serializers.CharField(help_text="하차 거점 번호")
+
+
+class HubPathSerializer(serializers.Serializer):
+    path = serializers.ListField(
+        child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),
+        help_text="상차지에서 하차지까지의 도로 경로 [[위도, 경도], …]. 경로를 준비하지 않은 구간이면 빈 목록",
+    )
+
+
 class CargoCategorySerializer(serializers.ModelSerializer):
     group_name = serializers.CharField(allow_null=True, help_text="목록에서 묶어 보여 줄 이름")
 
