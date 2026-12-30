@@ -80,7 +80,7 @@ def test_wrong_size_is_refused(login, demo, scalar, extra, fields):
 
 
 def test_preview_and_rematch_use_the_size(login, demo, scalar):
-    Vehicle.objects.filter(pk="V-A").update(capacity_volume_m3=8)
+    Vehicle.objects.filter(pk="V-A").update(capacity_volume_m3=9)
     Vehicle.objects.filter(pk="V-B").update(capacity_volume_m3=7)
     shipper = login("shipper")
     cold = {
@@ -91,7 +91,7 @@ def test_preview_and_rematch_use_the_size(login, demo, scalar):
     body = {"cargo_category": "식품", "fare_krw": 312000, **cold}
     preview = shipper.post("/api/requests/slots/preview/", body)
     assert preview.status_code == 200, preview.data
-    # 7.2m³는 A(8m³)에만 실린다. 부피가 큰 B는 빠진다.
+    # 7.2m³는 A(9m³의 80%)에만 실린다. B는 5.6m³까지 허용된다.
     assert [slot["eligible_count"] for slot in preview.data["slots"]] == [0, 1, 1]
     rid = new_request(shipper, demo, **cold).data["request_id"]
     moved = shipper.post(
@@ -137,7 +137,10 @@ def test_driver_registers_cargo_bay_size(login, demo, scalar):
     assert created.status_code == 201, created.data
     saved = {"cargo_bay_length_m": "4.200", "cargo_bay_width_m": "1.800", "cargo_bay_height_m": "1.805"}
     assert saved.items() <= created.data["vehicle"].items()
-    assert saved.items() <= d3.get("/api/driver/availability/").data[-1]["vehicle"].items()
+    # 시연 일정도 같은 시각에 시작할 수 있으므로 방금 저장한 일정 번호로 대조한다.
+    schedule = next(row for row in d3.get("/api/driver/availability/").data
+                    if row["availability_id"] == created.data["availability_id"])
+    assert saved.items() <= schedule["vehicle"].items()
     for name, value in saved.items():
         assert scalar(f"SELECT {name} FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(value)
 

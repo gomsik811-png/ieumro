@@ -10,6 +10,8 @@ from pydantic import (
     model_validator,
 )
 
+from .initial_load import DEFAULT_FILL_RATE
+
 
 class RuleViolation(ValueError):
     """원본 값 없이 작성된 규칙 위반 안내."""
@@ -40,13 +42,16 @@ Positive = Annotated[int, Field(gt=0, le=2_147_483_647)]
 Minutes = Annotated[int, Field(ge=0, le=2_147_483_647)]
 Distance = Annotated[float, Field(ge=0, lt=10_000_000, json_schema_extra={"multipleOf": 0.001}), _scale(3)]
 Volume = Annotated[float, Field(gt=0, lt=100_000_000, json_schema_extra={"multipleOf": 0.0001}), _scale(4)]
+Length = Annotated[float, Field(gt=0, lt=100_000, json_schema_extra={"multipleOf": 0.001}), _scale(3)]
+# [길이, 너비, 높이] 순서의 미터 단위 세 변. 부분 입력과 잘못된 단위를 허용하지 않는다.
+Size = Annotated[list[Length], Field(min_length=3, max_length=3)]
 Version = Literal["recommendation.v1"]
 Mode = Literal["DEMO", "REAL"]
 Purpose = Literal["PREVIEW", "SELECTED"]
 State = Literal["EMPTY", "RESERVED", "DRIVING"]
 Vehicle = Literal["COLD", "DRY"]
 Reason = Literal[
-    "OFF_DUTY", "DISTANCE_LIMIT", "ROUTE", "TYPE", "CAPACITY",
+    "OFF_DUTY", "DISTANCE_LIMIT", "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS",
     "TOO_EARLY", "TOO_LATE", "OVERLAP", "MISSING_DATA",
 ]
 
@@ -64,6 +69,7 @@ class Request(Record):
     required_type: Vehicle
     weight_kg: Positive
     volume_m3: Volume | None
+    cargo_sizes_m: list[Size] = Field(default_factory=list)
     preferred_at: Time
     latest_at: Time
     selected_pickup_at: Time
@@ -95,6 +101,8 @@ class Availability(Record):
     vehicle_type: Vehicle
     capacity_kg: Positive
     capacity_volume_m3: Volume | None
+    cargo_bay_m: Size | None = None
+    volume_fill_rate: Annotated[float, Field(gt=0, le=1)] = float(DEFAULT_FILL_RATE)
     available_from: Time
     available_to: Time
     deadhead_km: Distance | None
@@ -148,7 +156,7 @@ class Evaluation(Record):
         drivers, vehicles = {}, {}
         for c in self.candidates:
             driver = (c.accepting_calls, c.driver_state, c.current_unload_at, c.next_pickup_at)
-            vehicle = (c.vehicle_type, c.capacity_kg, c.capacity_volume_m3)
+            vehicle = (c.vehicle_type, c.capacity_kg, c.capacity_volume_m3, c.cargo_bay_m, c.volume_fill_rate)
             if drivers.setdefault(c.driver_id, driver) != driver:
                 raise RuleViolation("같은 시점의 기사 상태가 서로 다름")
             if vehicles.setdefault(c.vehicle_id, vehicle) != vehicle:

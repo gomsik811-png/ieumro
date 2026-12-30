@@ -1,7 +1,6 @@
 """기사 한 명이 요청 한 건을 운송할 수 있는지 검사한다(기획서 7장).
 
-직접 배차에서 기사가 콜을 고를 때 쓴다. 여러 후보의 점수와 시간대 비교는 김명현의
-추천 모듈이 맡으며, 그 규격(PR #9, #10)이 확정되면 이 파일을 그쪽 함수로 바꾼다.
+직접 배차에서 기사가 콜을 고를 때 쓴다. 최초 배차의 적재 검사는 자동 추천과 공유한다.
 """
 
 from dataclasses import dataclass, field
@@ -9,6 +8,8 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db.models import Q
+
+from model.initial_load import load_reasons
 
 from .models import Availability, CargoItem, Trip
 
@@ -72,11 +73,9 @@ def cargo_sizes(revisions):
     return sizes
 
 
-def _fits_bay(size, bay):
-    """세운 채로 바닥에서만 돌려 싣는다. 긴 변은 긴 변끼리, 짧은 변은 짧은 변끼리 비교한다."""
-    *floor, height = size
-    *bay_floor, bay_height = bay
-    return height <= bay_height and all(a <= b for a, b in zip(sorted(floor), sorted(bay_floor), strict=True))
+def bay_size(vehicle):
+    size = (vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m)
+    return None if None in size else size
 
 
 def check(revision, driver, now, sizes, availabilities=None, trips=None):
@@ -123,17 +122,12 @@ def _check_one(revision, driver, a, now, trips, cargo):
         reasons.append("ROUTE")
     if vehicle.vehicle_type != revision.required_type:
         reasons.append("TYPE")
-    too_big = None not in (revision.volume_m3, vehicle.capacity_volume_m3) and (
-        revision.volume_m3 > vehicle.capacity_volume_m3 * settings.VOLUME_FILL_RATE
-    )
-    if revision.weight_kg > vehicle.capacity_kg or too_big:
-        reasons.append("CAPACITY")
-    bay = (vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m)
-    if None not in bay and not all(_fits_bay(size, bay) for size in cargo):
-        reasons.append("CARGO_DIMENSIONS")
-    if (a.deadhead_km is None or a.approach_min is None
-            or (revision.volume_m3 is not None and vehicle.capacity_volume_m3 is None)
-            or (cargo and None in bay)):
+    reasons.extend(load_reasons(
+        weight_kg=revision.weight_kg, volume_m3=revision.volume_m3, cargo_sizes_m=cargo,
+        capacity_kg=vehicle.capacity_kg, capacity_volume_m3=vehicle.capacity_volume_m3,
+        cargo_bay_m=bay_size(vehicle), fill_rate=settings.VOLUME_FILL_RATE,
+    ))
+    if (a.deadhead_km is None or a.approach_min is None) and "MISSING_DATA" not in reasons:
         reasons.append("MISSING_DATA")
     if a.deadhead_km is not None and a.approach_min is not None:
         if a.deadhead_km > settings.MAX_DEADHEAD_KM:

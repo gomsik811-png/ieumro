@@ -19,7 +19,7 @@ from model.recommendation import ContractError
 from model.schedule import snapshot_lookup
 
 from .errors import Conflict, from_database
-from .models import Driver, MatchCandidate, Offer, Request, RequestRevision
+from .models import Driver, MatchCandidate, Offer, Request, RequestRevision, Vehicle
 from .recommend import preview_slots, shifts_for
 from .services import current_revision, db_now
 
@@ -270,6 +270,9 @@ def _respond(driver, offer_id, response):
 
         def read(pickup, finish):
             Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
+            # 직접 배차와 같은 순서로 잠근 뒤 제안 당시 차량의 최신 치수를 다시 읽는다.
+            vehicle = Offer.objects.filter(pk=offer_id, driver=driver).values("vehicle_id")
+            Vehicle.objects.select_for_update(no_key=True).get(pk__in=vehicle)
             return lookup(pickup, finish)
 
         return read
