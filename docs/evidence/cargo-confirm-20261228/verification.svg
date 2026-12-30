@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="762" viewBox="0 0 1180 762" role="img" aria-labelledby="title desc">
+  <title id="title">혼적 제안부터 DB 확정까지 196가지 조합을 확인했습니다</title>
+  <desc id="desc">허용 54건은 한 건씩 계약과 경로를 확인했습니다. 확인 필요 75건과 금지 67건은 잘못된 제안을 가정해 다시 시도해도 DB가 모두 차단했습니다.</desc>
+  <rect width="1180" height="762" rx="18" fill="#f4f7f6"/>
+  <g font-family="Pretendard, Malgun Gothic, Apple SD Gothic Neo, sans-serif" fill="#163630">
+    <text x="48" y="48" font-size="17" font-weight="bold" fill="#18715c">이음로   /   #32 × #53    ·    CARGO-v1</text>
+    <text x="1132" y="48" text-anchor="end" font-size="16" fill="#4d6866">2026. 12. 28   ·   김명현</text>
+    <text x="48" y="106" font-size="36" font-weight="bold">추천 단계에서 놓친 화물을 DB가 막을 수 있을까?</text>
+    <text x="48" y="148" font-size="19" fill="#4d6866">기존 화물 14종 × 추가 화물 14종   ·   같은 종류를 포함한 규칙 105쌍을 양방향으로 확인</text>
+    <rect x="48" y="182" width="299" height="68" rx="6" fill="#146854"/>
+    <rect x="349" y="182" width="413" height="68" rx="6" fill="#f8d48d"/>
+    <rect x="764" y="182" width="368" height="68" rx="6" fill="#883a55"/>
+    <g font-size="23" font-weight="bold" text-anchor="middle">
+      <text x="197" y="224" fill="#fff">허용 54건</text>
+      <text x="556" y="224" fill="#684306">확인 필요 75건</text>
+      <text x="948" y="224" fill="#fff">금지 67건</text>
+    </g>
+    <rect x="48" y="279" width="526" height="318" rx="14" fill="#fff" stroke="#d4e2df"/>
+    <rect x="594" y="279" width="538" height="318" rx="14" fill="#fff" stroke="#d4e2df"/>
+    <g font-size="17" font-weight="bold">
+      <text x="78" y="324" fill="#146854">01    정상 입력으로 조회</text>
+      <text x="624" y="324" fill="#883a55">02    모델이 잘못 허용한 상황을 재현</text>
+    </g>
+    <g font-size="32" font-weight="bold">
+      <text x="78" y="380">54 / 54건 확정</text>
+      <text x="624" y="380">142 / 142건 차단</text>
+    </g>
+    <path d="M78 408 H544 M624 408 H1102" stroke="#d4e2df"/>
+    <g font-size="18">
+      <text x="78" y="449">허용 조합만 기사에게 제안했습니다.</text>
+      <text x="78" y="484">각 조합을 독립적으로 수락해 신규 배차 1건,</text>
+      <text x="78" y="514">계약 1건과 경로 차수 증가를 확인했습니다.</text>
+      <text x="624" y="449">DB의 실제 품목은 유지하고 모델에만</text>
+      <text x="624" y="479">두 화물이 모두 상온 식품이라고 전달했습니다.</text>
+      <text x="624" y="514">잘못된 제안은 409로 마감했습니다.</text>
+    </g>
+    <text x="78" y="563" font-size="19" fill="#146854" font-weight="bold">확인 필요·금지 조합의 정상 제안 0건</text>
+    <text x="624" y="563" font-size="19" fill="#883a55" font-weight="bold">잘못 확정된 신규 배차·계약 0건</text>
+    <rect x="48" y="623" width="1084" height="76" rx="9" fill="#dfebe7"/>
+    <text x="74" y="654" font-size="18" font-weight="bold">규칙 버전이나 종류가 바뀌면 수락 직전에 다시 확인합니다.</text>
+    <text x="74" y="681" font-size="17">최종 검사에서 거부되면 이전 계약과 경로를 유지하고 해당 제안만 닫습니다.</text>
+    <text x="48" y="733" font-size="15" fill="#4d6866">시연 데이터와 격리된 PostgreSQL 환경의 검증 결과입니다. 두 번째 시험은 첫 번째 시험의 142건을 다시 사용했습니다.</text>
+  </g>
+</svg>

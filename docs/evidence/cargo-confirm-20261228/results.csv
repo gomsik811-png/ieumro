@@ -1,0 +1,29 @@
+﻿번호,검증 항목,변경 전(1c0f536),변경 후,pytest 시험 이름
+1,표시용 품명과 코드 분리,실패 · 명시적 코드 키 없음,통과,test_named_code_is_separate_from_display_text
+2,코드 누락은 확인 대기,통과,통과,test_no_offer_on_bad_code_even_with_valid_looking_name[None-REVIEW_REQUIRED]
+3,냉장 식품은 확인 대기,통과,통과,test_no_offer_on_bad_code_even_with_valid_looking_name[CHILLED_FOOD-REVIEW_REQUIRED]
+4,일반 화학제품은 혼적 금지,통과,통과,test_no_offer_on_bad_code_even_with_valid_looking_name[CHEMICAL-CARGO_INCOMPATIBLE]
+5,위험물 독차,통과,통과,test_no_offer_on_bad_code_even_with_valid_looking_name[HAZARDOUS-CARGO_INCOMPATIBLE]
+6,뒤쪽 품목의 금지 규칙 적용,통과,통과,test_later_item_matters_even_when_first_item_is_allowed
+7,제안 후 금지로 변경,통과,통과,test_change_after_offer_does_not_leave_a_booking[DENY]
+8,제안 후 확인 필요로 변경,통과,통과,test_change_after_offer_does_not_leave_a_booking[REVIEW]
+9,제안 후 규칙 삭제,통과,통과,test_change_after_offer_does_not_leave_a_booking[missing]
+10,추가 화물 종류 비활성화,실패 · 잘못 수락(201),통과,test_change_after_offer_does_not_leave_a_booking[inactive]
+11,기존 화물 종류 비활성화,실패 · 잘못 수락(201),통과,test_change_after_offer_does_not_leave_a_booking[existing_inactive]
+12,현재 규칙 버전 변경,통과,통과,test_change_after_offer_does_not_leave_a_booking[settings]
+13,제안에 기록된 버전 불일치,실패 · 거부 응답 규격 불일치(409),통과,test_change_after_offer_does_not_leave_a_booking[saved]
+14,제안 후 같은 주문 차수 수정 금지,통과,통과,test_cannot_rewrite_cargo_under_a_pending_offer
+15,잘못된 제안에 코드 누락,실패 · 잘못 수락(201),통과,test_database_vetoes_even_a_false_positive_from_the_server[missing_code]
+16,잘못된 제안에 비활성 종류,실패 · 잘못 수락(201),통과,test_database_vetoes_even_a_false_positive_from_the_server[inactive]
+17,잘못된 제안에 미지원 코드와 허용 규칙,실패 · 잘못 수락(201),통과,test_database_vetoes_even_a_false_positive_from_the_server[unknown]
+18,잘못된 제안에 위험물 허용 규칙,실패 · 잘못 수락(201),통과,test_database_vetoes_even_a_false_positive_from_the_server[hazard]
+19,잘못된 제안에 금지 조합,실패 · 거부 응답 규격 불일치(409),통과,test_database_vetoes_even_a_false_positive_from_the_server[deny]
+20,잘못된 제안에 확인 조합,실패 · 거부 응답 규격 불일치(409),통과,test_database_vetoes_even_a_false_positive_from_the_server[review]
+21,잘못된 제안에 규칙 없는 조합,실패 · 거부 응답 규격 불일치(409),통과,test_database_vetoes_even_a_false_positive_from_the_server[missing_pair]
+22,모델 재검사와 확정 사이에 금지로 변경,실패 · 거부 응답 규격 불일치(409),통과,test_rule_change_between_recheck_and_confirm_rolls_back
+23,196건 조회와 54건 수락·계약·경로 확정,추가 시험,통과,test_all_cargo_pairs_through_add_on_api
+24,확정 중 분류와 규칙 변경 잠금,추가 시험,통과,test_rule_and_category_remain_stable_until_commit
+25,같은 거점에서 하차 후 재상차,추가 시험,통과,test_unload_then_reload_at_the_same_stop_is_not_a_shared_leg
+26,품명 같은 화물 3건 등록·제안·계약·양쪽 서명,추가 시험,통과,test_registered_product_goes_through_offer_and_signed_terms
+27,재검사 중 만료 경계,추가 시험,통과,test_expiration_during_recheck_wins
+28,잘못 허용한 142건 전부 최종 DB 차단,추가 시험,통과,test_final_db_check_rejects_all_142_unsafe_pairs
