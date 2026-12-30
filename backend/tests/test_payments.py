@@ -313,3 +313,33 @@ def test_migration_adds_settlement_to_finished_assignment(delivered, scalar):
     execute(sql)
     assert scalar("SELECT amount_krw FROM settlements") == FARE
     assert shipper.post(f"{base}/payments/", body()).data["status"] == "APPROVED"
+
+
+def test_request_list_says_what_is_left_to_settle(signed):
+    d3, shipper, base = signed
+
+    def summary():
+        row = next(r for r in shipper.get("/api/requests/").data if r["request_id"] == "1041")
+        assert shipper.get("/api/requests/1041/").data["settlement"] == row["settlement"]
+        return row["settlement"] and tuple(row["settlement"].values())
+
+    add_cost("fi-1")
+    add_cost("fi-2", 7_000)
+    assert summary() is None  # 하차 전에는 비용이 있어도 null
+    move(d3, base, "LOADED", "IN_TRANSIT", "COMPLETED")
+    assert summary() == ("PENDING", 2, None)
+    decide("fi-1", "REJECTED", "증빙 없음")
+    decide("fi-2", "REJECTED", "증빙 없음")
+    assert summary() == ("PENDING", 0, None)
+    shipper.post(f"{base}/payments/", body("k1", "DECLINE"))
+    assert summary() == ("PENDING", 0, "DECLINED")
+    shipper.post(f"{base}/payments/", body("k2", "NO_RESPONSE"))
+    assert summary() == ("PENDING", 0, "REQUESTED")
+
+
+def test_request_list_shows_finished_settlement(delivered):
+    _, shipper, base = delivered
+    assert shipper.post(f"{base}/payments/", body()).status_code == 201
+    rows = {r["request_id"]: r["settlement"] for r in shipper.get("/api/requests/").data}
+    assert dict(rows["1041"]) == {"status": "COMPLETED", "pending_fare_item_count": 0, "last_payment_status": "APPROVED"}
+    assert rows["1042"] is None

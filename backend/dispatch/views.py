@@ -96,8 +96,10 @@ def request_data(request, request_id=None):
     found = with_signing(Assignment.objects.filter(request_id__in=[r.request_id for r in rows]))
     assignments = {a.request_id: add_signing(a) for a in found}
     offering = offers.offering_summary([r for r in rows if r.request.status == "OFFERING"])
+    settlements = payments.request_summary(list(assignments))
     for row in rows:
         row.assignment = assignments.get(row.request_id)
+        row.settlement = settlements.get(row.request_id)
         row.offering = offering.get(row.request_id)
         row.hold = offers.hold_summary(row, request.member) if row.request.status == "ON_HOLD" else None
     return s.RequestSerializer(rows, many=True).data

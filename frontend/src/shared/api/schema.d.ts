@@ -1484,6 +1484,8 @@ export interface components {
             offering: components["schemas"]["Offering"] | null;
             /** @description 보류(ON_HOLD)일 때만 */
             hold: components["schemas"]["Hold"] | null;
+            /** @description 하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다 */
+            settlement: components["schemas"]["RequestSettlement"] | null;
         };
         RequestCreate: {
             origin_hub_id: string;
@@ -1550,6 +1552,14 @@ export interface components {
             loading_requester_phone?: string | null;
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
+        };
+        RequestSettlement: {
+            /** @description PENDING, COMPLETED */
+            status: string;
+            /** @description 화주가 승인이나 반려를 해야 할 추가 비용의 수 */
+            pending_fare_item_count: number;
+            /** @description 마지막 결제: REQUESTED, APPROVED, DECLINED. 결제한 적이 없으면 null */
+            last_payment_status: string | null;
         };
         Respond: {
             response: components["schemas"]["ResponseEnum"];
