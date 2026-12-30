@@ -4,6 +4,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Count, F, OuterRef, Q, Subquery
 
 from . import mock_pg
 from .errors import Conflict
@@ -33,6 +34,17 @@ def summary(assignment, role):
         "fare_items": items,
         "shipper": _bill(settlement, total) if role == "SHIPPER" else None,
     }
+
+
+def request_summary(request_ids):
+    """요청 목록에 붙일 정산 상태. 화면이 화주가 할 일을 고르는 재료이며 금액은 넣지 않는다."""
+    last = Payment.objects.filter(settlement=OuterRef("pk")).order_by("-requested_at", "-payment_id")
+    rows = Settlement.objects.filter(assignment__request_id__in=request_ids).annotate(
+        request_id=F("assignment__request_id"),
+        pending_fare_item_count=Count("assignment__fare_items", filter=Q(assignment__fare_items__status="PENDING")),
+        last_payment_status=Subquery(last.values("status")[:1]),
+    )
+    return {row.request_id: row for row in rows}
 
 
 def _bill(settlement, settlement_krw):

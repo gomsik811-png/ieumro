@@ -9,6 +9,7 @@ import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { Steps } from '@/shared/ui/Steps'
 import { DriverPanel } from './DriverPanel'
 import { RequestFrame } from './Frame'
+import { TransitMap } from './TransitMap'
 
 const TITLE: Record<string, string> = {
   ASSIGNED: '두 사람이 서명했습니다. 상차를 기다립니다',
@@ -38,6 +39,7 @@ export function TransitView({ request, view }: { request: ShipperRequest; view: 
         </section>
       }
     >
+      {request.status !== 'COMPLETED' && <TransitMap request={request} />}
       <section className="rounded-xl bg-white px-5 py-4">
         <h2 className="mb-3 text-lg font-bold">운송 단계</h2>
         <Steps

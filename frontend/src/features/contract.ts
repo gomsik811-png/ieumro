@@ -8,11 +8,10 @@ import { keys, refetch } from './keys'
 export const useContract = (assignmentId: string) =>
   useQuery({
     queryKey: keys.contract(assignmentId),
-    // 서버 형식에서 terms는 자유 형식이다. SQL의 contract_terms()가 만드는 모양을 ContractTerms에 적어 두었다.
     queryFn: () =>
-      call(
+      call<Contract>(
         api.GET('/api/assignments/{assignment_id}/contract/', { params: { path: { assignment_id: assignmentId } } }),
-      ) as Promise<Contract>,
+      ),
     refetchInterval: 5_000,
   })
 

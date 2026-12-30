@@ -1,6 +1,6 @@
 # 이음로 DB v0.5 설치와 이관
 
-2026-12-21 · 김승민 담당 범위 · PostgreSQL / PostGIS · 37개 테이블
+2026-12-21 · 김승민 담당 범위 · PostgreSQL / PostGIS · 44개 테이블
 
 기사별 평가 입력과 탈락 사유를 남기고, 발송한 점수와 선호값을 보존한다. 추천 점수에는 다음 운행까지의 실제 여유를 쓰고 학습용 근무 여유는 별도로 보관한다. 시연에서는 예약 기사 한 명의 두 값이 150분과 10분으로 나뉜다.
 
@@ -8,18 +8,21 @@
 
 | 현재 상태 | 적용 파일 | 처리 내용 |
 | --- | --- | --- |
-| 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 37개 테이블, 함수와 뷰를 설치한다. |
+| 새 데이터베이스 | [freight_matching_postgis.sql](freight_matching_postgis.sql) | 빈 DB에 `freight` 스키마, 44개 테이블, 함수와 뷰를 설치한다. |
 | 기존 v0.4 수동 설치 | [upgrade_v0_4_to_v0_5.sql](upgrade_v0_4_to_v0_5.sql) | v0.4에서 v0.5 및 0007과 동일한 Q5 함수로 이관하며 기존 재매칭 테이블도 유지한다. |
-| Django가 관리하는 DB | 최신 작업 브랜치 | `python manage.py migrate`로 이어서 적용한다. 순서는 0004~0007, 화물 치수·부피 제약 0009_cargo_size_checks, 화물 종류 코드표 0010_cargo_categories, 종류 14개와 혼적 규칙 0011_cargo_mixing_rules, 추가 비용 모델 0012_fare_items(DB 변경 없음), 모의 결제 0008_payments, 운행 정보 삭제 시각 0013_availability_deleted, 차량 형태·톤급·기사 차량 0015_vehicle_types, 차량 문 크기와 종류 코드로 찾는 혼적 규칙 0016_add_ons, 계약서 내용 보완 0017_contract_terms, 기사 차량 모델 0018_driver_vehicles(DB 변경 없음), 혼적 확정 검사 0019_add_on_codes다. 0008은 번호와 달리 0012 다음에 적용된다. 수동 SQL은 따로 실행하지 않는다. |
+| Django가 관리하는 DB | 최신 작업 브랜치 | `python manage.py migrate`로 이어서 적용한다. 순서는 0004~0007, 화물 치수·부피 제약 0009_cargo_size_checks, 화물 종류 코드표 0010_cargo_categories, 종류 14개와 혼적 규칙 0011_cargo_mixing_rules, 추가 비용 모델 0012_fare_items(DB 변경 없음), 모의 결제 0008_payments, 운행 정보 삭제 시각 0013_availability_deleted, 차량 형태·톤급·기사 차량 0015_vehicle_types, 차량 문 크기와 종류 코드로 찾는 혼적 규칙 0016_add_ons, 계약서 내용 보완 0017_contract_terms, 기사 차량 모델 0018_driver_vehicles(DB 변경 없음), 거점 지역과 기사 선호 지역 0019_preferred_regions, 기사의 위치 제공 동의 0020_location_consents, 받는 사람과 인수 번호 0022_delivery_codes, 혼적 확정 검사 0021_add_on_codes다. 0008은 번호와 달리 0012 다음에 적용된다. 수동 SQL은 따로 실행하지 않는다. |
 | 설치 후 확인 | [freight_matching_postgis_demo.sql](freight_matching_postgis_demo.sql) | 시연용 DB에서 실행한다. 마지막에 ROLLBACK으로 시연 데이터를 되돌린다. |
 
 ## SQL 실행
 
-[0019_add_on_codes](../backend/dispatch/sql/0019_add_on_codes.sql)는 새로 확정하는 혼적 경로에만 적용한다.
+이미 설치된 0022의 선행 이력을 바꾸지 않기 위해 0021은 0022 다음에 실행한다.
+다음 이관은 0021_add_on_codes에 연결한다.
+
+[0021_add_on_codes](../backend/dispatch/sql/0021_add_on_codes.sql)는 새로 확정하는 혼적 경로에만 적용한다.
 기존 배차와 계약은 다시 작성하지 않는다.
 수동으로 설치한 v0.5 DB에 0016과 0017이 이미 있다면 위 SQL만 한 트랜잭션에서 실행한다.
 적용 후 `freight.route_revisions`에 `cargo_route_check`와 `route_check`가 모두 있어야 한다.
-0019의 종류·버전 검사가 먼저 실행되고, 0016이 동시에 실리는 실제 조합을 검사한다.
+0021의 종류·버전 검사가 먼저 실행되고, 0016이 동시에 실리는 실제 조합을 검사한다.
 
 PostgreSQL 15 이상을 권장한다. 서버에 PostGIS와 btree_gist를 준비한다. 아래 예시는 psql을 사용할 수 있는 환경에서 이 폴더를 열고 대상 DB 이름을 `ieumro_test`로 지정한 경우다. 설치와 이관 중 하나를 선택한다.
 
@@ -91,7 +94,7 @@ PostgreSQL 16.16, PostGIS 3.4.2 임시 DB에서 확인했다.
 
 | 검증 항목 | 결과 |
 | --- | --- |
-| 신규 설치 | 37개 테이블 생성, 시연 통과 |
+| 신규 설치 | 44개 테이블 생성, 시연 통과 |
 | v0.4 시연 자료를 남긴 뒤 이관, 한 번 더 실행 | 기존 후보 12건·실행 8건·제안 11건과 기존 학습 열의 차이 0건 |
 | 신규 설치와 이관 결과 비교 | `pg_dump` 스키마가 같음 |
 | 시연 | 예약 기사 150분·10분, 수락 1·거절 0, 공개 후 응답 20초. 발송 후 평가 수정·거절 기록 삭제 차단 |

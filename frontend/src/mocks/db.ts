@@ -1,4 +1,4 @@
-import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, Order, ShipperRequest } from '@/shared/api/types'
+import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, Region, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -6,21 +6,29 @@ export type Db = {
   requests: Omit<ShipperRequest, 'assignment'>[]
   assignments: StoredAssignment[]
   submissions: Record<string, string>
+  /** 배차별 마지막 위치 */
+  positions: Record<string, Tracking['position']>
+  /** 아이디별 위치 제공에 동의한 시각 */
+  consents: Record<string, string>
   members: Record<string, Me>
   /** 아이디별 운행 정보 */
   availability: Record<string, Availability[]>
+  /** 아이디별 내 차량 */
+  vehicles: Record<string, MyVehicle[]>
+  /** 기사별 선호 지역 코드. 예전에 저장된 모의 자료에는 없다. */
+  regions?: Record<string, string[]>
 }
 
-const KEY = 'ieumro.mock.v5'
+const KEY = 'ieumro.mock.v9'
 
-const hub = (hub_id: string, area: string, name: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat: '37.000000', lon: '127.000000' })
+const hub = (hub_id: string, area: string, name: string, lat: string, lon: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat, lon })
 export const HUBS = [
-  hub('YI', '용인', '용인시농협조합공동사업법인'),
-  hub('HS', '화성', '화성시 농산물 산지유통센터(APC)'),
-  hub('DJ', '대전', '오정농수산물도매시장'),
-  hub('BS', '부산', '강동농협 APC'),
-  hub('GJ', '광주 북구', '각화농산물도매시장'),
-  hub('GN', '강릉', '강릉농협'),
+  hub('YI', '용인', '용인시농협조합공동사업법인', '37.193509', '127.321407'),
+  hub('HS', '화성', '화성시 농산물 산지유통센터(APC)', '37.155556', '126.900026'),
+  hub('DJ', '대전', '오정농수산물도매시장', '36.357964', '127.408259'),
+  hub('BS', '부산', '강동농협 APC', '35.211318', '128.933714'),
+  hub('GJ', '광주 북구', '각화농산물도매시장', '35.184337', '126.934343'),
+  hub('GN', '강릉', '강릉농협', '37.736603', '128.912485'),
 ]
 // 서버의 화물 종류 코드표(0011 마이그레이션)와 같은 순서와 묶음
 const category = (group_name: string, list: [string, string][]): CargoCategory[] =>
@@ -31,6 +39,26 @@ export const CATEGORIES = [
   ...category('산업·자재', [['MACHINERY', '기계·금속 부품'], ['BUILDING', '건축자재'], ['FEED_FERTILIZER', '비료·사료']]),
   ...category('주의 화물', [['CHEMICAL', '일반 화학제품'], ['HAZARDOUS', '위험물'], ['OTHER', '기타']]),
 ]
+
+// 서버의 지역 목록(0019 마이그레이션)과 같은 순서
+export const REGIONS: Region[] = [
+  { code: '11000', name: '서울', full_name: '서울특별시' },
+  { code: '41460', name: '용인', full_name: '경기도 용인시' },
+  { code: '41590', name: '화성', full_name: '경기도 화성시' },
+  { code: '51150', name: '강릉', full_name: '강원특별자치도 강릉시' },
+  { code: '30000', name: '대전', full_name: '대전광역시' },
+  { code: '44130', name: '천안', full_name: '충청남도 천안시' },
+  { code: '12300', name: '광주 북구', full_name: '전남광주통합특별시 북구' },
+  { code: '27000', name: '대구', full_name: '대구광역시' },
+  { code: '26000', name: '부산', full_name: '부산광역시' },
+]
+
+// 서버의 적재함 형태와 톤급 목록(0015 마이그레이션)과 같은 순서
+const codeList = (list: [string, string][]) => list.map(([code, name]) => ({ code, name }))
+export const VEHICLE_CODES: VehicleCodes = {
+  body_types: codeList([['CARGO', '카고'], ['TARP', '호루'], ['BOX', '탑차'], ['WING', '윙바디'], ['TRAILER', '트레일러']]),
+  tonnage_classes: codeList([['T0_5', '0.5톤'], ['T1', '1톤'], ['T1_4', '1.4톤'], ['T2_5', '2.5톤'], ['T3_5', '3.5톤'], ['T5', '5톤'], ['T11', '11톤']]),
+}
 
 export const LANES: Record<string, { km: number; drive: number }> = {
   'YI-HS': { km: 55, drive: 80 },
@@ -67,6 +95,8 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     allow_consolidation: false,
     offering: null,
     hold: null,
+    settlement: null,
+    payment_due_on: null,
     ...more,
   }
 }
@@ -75,6 +105,8 @@ function seed(): Db {
   const tomorrow = new Date(Date.now() + 33 * 3_600_000).toISOString().slice(0, 10)
   const at = (time: string) => new Date(`${tomorrow}T${time}:00+09:00`).toISOString()
   const driver = (name: string): Me => ({ username: name, role: 'DRIVER', display_name: `기사 ${name.toUpperCase()}`, contact_phone: null, approval_status: 'APPROVED', accepting_calls: true, driver_status: 'READY' })
+  const v1: MyVehicle = { vehicle_id: 'V-D1', plate_no: '시연01가0001', vehicle_type: 'DRY', capacity_kg: 1000, capacity_volume_m3: '7.0000', body_type: 'CARGO', tonnage_class: 'T1' }
+  const v3: MyVehicle = { vehicle_id: 'V-D3', plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000, capacity_volume_m3: '20.0000', body_type: 'WING', tonnage_class: 'T3_5' }
   return {
     requests: [
       order('1043', 'GJ-GN', at('13:00'), { required_type: 'DRY', weight_kg: 700, fare_krw: 500_000, dispatch_mode: 'AUTO' }),
@@ -83,11 +115,15 @@ function seed(): Db {
     ],
     assignments: [],
     submissions: {},
+    positions: {},
+    consents: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
-      d1: [shift('av-d1', at('08:00'), at('12:00'), { vehicle_id: 'V-D1', plate_no: '시연01가0001', vehicle_type: 'DRY', capacity_kg: 1000, capacity_volume_m3: '7.0000' }, 3, 10)],
-      d3: [shift('av-d3', at('08:00'), at('12:00'), { vehicle_id: 'V-D3', plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000, capacity_volume_m3: '20.0000' }, 6, 15)],
+      d1: [shift('av-d1', at('08:00'), at('12:00'), v1, 3, 10)],
+      d3: [shift('av-d3', at('08:00'), at('12:00'), v3, 6, 15)],
     },
+    vehicles: { d1: [v1], d3: [v3] },
+    regions: { d1: ['41590'], d3: ['41590'] },
     members: {
       shipper: { username: 'shipper', role: 'SHIPPER', display_name: '시연 화주' },
       d1: driver('d1'),

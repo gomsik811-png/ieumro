@@ -14,6 +14,7 @@ from dispatch.models import (
     CargoItem,
     DeliveryProof,
     Driver,
+    DriverPreferredRegion,
     Hub,
     Offer,
     Request,
@@ -27,7 +28,7 @@ DATA = Path(__file__).resolve().parents[2] / "demo"
 CSV_DATE = date(2026, 12, 24)
 MARKETS = {"DJ", "GJ"}
 # 기획서 시나리오 6. 서울·천안·대구는 정한 거점이 없어 주소와 좌표가 없는 가상 거점을 쓴다.
-ADD_ON_HUBS = {"SE": "서울", "CA": "천안", "DG": "대구"}
+ADD_ON_HUBS = {"SE": ("서울", "11000"), "CA": ("천안", "44130"), "DG": ("대구", "27000")}
 ADD_ON_LEGS = [("CA", 90, 80), ("DJ", 75, 60), ("DG", 150, 120), ("BS", 110, 90)]
 # 요청, 상차지, 하차지, 중량, 상차 시작, 상차 마감, 배송 마감, 운임, 종류
 ADD_ON_ORDERS = [
@@ -94,7 +95,7 @@ class Command(BaseCommand):
             cursor.execute(
                 "SELECT string_agg(format('freight.%I', tablename), ',') FROM pg_tables"
                 " WHERE schemaname='freight' AND tablename NOT IN"
-                " ('cargo_categories','cargo_compatibility','body_types','tonnage_classes')"
+                " ('cargo_categories','cargo_compatibility','body_types','tonnage_classes','regions')"
             )
             cursor.execute(f"TRUNCATE {cursor.fetchone()[0]}")
         User.objects.filter(pk__in=[int(a) for a in accounts if a.isdigit()]).delete()
@@ -123,6 +124,7 @@ class Command(BaseCommand):
                 name=row["name"],
                 address=row["address"],
                 area=row["area"],
+                region_id=row["region_code"],
                 lat=round(float(row["lat"]), 6),
                 lon=round(float(row["lon"]), 6),
                 coordinate_status="CANDIDATE",
@@ -147,8 +149,11 @@ class Command(BaseCommand):
                 tonnage_class_id=row["tonnage_class"],
                 capacity_kg=int(row["capacity_kg"]),
                 capacity_volume_m3=row["capacity_volume_m3"],
+                cargo_bay_length_m=row["cargo_bay_length_m"],
+                cargo_bay_width_m=row["cargo_bay_width_m"],
+                cargo_bay_height_m=row["cargo_bay_height_m"],
             )
-            Availability.objects.create(
+            availability = Availability.objects.create(
                 availability_id=f"AV-{key}",
                 driver=driver,
                 vehicle=vehicle,
@@ -161,6 +166,10 @@ class Command(BaseCommand):
                 prefers_destination=PREFERENCES[row["prefers_destination"].strip()],
                 data_mode="DEMO",
             )
+            # 도착지를 선호하는 시연 기사는 그 거점의 지역을 선호 지역으로 고른 것으로 본다.
+            if availability.prefers_destination:
+                region = Hub.objects.get(pk=row["destination"]).region
+                DriverPreferredRegion.objects.create(driver=driver, region=region)
         shipper = Shipper.objects.create(
             shipper_id="S1", display_name="시연 화주", account_id=self.user("shipper")
         )
@@ -198,10 +207,11 @@ class Command(BaseCommand):
 
     def seed_add_ons(self):
         """확정된 주문 3건의 운행을 실제 수락과 같은 함수로 만들고, 함께 실을 수 있는지 볼 요청 5건을 넣는다."""
-        for key, name in ADD_ON_HUBS.items():
+        for key, (name, region) in ADD_ON_HUBS.items():
             Hub.objects.create(
-                hub_id=key, hub_type="WAREHOUSE", name=f"{name} 가상 거점", address=f"{name} (가상)", area=name, data_mode="DEMO"
-            )
+                hub_id=key, hub_type="WAREHOUSE", name=f"{name} 가상 거점", address=f"{name} (가상)", area=name,
+                region_id=region, data_mode="DEMO",
+            )  # fmt: skip
         driver = Driver.objects.create(
             driver_id="G", display_name="기사 G", account_id=self.user("g"),
             accepting_calls=True, approval_status="APPROVED", data_mode="DEMO",

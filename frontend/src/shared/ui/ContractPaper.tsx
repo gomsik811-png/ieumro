@@ -20,7 +20,7 @@ export function ContractPaper({ contract, order }: { contract: Contract; order: 
         facts={[
           { label: '상차', value: place(terms.pickup_at, terms.origin.name) },
           { label: '하차 예정', value: place(terms.expected_dropoff_at, terms.destination.name) },
-          { label: '화물', value: terms.cargo.map((item) => `${item.category} ${kg(item.weight_kg)}`).join(', ') },
+          { label: '화물', value: terms.cargo.map((item) => `${item.category ?? item.category_name ?? '화물'} ${kg(item.weight_kg)}`).join(', ') },
           { label: '혼적', value: terms.allow_consolidation ? '다른 화물과 함께 실을 수 있음' : '다른 화물과 함께 싣지 않음' },
           { label: '차량', value: `${vehicleType(terms.vehicle.vehicle_type)} ${kg(terms.vehicle.capacity_kg)}, ${terms.vehicle.plate_no ?? '번호 없음'}` },
           { label: '화주', value: <PartyLine {...terms.shipper} /> },

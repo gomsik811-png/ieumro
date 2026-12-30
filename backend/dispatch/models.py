@@ -106,11 +106,39 @@ class Source(models.Model):
         db_table = "sources"
 
 
+class Region(models.Model):
+    """기사가 선호 지역으로 고르는 시·군 또는 광역시 하나."""
+
+    code = models.TextField(primary_key=True)
+    name = models.TextField(unique=True)
+    full_name = models.TextField(unique=True)
+    sort_order = models.IntegerField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        managed = False
+        db_table = "regions"
+
+
+class DriverPreferredRegion(models.Model):
+    """기사가 고른 선호 지역 하나. 아직 점수에 쓰지 않는다."""
+
+    pk = models.CompositePrimaryKey("driver_id", "region_id")
+    driver = models.ForeignKey(Driver, ONE, related_name="preferred_regions")
+    region = models.ForeignKey(Region, ONE, db_column="region_code")
+    created_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "driver_preferred_regions"
+
+
 class Hub(models.Model):
     hub_id = models.TextField(primary_key=True)
     hub_type = models.TextField()
     name = models.TextField()
     address = models.TextField()
+    region = models.ForeignKey(Region, ONE, db_column="region_code", null=True)
     area = models.TextField(null=True)
     lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
     lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
@@ -160,6 +188,9 @@ class Request(models.Model):
     status = models.TextField(default="OPEN")
     data_mode = models.TextField()
     created_at = models.DateTimeField(db_default=Now())
+    # 화주만 고친다. 고치면 이미 보낸 인수 번호는 SQL 트리거가 무효로 바꾼다.
+    receiver_name = models.TextField(null=True)
+    receiver_phone = models.TextField(null=True)
 
     class Meta:
         managed = False
@@ -352,6 +383,7 @@ class Assignment(models.Model):
     reserved_from = models.DateTimeField()
     reserved_to = models.DateTimeField()
     completed_at = models.DateTimeField(null=True)
+    arrived_at = models.DateTimeField(null=True)
 
     class Meta:
         managed = False
@@ -363,11 +395,28 @@ class TransportEvent(models.Model):
     assignment = models.ForeignKey(Assignment, ONE, related_name="events")
     event_type = models.TextField()
     occurred_at = models.DateTimeField()
+    lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    note = models.TextField(null=True)
     data_mode = models.TextField()
 
     class Meta:
         managed = False
         db_table = "transport_events"
+
+
+class LocationConsent(models.Model):
+    """운송 중 현재 위치를 화주에게 보여 주는 데 대한 기사의 동의. withdrawn_at이 비어 있으면 동의 중이다."""
+
+    consent_id = models.TextField(primary_key=True)
+    driver = models.ForeignKey(Driver, ONE, related_name="location_consents")
+    policy_version = models.TextField()
+    agreed_at = models.DateTimeField()
+    withdrawn_at = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "location_consents"
 
 
 class Contract(models.Model):
@@ -408,6 +457,68 @@ class DeliveryProof(models.Model):
     class Meta:
         managed = False
         db_table = "delivery_proofs"
+
+
+class DeliveryCode(models.Model):
+    """받는 사람에게 보낸 인수 번호 하나. 저장하면 SQL 트리거가 연락처를 채우고 이전 번호를 무효로 바꾼다."""
+
+    code_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="delivery_codes")
+    code_hash = models.TextField()
+    sent_to_phone = models.TextField()
+    issued_at = models.DateTimeField(db_default=Now())
+    expires_at = models.DateTimeField()
+    failed_count = models.IntegerField(default=0)
+    voided_at = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "delivery_codes"
+
+
+class DeliveryApproval(models.Model):
+    """번호를 받을 수 없을 때 기사가 화주에게 보낸 하차 승인 요청."""
+
+    approval_id = models.TextField(primary_key=True)
+    assignment = models.ForeignKey(Assignment, ONE, related_name="delivery_approvals")
+    reason = models.TextField()
+    status = models.TextField(default="PENDING")
+    requested_at = models.DateTimeField(db_default=Now())
+    decided_at = models.DateTimeField(null=True)
+    reject_reason = models.TextField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "delivery_approvals"
+
+
+class DeliveryConfirmation(models.Model):
+    """배차 한 건의 인수를 확인한 기록. method는 CODE(인수 번호) 또는 SHIPPER(화주 승인)."""
+
+    assignment = models.OneToOneField(Assignment, ONE, primary_key=True, related_name="delivery_confirmation")
+    method = models.TextField()
+    code = models.ForeignKey(DeliveryCode, ONE, null=True)
+    approval = models.ForeignKey(DeliveryApproval, ONE, null=True)
+    confirmed_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "delivery_confirmations"
+
+
+class DemoMessage(models.Model):
+    """시연에서 받는 사람에게 보낸 모의 메시지. 번호가 그대로 들어가므로 기사용 응답에 넣지 않는다."""
+
+    message_id = models.TextField(primary_key=True)
+    request = models.ForeignKey(Request, ONE, related_name="demo_messages")
+    data_mode = models.TextField(default="DEMO")
+    to_phone = models.TextField()
+    body = models.TextField()
+    sent_at = models.DateTimeField(db_default=Now())
+
+    class Meta:
+        managed = False
+        db_table = "demo_messages"
 
 
 class FareItem(models.Model):

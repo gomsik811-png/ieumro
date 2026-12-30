@@ -4,7 +4,12 @@ import type { QueryClient } from '@tanstack/react-query'
 export const keys = {
   me: ['me'],
   hubs: ['hubs'],
+  hubPath: (from: string, to: string) => ['hubs', 'path', from, to],
   cargoCategories: ['cargo-categories'],
+  vehicleCodes: ['vehicle-codes'],
+  vehicles: ['vehicles'],
+  regions: ['regions'],
+  preferredRegions: ['preferred-regions'],
   requests: ['requests'],
   request: (id: string) => ['requests', id],
   calls: ['calls'],
@@ -12,8 +17,13 @@ export const keys = {
   availability: ['availability'],
   assignments: ['assignments'],
   assignment: (id: string) => ['assignments', id],
+  locationConsent: ['location-consent'],
+  location: (assignmentId: string) => ['location', assignmentId],
   contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
 } as const
 
-export const refetch = (client: QueryClient, ...names: ('me' | 'requests' | 'calls' | 'offers' | 'assignments' | 'availability')[]) =>
+export const refetch = (
+  client: QueryClient,
+  ...names: ('me' | 'requests' | 'calls' | 'offers' | 'assignments' | 'availability' | 'vehicles')[]
+) =>
   Promise.all(names.map((name) => client.invalidateQueries({ queryKey: keys[name] })))

@@ -1,31 +1,37 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useConnection } from '@/features/connection'
-import { splitSchedules, useAvailability, useDeleteAvailability, vehiclesOf } from '@/features/availability'
+import { splitSchedules, useAvailability, useDeleteAvailability } from '@/features/availability'
+import { useChangeLocationConsent, useLocationConsent } from '@/features/locationConsent'
 import { useHubs } from '@/features/requests'
+import { usePreferredRegions } from '@/features/regions'
 import { useLogout, useMe } from '@/features/session'
+import { codeName, useVehicleCodes, useVehicles } from '@/features/vehicles'
 import { serverNow } from '@/shared/api/clock'
-import type { Availability, Hub, Vehicle } from '@/shared/api/types'
-import { clock, day, duration, kg, km, vehicleType } from '@/shared/state/format'
+import type { Availability, Hub, MyVehicle, VehicleCodes } from '@/shared/api/types'
+import { clock, day, dayClock, duration, kg, km, vehicleType } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { FactList } from '@/shared/ui/FactList'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { DriverPage } from './DriverLayout'
+import { LocationConsentDialog } from './LocationConsentDialog'
 
 const PREFERENCE: Record<string, string> = { true: '선호', false: '선호하지 않음', null: '상관없음' }
 
 const APPROVAL: Record<string, string> = { PENDING: '승인 대기', APPROVED: '승인됨', SUSPENDED: '이용 정지' }
 const LINK = 'inline-flex min-h-11 min-w-11 items-center text-[15px] font-semibold text-sign'
 
-/** DR10 내 정보. 기본 정보, 내 차량, 운행 일정, 계정 순서로 보여 준다. */
+/** DR10 내 정보. 기본 정보, 내 차량, 선호 지역, 운행 일정, 계정 순서로 보여 준다. */
 export function MyInfoPage() {
   const me = useMe()
   const rows = useAvailability()
   const hubs = useHubs()
   const logout = useLogout()
   const { upcoming, past } = splitSchedules(rows.data ?? [], serverNow())
-  const vehicles = vehiclesOf(rows.data ?? [])
+  const vehicles = useVehicles()
+  const codes = useVehicleCodes()
+  const regions = usePreferredRegions()
 
   return (
     <DriverPage title="내 정보">
@@ -46,13 +52,29 @@ export function MyInfoPage() {
         )}
       </Card>
 
-      <Card title="내 차량">
-        {rows.data && vehicles.length === 0 && (
-          <p className="text-[15px] text-sub">운행 일정을 등록할 때 차량도 함께 등록됩니다.</p>
+      <Card
+        title="내 차량"
+        action={<Button asChild size="sm" variant="outline"><Link to="/driver/me/vehicles/new">차량 추가</Link></Button>}
+      >
+        {vehicles.isPending && <Loading rows={1} />}
+        {vehicles.isError && !vehicles.data && <LoadFailed message={vehicles.error.message} onRetry={() => void vehicles.refetch()} />}
+        {vehicles.data?.length === 0 && (
+          <p className="text-[15px] text-sub">운송에 쓸 차량을 등록해 주세요. 여러 대를 등록할 수 있습니다.</p>
         )}
         <ul className="grid gap-2">
-          {vehicles.map((vehicle) => <VehicleItem key={vehicle.plate_no} vehicle={vehicle} />)}
+          {vehicles.data?.map((vehicle) => <VehicleItem key={vehicle.vehicle_id} vehicle={vehicle} codes={codes.data} />)}
         </ul>
+      </Card>
+
+      <Card
+        title="선호 지역"
+        action={<Button asChild size="sm" variant="outline"><Link to="/driver/me/regions" aria-label="선호 지역 수정">수정</Link></Button>}
+      >
+        {regions.isPending && <Loading rows={1} />}
+        {regions.isError && !regions.data && <LoadFailed message={regions.error.message} onRetry={() => void regions.refetch()} />}
+        {regions.data && (regions.data.length
+          ? <p className="font-semibold">{regions.data.map(({ name }) => name).join(', ')}</p>
+          : <p className="text-[15px] text-sub">고른 지역이 없습니다. 고르지 않아도 모든 지역의 콜을 볼 수 있습니다.</p>)}
       </Card>
 
       <Card
@@ -77,10 +99,47 @@ export function MyInfoPage() {
         )}
       </Card>
 
+      <LocationCard />
+
       <Card title="계정">
         <Button variant="outline" className="w-full" onClick={() => logout.mutate()}>로그아웃</Button>
       </Card>
     </DriverPage>
+  )
+}
+
+function LocationCard() {
+  const consent = useLocationConsent()
+  const change = useChangeLocationConsent()
+  const { online } = useConnection()
+  const [asking, setAsking] = useState(false)
+  const agreed = consent.data?.agreed_at
+  return (
+    <Card title="위치 제공">
+      {consent.isPending && <Loading rows={1} />}
+      {consent.isError && !consent.data && <LoadFailed message={consent.error.message} onRetry={() => void consent.refetch()} />}
+      {agreed && (
+        <>
+          <p className="mb-3 text-[15px]">{dayClock(agreed)}에 동의했습니다. 운송 중에만 화주에게 현재 위치를 보여 줍니다.</p>
+          <ConfirmDialog
+            title="위치 제공 동의를 거둘까요?"
+            description="화주에게 현재 위치를 더 보여 주지 않고, 저장된 위치도 지웁니다. 지운 위치는 되살릴 수 없습니다."
+            confirm="동의 거두기"
+            onConfirm={() => change.mutate(false)}
+            trigger={(open) => (
+              <Button variant="outline" className="w-full" disabled={change.isPending || !online} onClick={open}>동의 거두기</Button>
+            )}
+          />
+        </>
+      )}
+      {consent.data && !agreed && (
+        <>
+          <p className="mb-3 text-[15px] text-sub">동의하지 않았습니다. 화주에게 현재 위치를 보여 주지 않습니다.</p>
+          <Button variant="outline" className="w-full" disabled={!online} onClick={() => setAsking(true)}>내용 보고 동의하기</Button>
+        </>
+      )}
+      {asking && <LocationConsentDialog onClose={() => setAsking(false)} />}
+    </Card>
   )
 }
 
@@ -96,16 +155,32 @@ function Card({ title, action, children }: { title: string; action?: ReactNode; 
   )
 }
 
-function VehicleItem({ vehicle }: { vehicle: Vehicle }) {
+function VehicleItem({ vehicle, codes }: { vehicle: MyVehicle; codes?: VehicleCodes }) {
   const bay = [vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m]
   const volume = vehicle.capacity_volume_m3
+  const facts = [
+    codeName(codes?.body_types, vehicle.body_type),
+    codeName(codes?.tonnage_classes, vehicle.tonnage_class),
+    vehicleType(vehicle.vehicle_type),
+    kg(vehicle.capacity_kg),
+    volume ? `${Number(volume).toLocaleString('ko-KR')}m³` : '적재 부피 미등록',
+  ]
   return (
     <li className="rounded-lg border border-road-line p-3">
-      <p className="font-bold">{vehicle.plate_no}</p>
-      <p className="text-[15px] text-sub">
-        {vehicleType(vehicle.vehicle_type)} · {kg(vehicle.capacity_kg)}
-        {volume ? ` · ${Number(volume).toLocaleString('ko-KR')}m³` : ' · 적재 부피 미등록'}
-      </p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-bold">{vehicle.plate_no}</p>
+        <Link
+          to={`/driver/me/vehicles/${encodeURIComponent(vehicle.vehicle_id)}`}
+          aria-label={`${vehicle.plate_no} 수정`}
+          className="-my-2 inline-flex min-h-11 min-w-11 items-center justify-end text-[15px] font-semibold text-sign"
+        >
+          수정
+        </Link>
+      </div>
+      <p className="text-[15px] text-sub">{facts.filter(Boolean).join(' · ')}</p>
+      {(!vehicle.body_type || !vehicle.tonnage_class) && (
+        <p className="text-sm text-sub">적재함 형태와 톤급이 비어 있습니다. 수정에서 골라 주세요.</p>
+      )}
       {bay.every(Boolean) && (
         <p className="text-sm text-sub">적재함 {bay.map((side) => Number(side).toLocaleString('ko-KR')).join(' × ')}m</p>
       )}
