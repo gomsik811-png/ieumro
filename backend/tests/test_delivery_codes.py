@@ -186,6 +186,8 @@ def test_mock_message_is_stored_only_for_demo_requests(demo):
     send(message_id="m1", request_id="1041", to_phone="010-1111-2222", body="인수 번호 482913")
     refuse("demo_messages", send, message_id="m2", request_id="1043", to_phone="010-1", body="x")
     refuse("demo_messages", send, message_id="m3", request_id="1043", to_phone="010-1", body="x", data_mode="REAL")
+    # 실제 데이터가 남아 있으면 다음 시험이 시연 자료를 다시 넣지 못한다.
+    Request.objects.filter(pk="1043").update(data_mode="DEMO")
 
 
 def test_only_one_of_two_simultaneous_confirmations_is_stored(arrived):
