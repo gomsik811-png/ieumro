@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useOutletContext } from 'react-router'
 import { useAssignments, useChangeStatus } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
+import { loadingPlace, type DriveTracker } from '@/features/location'
 import { useLocationConsent } from '@/features/locationConsent'
 import type { Assignment } from '@/shared/api/types'
 import { clock, dayClock, kg, vehicleType, won } from '@/shared/state/format'
@@ -58,8 +59,7 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
           current={view.step}
           steps={[
             { name: '계약서 서명' },
-            { name: '상차 완료', note: `${clock(request.pickup_at)} 상차` },
-            { name: '운송 시작' },
+            { name: '상차하고 출발', note: `${clock(request.pickup_at)} 상차` },
             { name: '하차 완료', note: `${clock(assignment.expected_unload_at)} 예정` },
           ]}
         />
@@ -83,6 +83,7 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
 function NextAction({ assignment }: { assignment: Assignment }) {
   const change = useChangeStatus(assignment.assignment_id)
   const { online } = useConnection()
+  const { demo } = useOutletContext<DriveTracker>()
   const consent = useLocationConsent()
   const [asking, setAsking] = useState(false)
   const { action } = tripView(assignment)
@@ -98,22 +99,22 @@ function NextAction({ assignment }: { assignment: Assignment }) {
       </Button>
     </>
   )
-  if (action.to === 'IN_TRANSIT') {
-    const start = () => change.mutate('IN_TRANSIT')
+  if (action.to !== 'COMPLETED') {
+    // 시연 주행은 가상 위치라 상차한 곳을 보내지 않는다.
+    const start = (agreed: boolean) => change.mutate({ status: action.to, here: agreed && !demo ? loadingPlace : undefined })
     return (
       <>
-        {button(consent.data?.agreed_at ? start : () => setAsking(true))}
-        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={start} onDecline={start} />}
+        {button(() => (consent.data?.agreed_at ? start(true) : setAsking(true)))}
+        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={() => start(true)} onDecline={() => start(false)} />}
       </>
     )
   }
-  if (action.to !== 'COMPLETED') return button(() => change.mutate(action.to))
   return (
     <ConfirmDialog
       title="하차를 모두 마쳤나요?"
       description="하차를 완료하면 운송이 끝나고 되돌릴 수 없습니다."
       confirm="하차 완료"
-      onConfirm={() => change.mutate(action.to)}
+      onConfirm={() => change.mutate({ status: action.to })}
       trigger={button}
     />
   )

@@ -112,13 +112,13 @@ def test_positions_need_consent(ride):
 def test_changed_text_asks_again(ride, monkeypatch):
     d3, _, base = ride
     move(d3, base, "LOADED", "IN_TRANSIT")
-    monkeypatch.setattr("dispatch.services.CONSENT_VERSION", "LOC-v2")
-    assert d3.get(CONSENT).data == {"version": "LOC-v2", "agreed_at": None}
+    monkeypatch.setattr("dispatch.services.CONSENT_VERSION", "LOC-next")
+    assert d3.get(CONSENT).data == {"version": "LOC-next", "agreed_at": None}
     assert d3.post(f"{base}/location/", HERE).status_code == 409
     stale = d3.post(CONSENT, {"version": CONSENT_VERSION})
     assert (stale.status_code, stale.data["code"]) == (409, "STALE_CONSENT")
-    assert d3.post(CONSENT, {"version": "LOC-v2"}).data["agreed_at"]
-    assert LocationConsent.objects.filter(withdrawn_at=None).get().policy_version == "LOC-v2"
+    assert d3.post(CONSENT, {"version": "LOC-next"}).data["agreed_at"]
+    assert LocationConsent.objects.filter(withdrawn_at=None).get().policy_version == "LOC-next"
 
 
 def test_consent_is_only_for_the_driver(ride, login):
@@ -127,3 +127,49 @@ def test_consent_is_only_for_the_driver(ride, login):
         assert method(CONSENT).status_code == 403
     assert shipper.post(CONSENT, {"version": CONSENT_VERSION}).status_code == 403
     assert login("d1").get(CONSENT).data["agreed_at"] is None
+
+
+def load(d3, base, **here):
+    response = d3.post(f"{base}/status/", {"status": "LOADED", **here})
+    assert response.status_code == 200, response.data
+
+
+def test_shipper_sees_how_far_the_loading_was(ride):
+    d3, shipper, base = ride
+    url, origin = f"{base}/location/", Hub.objects.get(pk="YI")
+    assert shipper.get(url).data["loading_gap_km"] is None
+    load(d3, base, lat=float(origin.lat) + 0.1, lon=float(origin.lon))
+    assert shipper.get(url).data["loading_gap_km"] == 11.1
+    load(d3, base, lat=float(origin.lat), lon=float(origin.lon))  # 다시 보내도 처음 위치가 남는다
+    move(d3, base, "IN_TRANSIT")
+    assert shipper.get(url).data["loading_gap_km"] == 11.1
+    # 동의를 거두면 상차한 위치도 지우고, 다시 동의해도 되살아나지 않는다.
+    d3.delete(CONSENT)
+    event = TransportEvent.objects.get(event_type="LOADED")
+    assert (event.lat, event.lon) == (None, None)
+    d3.post(CONSENT, {"version": CONSENT_VERSION})
+    assert shipper.get(url).data["loading_gap_km"] is None
+
+
+def test_loading_gap_is_hidden_after_unloading(ride):
+    d3, shipper, base = ride
+    load(d3, base, lat=37.1, lon=127.1)
+    move(d3, base, "IN_TRANSIT", "COMPLETED")
+    assert shipper.get(f"{base}/location/").data["loading_gap_km"] is None
+
+
+def test_loading_without_consent_keeps_no_position(ride):
+    d3, shipper, base = ride
+    d3.delete(CONSENT)
+    load(d3, base, lat=37.1, lon=127.1)
+    assert TransportEvent.objects.get(event_type="LOADED").lat is None
+    assert shipper.get(f"{base}/location/").data["loading_gap_km"] is None
+
+
+@pytest.mark.parametrize("bad", [{"lat": 37.1}, {"lon": 127.1}, {"lat": 91, "lon": 127.1}, {"lat": "nan", "lon": 127.1},
+                                 {"status": "IN_TRANSIT", "lat": 37.1, "lon": 127.1}])
+def test_bad_loading_positions_change_nothing(ride, bad):
+    d3, _, base = ride
+    response = d3.post(f"{base}/status/", {"status": "LOADED"} | bad)
+    assert (response.status_code, response.data["code"]) == (400, "INVALID_INPUT")
+    assert not TransportEvent.objects.exists()

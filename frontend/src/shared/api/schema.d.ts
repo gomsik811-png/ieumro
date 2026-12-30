@@ -210,7 +210,7 @@ export interface paths {
         put?: never;
         /**
          * 운송 상태 변경
-         * @description LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다.
+         * @description LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다. LOADED에는 누른 곳의 lat, lon을 함께 보낼 수 있습니다. 위치 제공에 동의하지 않았으면 저장하지 않고 상차만 처리합니다.
          */
         post: operations["assignments_status_create"];
         delete?: never;
@@ -1680,6 +1680,13 @@ export interface components {
         };
         Status: {
             status: components["schemas"]["StatusStatusEnum"];
+            /**
+             * Format: double
+             * @description 상차 완료를 누른 곳. LOADED에만
+             */
+            lat?: number;
+            /** Format: double */
+            lon?: number;
         };
         /**
          * @description * `LOADED` - LOADED
@@ -1706,6 +1713,11 @@ export interface components {
             position: components["schemas"]["Position"] | null;
             /** @description 기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다 */
             sharing: boolean;
+            /**
+             * Format: double
+             * @description 상차 완료를 누른 곳에서 상차지까지의 직선거리. 모르거나 하차를 마쳤으면 null
+             */
+            loading_gap_km: number | null;
         };
         UnregisteredSlots: {
             /**
