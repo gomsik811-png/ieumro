@@ -4,9 +4,10 @@ import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
+import { order } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { renderAs } from '@/mocks/testing'
-import type { RequestCreate } from '@/shared/api/types'
+import type { RequestCreate, ShipperRequest } from '@/shared/api/types'
 import { toLocalInput } from '@/shared/state/format'
 import ShipperRoutes from './routes'
 
@@ -75,6 +76,68 @@ it('혼적을 허용하면 부피와 배송 마감을 입력해야 한다', asyn
 })
 
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+async function copyRequest(cargo_input: ShipperRequest['cargo_input'] | undefined, volume_m3: string | null) {
+  const original = order('1041', 'YI-HS', `${TOMORROW}T09:00:00+09:00`, {
+    required_type: 'DRY', weight_kg: 500, fare_krw: 110000, dispatch_mode: 'DIRECT', status: 'CANCELLED', volume_m3,
+  })
+  const sent: RequestCreate[] = []
+  server.use(
+    http.get('*/api/requests/1041/', () => HttpResponse.json({ ...original, assignment: null, cargo_input })),
+    http.post('*/api/requests/', async ({ request }) => {
+      sent.push((await request.json()) as RequestCreate)
+      return HttpResponse.json({ code: 'INVALID_INPUT', message: '요청 확인' }, { status: 400 })
+    }),
+  )
+  renderAs('shipper', '/shipper/requests/1041', <Routes><Route path="/shipper/*" element={<ShipperRoutes />} /></Routes>)
+  await userEvent.click(await screen.findByRole('link', { name: '같은 조건으로 등록' }))
+  await screen.findByLabelText('화물 크기 입력')
+  return sent
+}
+
+it('같은 조건으로 등록할 때 계산된 부피 대신 원래 단품 치수와 수량을 복원한다', async () => {
+  const cargo = { length_cm: '120.5', width_cm: '80.0', height_cm: '50.0', quantity: 3 }
+  const sent = await copyRequest(cargo, '1.4460')
+  expect(screen.getByLabelText('화물 크기 입력')).toHaveProperty('value', 'DIMENSIONS')
+  expect(screen.getByLabelText('가로(cm)')).toHaveProperty('value', '120.5')
+  expect(screen.getByLabelText('수량(개)')).toHaveProperty('value', '3')
+  expect(screen.queryByLabelText('부피(m³)')).toBeNull()
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject(cargo)
+  expect(sent[0]).not.toHaveProperty('volume_m3')
+})
+
+it.each(['1.2000', null])('원본에 단품 치수 없이 부피가 %s인 경우 수량을 복원하고 수정할 수 있다', async (volume) => {
+  const sent = await copyRequest({ length_cm: null, width_cm: null, height_cm: null, quantity: 7 }, volume)
+  expect(screen.getByLabelText('화물 크기 입력')).toHaveProperty('value', volume ? 'VOLUME' : 'NONE')
+  expect(screen.getByLabelText('수량(개)')).toHaveProperty('value', '7')
+  change('수량(개)', '8')
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toHaveProperty('quantity', 8)
+  if (volume) expect(sent[0]).toHaveProperty('volume_m3', volume)
+  else expect(sent[0]).not.toHaveProperty('volume_m3')
+  for (const key of ['length_cm', 'width_cm', 'height_cm']) expect(sent[0]).not.toHaveProperty(key)
+})
+
+it.each([null, undefined, { length_cm: '50', width_cm: null, height_cm: null, quantity: 4 }])(
+  '원래 입력 방식을 모르면 자동으로 부피만 복사하지 않고 다시 선택할 때까지 등록을 막는다 (%j)',
+  async (cargo) => {
+    const sent = await copyRequest(cargo, '0.5000')
+    const mode = screen.getByLabelText<HTMLSelectElement>('화물 크기 입력')
+    expect(mode.validity.valueMissing).toBe(true)
+    expect(screen.getByText(/입력 방식을 직접 선택하고 수량을 확인/)).toBeTruthy()
+    await submit()
+    expect(sent).toHaveLength(0)
+    change('화물 크기 입력', 'VOLUME')
+    change('수량(개)', '5')
+    await submit()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ quantity: 5, volume_m3: '0.5000' })
+    expect(sent[0]).not.toHaveProperty('length_cm')
+  },
+)
 
 it('직접 배차에서 전체 부피를 선택하면 이전 치수·수량을 보내지 않는다', async () => {
   const sent: RequestCreate[] = []

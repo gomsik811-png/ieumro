@@ -10,6 +10,30 @@ from .test_matching import answer, cards
 from .test_schedule_api import Send
 
 
+@pytest.mark.parametrize("cargo", [
+    box(251, 100, 50, 2), box(0.1, 33.3, 100, 4), {"volume_m3": "2.51", "quantity": 3}, {"quantity": 2},
+])
+def test_shipper_can_repeat_original_cargo_without_losing_dimensions(login, demo, cargo):
+    shipper = login("shipper")
+    created = register(shipper, order(demo, dispatch_mode="DIRECT", **cargo))
+    rid = created["request_id"]
+    expected = {k: None if k not in cargo else f"{Decimal(cargo[k]):.1f}" for k in ("length_cm", "width_cm", "height_cm")}
+    expected["quantity"] = cargo["quantity"]
+    detail = shipper.get(f"/api/requests/{rid}/").data
+    listed = next(row for row in shipper.get("/api/requests/").data if row["request_id"] == rid)
+    assert detail["cargo_input"] == listed["cargo_input"] == created["cargo_input"] == expected
+    call = next(c for c in login("a").get("/api/calls/").data if c["request_id"] == rid)
+    assert "cargo_input" not in call
+    restored = {k: v for k, v in detail["cargo_input"].items() if v is not None}
+    if "length_cm" not in restored and detail["volume_m3"] is not None:
+        restored["volume_m3"] = detail["volume_m3"]
+    repeated = register(shipper, order(demo, **restored))
+    assert repeated["volume_m3"] == created["volume_m3"]
+    assert repeated["cargo_input"] == expected
+    if cargo.get("length_cm") == "251":
+        assert repeated["hold"]["reason_codes"] == ["CARGO_DIMENSIONS"]
+
+
 def test_server_rate_applies_to_direct_and_already_open_auto(login, demo, scalar, settings):
     shipper, driver = login("shipper"), login("b")
     body = order(demo, volume_m3="4.8")
