@@ -34,7 +34,7 @@ export function RequestNewPage() {
 
 type Form = Record<
   | 'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'kind' | 'item' | 'weight' | 'fare' | 'load' | 'unload' | 'volume'
-  | 'deadline' | 'mode',
+  | 'deadline' | 'mode' | 'sizeMode' | 'length' | 'width' | 'height' | 'quantity',
   string
 > & { consolidation: boolean }
 
@@ -55,6 +55,8 @@ function initial(copy?: Order): Form {
     load: String(copy?.load_min ?? 15),
     unload: String(copy?.unload_min ?? 15),
     volume: copy?.volume_m3 ?? '',
+    sizeMode: copy?.volume_m3 || copy?.allow_consolidation ? 'VOLUME' : 'NONE',
+    length: '', width: '', height: '', quantity: '1',
     deadline: copy?.delivery_deadline_at ? time(copy.delivery_deadline_at) : '',
     consolidation: copy?.allow_consolidation ?? false,
     mode: copy?.dispatch_mode ?? 'DIRECT',
@@ -73,22 +75,24 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
     // 품명은 서버에서 필수다. 비워 두면 고른 종류의 이름을 보낸다.
     cargo_category: form.item.trim() || (kind?.name ?? ''),
     weight_kg: Number(form.weight),
-    // 화면에서 수량을 아직 받지 않는다. 서버 기본값과 같은 1을 보낸다(크기 입력은 #31).
-    quantity: 1,
+    // 한 방식의 값만 전송한다. 개별 치수를 입력한 경우 총부피 계산과 올림은 서버에서 한다.
+    quantity: form.sizeMode === 'DIMENSIONS' ? Number(form.quantity) : 1,
+    ...(form.sizeMode === 'DIMENSIONS' && { length_cm: form.length, width_cm: form.width, height_cm: form.height }),
+    ...(form.sizeMode === 'VOLUME' && { volume_m3: form.volume }),
     fare_krw: Number(form.fare),
     load_min: Number(form.load),
     unload_min: Number(form.unload),
     allow_consolidation: form.consolidation,
     dispatch_mode: form.mode === 'AUTO' ? 'AUTO' : 'DIRECT',
-    ...(form.consolidation && { volume_m3: form.volume, delivery_deadline_at: fromLocalInput(form.deadline) }),
+    ...(form.consolidation && { delivery_deadline_at: fromLocalInput(form.deadline) }),
   }
 }
 
 function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Order }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
-  const preview = useMutation({mutationFn: previewSlots})
-  const currentPreview = preview.data && JSON.stringify(preview.variables) === JSON.stringify(toBody(form, categories))
+  // 숫자로 바꾸기 전의 입력을 구분한다. 빈칸과 0원은 서버 본문으로 변환하면 둘 다 0이 된다.
+  const formKey = JSON.stringify(form)
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
@@ -184,35 +188,63 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             type="checkbox"
             className="mt-0.5 size-5.5 accent-sign"
             checked={form.consolidation}
-            onChange={(event) => setForm((before) => ({ ...before, consolidation: event.target.checked }))}
+            onChange={(event) => {
+              const consolidation = event.target.checked
+              setForm((before) => ({
+                ...before, consolidation,
+                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'VOLUME' : before.sizeMode,
+              }))
+            }}
           />
           <span>
             다른 화물과 함께 실어도 됩니다
             <span className="block text-sm font-normal text-sub">선택하지 않으면 혼적하지 않습니다.</span>
           </span>
         </label>
+        <Field label="화물 크기 입력">
+          <NativeSelect {...field('sizeMode')}>
+            {!form.consolidation && <option value="NONE">입력하지 않음</option>}
+            <option value="VOLUME">전체 부피 입력</option>
+            <option value="DIMENSIONS">한 개의 크기와 수량 입력</option>
+          </NativeSelect>
+        </Field>
+        {form.sizeMode === 'VOLUME' && (
+          <Field label="부피(m³)" error={errorOf('volume_m3')}
+            hint={{ id: 'volume-help', text: '전체 부피만 확인합니다. 개별 화물이 들어가는지 확인하려면 크기와 수량을 입력해 주세요.' }}>
+            <Input type="number" inputMode="decimal" required min={0.0001} max={99999999.9999} step={0.0001}
+              aria-describedby="volume-help" {...field('volume')} />
+          </Field>
+        )}
+        {form.sizeMode === 'DIMENSIONS' && (
+          <fieldset className="min-w-0 sm:col-span-2">
+            <legend className="font-semibold">포장한 화물 한 개의 크기</legend>
+            <p className="mb-2 text-sm text-sub">같은 크기의 화물만 묶어 입력해 주세요. 중량은 전체 기준입니다.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {([['length', '가로'], ['width', '세로'], ['height', '높이']] as const).map(([name, label]) => (
+                <Field key={name} label={`${label}(cm)`} error={errorOf(`${name}_cm`)}>
+                  <Input type="number" inputMode="decimal" required min={0.1} max={99999.9} step={0.1} {...field(name)} />
+                </Field>
+              ))}
+              <Field label="수량(개)" error={errorOf('quantity')}>
+                <Input type="number" inputMode="numeric" required min={1} max={10000} step={1} {...field('quantity')} />
+              </Field>
+            </div>
+          </fieldset>
+        )}
         {form.consolidation && (
-          <>
-            <Field label="부피(m³)" error={errorOf('volume_m3')}>
-              <Input type="number" inputMode="decimal" required min={0.0001} step={0.0001} {...field('volume')} />
-            </Field>
-            <Field label="배송 마감" error={errorOf('delivery_deadline_at')}>
-              <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
-            </Field>
-          </>
+          <Field label="배송 마감" error={errorOf('delivery_deadline_at')}>
+            <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
+          </Field>
         )}
         <Field label="배차 방식">
           <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
         </Field>
-        {form.mode === 'AUTO' && <section className="grid gap-2 sm:col-span-2">
-          <Button type="button" variant="outline" disabled={preview.isPending || !online} onClick={event => {
-            if (event.currentTarget.form?.reportValidity()) preview.mutate(toBody(form, categories))
-          }}>등록 전 후보 수 확인</Button>
-          {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
-          {currentPreview && <SlotRows slots={preview.data!.slots} choose={pickup => {
-            setForm(before => ({...before,preferred:toLocalInput(new Date(pickup))}))
-          }}/>}
-        </section>}
+        {form.mode === 'AUTO' && <CandidatePreview
+          key={formKey}
+          request={toBody(form, categories)}
+          disabled={!online || create.isPending}
+          choose={(pickup) => setForm((before) => ({ ...before, preferred: toLocalInput(new Date(pickup)) }))}
+        />}
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
           {form.mode === 'DIRECT' ? '직접 배차로 올립니다. 기사가 콜 목록에서 보고 수락합니다.' : '등록과 함께 최신 운행 조건으로 기사 찾기를 진행합니다.'}
         </p>
@@ -226,6 +258,24 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         </Button>
       </form>
     </TwoColumns>
+  )
+}
+
+/** 입력이 바뀌면 이 조회를 폐기한다. 원래 입력으로 돌아와도 늦게 도착한 예전 응답을 쓰지 않는다. */
+function CandidatePreview({ request, disabled, choose }: {
+  request: Omit<RequestCreate, 'submission_id'>
+  disabled: boolean
+  choose: (pickup: string) => void
+}) {
+  const preview = useMutation({ mutationFn: previewSlots })
+  return (
+    <section className="grid gap-2 sm:col-span-2">
+      <Button type="button" variant="outline" disabled={preview.isPending || disabled} onClick={(event) => {
+        if (event.currentTarget.form?.reportValidity()) preview.mutate(request)
+      }}>등록 전 후보 수 확인</Button>
+      {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
+      {preview.data && <SlotRows slots={preview.data.slots} choose={choose} />}
+    </section>
   )
 }
 

@@ -42,6 +42,17 @@ it('조건이 맞지 않으면 서버가 준 이유를 모두 보여 준다', as
   expect(await screen.findByText('콜 받기가 꺼져 있습니다. 다른 운행과 시간이 겹칩니다.')).toBeTruthy()
 })
 
+it('수락 직전 재검사에서 제외되면 적재 한도와 치수 사유를 서버 순서대로 안내한다', async () => {
+  const reasons = [
+    { code: 'CAPACITY', message: '적재 한도를 넘습니다.' },
+    { code: 'CARGO_DIMENSIONS', message: '화물 크기가 적재함보다 큽니다.' },
+  ]
+  server.use(http.post(ACCEPT, () => HttpResponse.json({ code: 'NOT_ELIGIBLE', message: '이 콜을 받을 수 없습니다.', reasons }, { status: 422 })))
+  await userEvent.click(await openDialog())
+  expect(await screen.findByText('적재 한도를 넘습니다. 화물 크기가 적재함보다 큽니다.')).toBeTruthy()
+  expect(await screen.findByRole('heading', { name: '콜 목록' })).toBeTruthy()
+})
+
 it('끝까지 응답이 없으면 실패로 단정하지 않고 내 운송에서 확인하게 한다', async () => {
   const tried = vi.fn(() => HttpResponse.error())
   server.use(http.post(ACCEPT, tried))
