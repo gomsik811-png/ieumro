@@ -214,6 +214,9 @@
 | GET | `/api/driver/vehicles/` | 내 차량 목록. 등록한 순서 |
 | POST | `/api/driver/vehicles/` | 차량 등록 |
 | PATCH | `/api/driver/vehicles/{차량 번호}/` | 차량 수정. 바꿀 값만 보냄 |
+| GET | `/api/regions/` | 고를 수 있는 지역 목록(`code`, `name`, `full_name`). 화주도 볼 수 있음 |
+| GET | `/api/driver/preferred-regions/` | 내 선호 지역. 고르지 않았으면 빈 목록 |
+| PUT | `/api/driver/preferred-regions/` | 선호 지역 저장. `region_codes`로 보낸 목록 전체로 바꾸고, 빈 목록이면 모두 지움. 목록에 없는 지역은 400 `INVALID_INPUT` |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |

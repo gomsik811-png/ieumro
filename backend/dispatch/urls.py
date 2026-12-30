@@ -41,6 +41,8 @@ urlpatterns = [
     path("driver/vehicles/<str:vehicle_id>/", v.DriverVehicleDetailView.as_view()),
     path("driver/availability/", v.AvailabilityView.as_view()),
     path("driver/availability/<str:availability_id>/", v.AvailabilityDetailView.as_view()),
+    path("regions/", v.RegionListView.as_view()),
+    path("driver/preferred-regions/", v.PreferredRegionView.as_view()),
     path("trips/<str:trip_id>/add-ons/", v.AddOnView.as_view()),
     path("offers/", v.OfferListView.as_view()),
     path("offers/<str:offer_id>/respond/", v.OfferRespondView.as_view()),

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import { useConnection } from '@/features/connection'
 import { splitSchedules, useAvailability, useDeleteAvailability } from '@/features/availability'
 import { useHubs } from '@/features/requests'
+import { usePreferredRegions } from '@/features/regions'
 import { useLogout, useMe } from '@/features/session'
 import { codeName, useVehicleCodes, useVehicles } from '@/features/vehicles'
 import { serverNow } from '@/shared/api/clock'
@@ -19,7 +20,7 @@ const PREFERENCE: Record<string, string> = { true: '선호', false: '선호하�
 const APPROVAL: Record<string, string> = { PENDING: '승인 대기', APPROVED: '승인됨', SUSPENDED: '이용 정지' }
 const LINK = 'inline-flex min-h-11 min-w-11 items-center text-[15px] font-semibold text-sign'
 
-/** DR10 내 정보. 기본 정보, 내 차량, 운행 일정, 계정 순서로 보여 준다. */
+/** DR10 내 정보. 기본 정보, 내 차량, 선호 지역, 운행 일정, 계정 순서로 보여 준다. */
 export function MyInfoPage() {
   const me = useMe()
   const rows = useAvailability()
@@ -28,6 +29,7 @@ export function MyInfoPage() {
   const { upcoming, past } = splitSchedules(rows.data ?? [], serverNow())
   const vehicles = useVehicles()
   const codes = useVehicleCodes()
+  const regions = usePreferredRegions()
 
   return (
     <DriverPage title="내 정보">
@@ -60,6 +62,17 @@ export function MyInfoPage() {
         <ul className="grid gap-2">
           {vehicles.data?.map((vehicle) => <VehicleItem key={vehicle.vehicle_id} vehicle={vehicle} codes={codes.data} />)}
         </ul>
+      </Card>
+
+      <Card
+        title="선호 지역"
+        action={<Button asChild size="sm" variant="outline"><Link to="/driver/me/regions" aria-label="선호 지역 수정">수정</Link></Button>}
+      >
+        {regions.isPending && <Loading rows={1} />}
+        {regions.isError && !regions.data && <LoadFailed message={regions.error.message} onRetry={() => void regions.refetch()} />}
+        {regions.data && (regions.data.length
+          ? <p className="font-semibold">{regions.data.map(({ name }) => name).join(', ')}</p>
+          : <p className="text-[15px] text-sub">고른 지역이 없습니다. 고르지 않아도 모든 지역의 콜을 볼 수 있습니다.</p>)}
       </Card>
 
       <Card

@@ -29,8 +29,10 @@ from .models import (
     Contract,
     DeliveryProof,
     Driver,
+    DriverPreferredRegion,
     DriverVehicle,
     Hub,
+    Region,
     Request,
     RequestRevision,
     Shipper,
@@ -458,6 +460,47 @@ class VehicleCodeListView(APIView):
             "tonnage_classes": TonnageClass.objects.filter(active=True).order_by("size_rank"),
         }
         return Response(s.VehicleCodesSerializer(rows).data)
+
+
+class RegionListView(APIView):
+    @extend_schema(tags=["기사"], summary="고를 수 있는 지역 목록", responses=s.RegionSerializer(many=True))
+    def get(self, request):
+        return Response(s.RegionSerializer(Region.objects.filter(active=True).order_by("sort_order", "code"), many=True).data)
+
+
+class PreferredRegionView(APIView):
+    """선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43)."""
+
+    permission_classes = [IsDriver]
+
+    def rows(self, driver):
+        chosen = Region.objects.filter(driverpreferredregion__driver=driver)
+        return Response(s.RegionSerializer(chosen.order_by("sort_order", "code"), many=True).data)
+
+    @extend_schema(tags=["기사"], summary="내 선호 지역", responses=s.RegionSerializer(many=True))
+    def get(self, request):
+        return self.rows(request.member)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="선호 지역을 보낸 목록으로 바꾸기",
+        request=s.PreferredRegionsSerializer,
+        responses={200: s.RegionSerializer(many=True), **errors({400: "INVALID_INPUT"})},
+    )
+    @transaction.atomic
+    def put(self, request):
+        codes = set(parse(s.PreferredRegionsSerializer, request)["region_codes"])
+        # 두 화면에서 동시에 저장해도 두 목록이 섞이지 않게 기사 행을 잠근다.
+        driver = Driver.objects.select_for_update().get(pk=request.member.pk)
+        mine = DriverPreferredRegion.objects.filter(driver=driver)
+        before = set(mine.values_list("region_id", flat=True))
+        added = codes - before
+        # 이미 고른 지역은 목록에서 숨겨진 뒤에도 그대로 둘 수 있다.
+        if Region.objects.filter(pk__in=added, active=True).count() != len(added):
+            raise ValidationError({"region_codes": ["목록에 없는 지역입니다."]})
+        mine.filter(region_id__in=before - codes).delete()
+        DriverPreferredRegion.objects.bulk_create(DriverPreferredRegion(driver=driver, region_id=c) for c in sorted(added))
+        return self.rows(driver)
 
 
 @contextmanager
