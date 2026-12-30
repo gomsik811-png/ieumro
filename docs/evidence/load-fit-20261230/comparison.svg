@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1110" height="904" viewBox="0 0 1110 904">
+<title>최초 배차 적재 판정의 수정 전후 회귀 시험 21건</title>
+<rect width="1110" height="904" fill="#f5f7fa"/>
+<g font-family="Pretendard, Malgun Gothic, Noto Sans CJK KR, sans-serif">
+<text x="48" y="44" font-size="17" fill="#375871" font-weight="700">이음로    /    최초 배차    /    #31 + #64</text>
+<text x="48" y="100" font-size="34" fill="#152f46" font-weight="700">같은 화물, 같은 차로 두 배차 방식을 확인했습니다</text>
+<text x="48" y="139" font-size="18" fill="#152f46" font-weight="500">대전 → 부산  ·  냉장 800 kg  ·  차량 6 m³  ·  적재 한도 4.8 m³  ·  적재함 250 × 150 × 160 cm</text>
+<text x="48" y="208" font-size="23" fill="#152f46" font-weight="700">통합 전</text>
+<text x="360" y="208" font-size="23" fill="#00745e" font-weight="700">10 / 21 통과</text>
+<rect x="48" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="70" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="92" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="114" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="136" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="158" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="180" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="202" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="224" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="246" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="268" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="290" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="312" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="334" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="356" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="378" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="400" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="422" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="444" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="466" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<rect x="488" y="226" width="18" height="35" rx="3" fill="#d76232"/>
+<text x="564" y="208" font-size="23" fill="#152f46" font-weight="700">통합 후</text>
+<text x="876" y="208" font-size="23" fill="#00745e" font-weight="700">21 / 21 통과</text>
+<rect x="564" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="586" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="608" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="630" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="652" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="674" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="696" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="718" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="740" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="762" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="784" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="806" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="828" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="850" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="872" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="894" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="916" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="938" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="960" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="982" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<rect x="1004" y="226" width="18" height="35" rx="3" fill="#07846f"/>
+<text x="48" y="300" font-size="17" fill="#375871" font-weight="500">칸 하나는 독립 시험 한 건입니다.     녹색  기대와 일치     주황  기대와 다름</text>
+<text x="48" y="372" font-size="17" fill="#375871" font-weight="700">검증한 상황</text>
+<text x="477" y="372" font-size="17" fill="#375871" font-weight="700">건수</text>
+<text x="612" y="372" font-size="17" fill="#375871" font-weight="700">통합 전 통과</text>
+<text x="850" y="372" font-size="17" fill="#375871" font-weight="700">통합 후 통과</text>
+<rect x="36" y="387" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="421" font-size="19" fill="#152f46" font-weight="500">총부피와 80% 경계</text>
+<text x="477" y="421" font-size="18" fill="#152f46" font-weight="500">6</text>
+<text x="612" y="421" font-size="20" fill="#b43b0d" font-weight="700">3 / 6</text>
+<text x="850" y="421" font-size="20" fill="#00745e" font-weight="700">6 / 6</text>
+<rect x="36" y="445" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="479" font-size="19" fill="#152f46" font-weight="500">회전·길이·높이·치수 누락</text>
+<text x="477" y="479" font-size="18" fill="#152f46" font-weight="500">4</text>
+<text x="612" y="479" font-size="20" fill="#b43b0d" font-weight="700">1 / 4</text>
+<text x="850" y="479" font-size="20" fill="#00745e" font-weight="700">4 / 4</text>
+<rect x="36" y="503" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="537" font-size="19" fill="#152f46" font-weight="500">기존 30 km 거리 경계</text>
+<text x="477" y="537" font-size="18" fill="#152f46" font-weight="500">2</text>
+<text x="612" y="537" font-size="20" fill="#00745e" font-weight="700">2 / 2</text>
+<text x="850" y="537" font-size="20" fill="#00745e" font-weight="700">2 / 2</text>
+<rect x="36" y="561" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="595" font-size="19" fill="#152f46" font-weight="500">부피만 입력·수량·복합 사유</text>
+<text x="477" y="595" font-size="18" fill="#152f46" font-weight="500">5</text>
+<text x="612" y="595" font-size="20" fill="#b43b0d" font-weight="700">4 / 5</text>
+<text x="850" y="595" font-size="20" fill="#00745e" font-weight="700">5 / 5</text>
+<rect x="36" y="619" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="653" font-size="19" fill="#152f46" font-weight="500">상차 시각 변경과 중복 전송</text>
+<text x="477" y="653" font-size="18" fill="#152f46" font-weight="500">1</text>
+<text x="612" y="653" font-size="20" fill="#b43b0d" font-weight="700">0 / 1</text>
+<text x="850" y="653" font-size="20" fill="#00745e" font-weight="700">1 / 1</text>
+<rect x="36" y="677" width="1038" height="54" rx="6" fill="white"/>
+<text x="48" y="711" font-size="19" fill="#152f46" font-weight="500">제안 후 차량 정보 변경과 재수락</text>
+<text x="477" y="711" font-size="18" fill="#152f46" font-weight="500">3</text>
+<text x="612" y="711" font-size="20" fill="#b43b0d" font-weight="700">0 / 3</text>
+<text x="850" y="711" font-size="20" fill="#00745e" font-weight="700">3 / 3</text>
+<text x="48" y="797" font-size="21" fill="#152f46" font-weight="700">통과는 예상한 허용과 차단이 모두 맞았다는 뜻입니다.</text>
+<text x="48" y="840" font-size="17" fill="#152f46" font-weight="500">가상 입력으로 실제 Django API와 PostgreSQL을 시험했습니다. 실제 운송의 배차 성공률을 뜻하지 않습니다.</text>
+<text x="48" y="874" font-size="16" fill="#375871" font-weight="500">김명현  ·  2026.12.30     |     backend/tests/test_initial_load_fit.py     |     상세 결과 cases.csv</text>
+</g></svg>
