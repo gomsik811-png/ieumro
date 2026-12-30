@@ -111,6 +111,17 @@
           ],
           "title": "Approach Min"
         },
+        "prefers_origin": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Prefers Origin"
+        },
         "prefers_destination": {
           "anyOf": [
             {

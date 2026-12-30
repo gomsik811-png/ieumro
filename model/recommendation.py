@@ -4,7 +4,7 @@ from collections import defaultdict
 from datetime import timedelta
 from decimal import Decimal, ROUND_HALF_UP
 
-from pydantic import ValidationError
+from pydantic import MISSING, ValidationError
 
 from . import scoring
 from .io_types import Availability, Candidate, Evaluation, Result, RuleViolation, Run, Snapshot
@@ -86,7 +86,7 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         vehicle_id=c.vehicle_id, eligible=not reasons, reason_codes=reasons,
         driver_state=c.driver_state, deadhead_km=c.deadhead_km, approach_min=c.approach_min,
         remaining_min=remaining, load_ratio=float(ratio) if ratio < 1_000_000 else None,
-        prefers_destination=c.prefers_destination,
+        prefers_origin=c.prefers_origin, prefers_destination=c.prefers_destination,
         feature_snapshot=Snapshot(
             schema_version=batch.schema_version, purpose=batch.purpose, weight_kg=r.weight_kg,
             capacity_kg=c.capacity_kg, slack_min=slack, by_availability={},
@@ -112,6 +112,7 @@ def _score(row):
         driver_id=row.driver_id, state=row.driver_state, distance_km=row.deadhead_km,
         slack_min=features.slack_min, weight_kg=features.weight_kg,
         capacity_kg=features.capacity_kg, preference=row.prefers_destination,
+        **({"prefers_origin": row.prefers_origin} if row.prefers_origin is not MISSING else {}),
     )
     if not result["eligible"]:
         # 두 단계의 조건 불일치를 장애로 간주해 거리순으로 되살리면 안 된다.
@@ -165,7 +166,8 @@ def recommend(payload: dict) -> dict:
     rows = [_choose_one(groups[key]) for key in sorted(groups)]
     valid = [row for row in rows if row.eligible]
     rejected = [row for row in rows if not row.eligible]
-    policy, version, fallback = "SCORE", scoring.MODEL_VERSION, None
+    regional = bool(rows) and rows[0].prefers_origin is not MISSING
+    policy, version, fallback = "SCORE", scoring.REGION_VERSION if regional else scoring.MODEL_VERSION, None
     try:
         scored = [_score(row) for row in valid]
     except ArithmeticError:

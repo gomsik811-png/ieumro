@@ -1,4 +1,4 @@
-"""score-v1.1. 승인·콜 받기·구간·차종·도착 가능 여부 등을 통과한 후보만 입력한다.
+"""score-v1.1 및 score-v1.2. 승인·콜 받기·구간·차종·도착 가능 여부 등을 통과한 후보만 입력한다.
 
 운행 기록에서 상태와 여유 시간을 구하는 일은 호출자가 맡는다. 혼적의 weight_kg는
 추가 적재 후 가장 무거운 구간의 중량이다. DB 접근과 실제 수락 처리는 여기서 하지 않는다.
@@ -8,6 +8,8 @@ from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 
 
 MODEL_VERSION = "score-v1.1"
+REGION_VERSION = "score-v1.2"
+_UNSET = object()
 STATES = {
     "EMPTY": (40, "빈 차"),
     "RESERVED": (25, "예약 있음"),
@@ -27,15 +29,35 @@ def _number(value):
     return result if result.is_finite() else None
 
 
+def _preference(origin, destination):
+    if origin is _UNSET:
+        return (5 if destination is None else 10 if destination else 0), "선호 도착지"
+    if origin is None:
+        return 5, ""
+    if origin and destination:
+        return 10, "선호 상·하차지"
+    if origin or destination:
+        return Decimal("7.5"), "선호 상차지" if origin else "선호 하차지"
+    return 0, ""
+
+
 def score_candidate(driver_id=None, state=None, distance_km=None, slack_min=None,
-                    weight_kg=None, capacity_kg=None, preference=None):
-    """한 기사와 운송 방식 한 가지를 평가한다. 순위는 rank_candidates에서 부여한다."""
+                    weight_kg=None, capacity_kg=None, preference=None, *, prefers_origin=_UNSET):
+    """preference는 하차지 선호다. 상차지 선호를 명시한 호출만 지역 점수식을 쓴다."""
+    regional = prefers_origin is not _UNSET
     result = {
         "driver_id": driver_id, "eligible": False, "reason_codes": [],
         "driver_state": state, "score": None, "grade": None, "rank": None,
-        "score_parts": {}, "recommend_reasons": [], "model_version": MODEL_VERSION,
+        "score_parts": {}, "recommend_reasons": [],
+        "model_version": REGION_VERSION if regional else MODEL_VERSION,
     }
     errors = result["reason_codes"]
+    if regional and not (
+        (prefers_origin is None and preference is None)
+        or (isinstance(prefers_origin, bool) and isinstance(preference, bool))
+    ):
+        errors.append("INVALID_INPUT")
+        return result
     distance, slack, weight, capacity = map(
         _number, (distance_km, slack_min, weight_kg, capacity_kg)
     )
@@ -55,7 +77,7 @@ def score_candidate(driver_id=None, state=None, distance_km=None, slack_min=None
         return result
 
     state_points, state_label = STATES[state]
-    preference_points = 5 if preference is None else 10 if preference else 0
+    preference_points, preference_label = _preference(prefers_origin, preference)
     with localcontext() as ctx:
         ctx.prec = 40
         # 30, 120, 적재 한도의 공통 분모를 쓰면 1/3 같은 항목을 더하기 전에
@@ -77,7 +99,7 @@ def score_candidate(driver_id=None, state=None, distance_km=None, slack_min=None
             "distance": f"상차지 {distance.normalize():f}km",
             "slack": f"운송 후 여유 {slack.normalize():f}분",
             "load": f"적재율 {(100 * weight / capacity).quantize(Decimal('0.1'), rounding=ROUND_HALF_UP).normalize():f}%",
-            "preference": "선호 도착지",
+            "preference": preference_label,
         }
         reasons = [
             labels[key] for key in sorted(WEIGHTS, key=ratios.get, reverse=True)
@@ -96,8 +118,12 @@ def rank_candidates(candidates):
     """입력 사전 목록에서 기사당 최선의 방식만 고른다. 제외자는 끝에 순위 없이 둔다."""
     best = {}
     excluded = {}
+    version = None
     for candidate in candidates:
         row = score_candidate(**candidate)
+        if version is not None and version != row["model_version"]:
+            raise ValueError("INVALID_INPUT: 같은 순위에 서로 다른 점수식을 섞을 수 없음")
+        version = row["model_version"]
         driver_id = row["driver_id"]
         if not row["eligible"]:
             excluded[driver_id] = row
