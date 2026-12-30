@@ -1,4 +1,4 @@
-import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
+import type { Assignment, Availability, CargoCategory, Contract, Hub, Me, MyVehicle, Order, Region, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
 export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
@@ -8,14 +8,18 @@ export type Db = {
   submissions: Record<string, string>
   /** 배차별 마지막 위치 */
   positions: Record<string, Tracking['position']>
+  /** 아이디별 위치 제공에 동의한 시각 */
+  consents: Record<string, string>
   members: Record<string, Me>
   /** 아이디별 운행 정보 */
   availability: Record<string, Availability[]>
   /** 아이디별 내 차량 */
   vehicles: Record<string, MyVehicle[]>
+  /** 기사별 선호 지역 코드. 예전에 저장된 모의 자료에는 없다. */
+  regions?: Record<string, string[]>
 }
 
-const KEY = 'ieumro.mock.v8'
+const KEY = 'ieumro.mock.v9'
 
 const hub = (hub_id: string, area: string, name: string, lat: string, lon: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat, lon })
 export const HUBS = [
@@ -34,6 +38,19 @@ export const CATEGORIES = [
   ...category('공산품', [['GENERAL', '생활용품·잡화'], ['APPLIANCE', '가전·전자제품'], ['FURNITURE', '가구·대형 물품']]),
   ...category('산업·자재', [['MACHINERY', '기계·금속 부품'], ['BUILDING', '건축자재'], ['FEED_FERTILIZER', '비료·사료']]),
   ...category('주의 화물', [['CHEMICAL', '일반 화학제품'], ['HAZARDOUS', '위험물'], ['OTHER', '기타']]),
+]
+
+// 서버의 지역 목록(0019 마이그레이션)과 같은 순서
+export const REGIONS: Region[] = [
+  { code: '11000', name: '서울', full_name: '서울특별시' },
+  { code: '41460', name: '용인', full_name: '경기도 용인시' },
+  { code: '41590', name: '화성', full_name: '경기도 화성시' },
+  { code: '51150', name: '강릉', full_name: '강원특별자치도 강릉시' },
+  { code: '30000', name: '대전', full_name: '대전광역시' },
+  { code: '44130', name: '천안', full_name: '충청남도 천안시' },
+  { code: '12300', name: '광주 북구', full_name: '전남광주통합특별시 북구' },
+  { code: '27000', name: '대구', full_name: '대구광역시' },
+  { code: '26000', name: '부산', full_name: '부산광역시' },
 ]
 
 // 서버의 적재함 형태와 톤급 목록(0015 마이그레이션)과 같은 순서
@@ -78,6 +95,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     allow_consolidation: false,
     offering: null,
     hold: null,
+    settlement: null,
     payment_due_on: null,
     ...more,
   }
@@ -98,12 +116,14 @@ function seed(): Db {
     assignments: [],
     submissions: {},
     positions: {},
+    consents: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
       d1: [shift('av-d1', at('08:00'), at('12:00'), v1, 3, 10)],
       d3: [shift('av-d3', at('08:00'), at('12:00'), v3, 6, 15)],
     },
     vehicles: { d1: [v1], d3: [v3] },
+    regions: { d1: ['41590'], d3: ['41590'] },
     members: {
       shipper: { username: 'shipper', role: 'SHIPPER', display_name: '시연 화주' },
       d1: driver('d1'),

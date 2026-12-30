@@ -414,6 +414,31 @@ export interface paths {
         patch: operations["driver_availability_partial_update"];
         trace?: never;
     };
+    "/api/driver/location-consent/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 위치 제공 동의 확인 */
+        get: operations["driver_location_consent_retrieve"];
+        put?: never;
+        /**
+         * 위치 제공 동의
+         * @description 이미 동의했으면 처음 동의한 시각을 그대로 돌려줍니다.
+         */
+        post: operations["driver_location_consent_create"];
+        /**
+         * 위치 제공 동의 거두기
+         * @description 위치를 더 받지 않고, 저장된 실제 위치도 지웁니다. 되돌릴 수 없습니다.
+         */
+        delete: operations["driver_location_consent_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/driver/me/": {
         parameters: {
             query?: never;
@@ -429,6 +454,30 @@ export interface paths {
         head?: never;
         /** 콜 받기, 이름, 연락처 바꾸기 */
         patch: operations["driver_me_partial_update"];
+        trace?: never;
+    };
+    "/api/driver/preferred-regions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 선호 지역
+         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         */
+        get: operations["driver_preferred_regions_list"];
+        /**
+         * 선호 지역을 보낸 목록으로 바꾸기
+         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         */
+        put: operations["driver_preferred_regions_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/driver/vehicles/": {
@@ -509,6 +558,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hubs/path/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 두 거점 사이의 도로 경로
+         * @description 수락하기 전에 지도에 그릴 경로입니다. 콜 목록은 자주 다시 조회하므로 경로를 따로 받습니다.
+         */
+        get: operations["hubs_path_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/": {
         parameters: {
             query?: never;
@@ -560,6 +629,23 @@ export interface paths {
          * @description 먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.
          */
         post: operations["offers_respond_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/regions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 고를 수 있는 지역 목록 */
+        get: operations["regions_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1243,6 +1329,10 @@ export interface components {
             /** Format: decimal */
             lon?: string | null;
         };
+        HubPath: {
+            /** @description 상차지에서 하차지까지의 도로 경로 [[위도, 경도], …]. 경로를 준비하지 않은 구간이면 빈 목록 */
+            path: number[][];
+        };
         Location: {
             /** Format: double */
             lat: number;
@@ -1253,6 +1343,19 @@ export interface components {
              * @default false
              */
             simulated: boolean;
+        };
+        LocationAgree: {
+            /** @description 화면에 보여 준 동의 문구의 버전 */
+            version: string;
+        };
+        LocationConsent: {
+            /** @description 지금 동의받는 문구의 버전 */
+            version: string;
+            /**
+             * Format: date-time
+             * @description 동의한 시각. 동의하지 않았으면 null
+             */
+            agreed_at: string | null;
         };
         Logout: {
             refresh: string;
@@ -1522,6 +1625,10 @@ export interface components {
             /** @description 실제 GPS가 아니라 시연 주행으로 만든 위치 */
             readonly simulated: boolean;
         };
+        PreferredRegions: {
+            /** @description 고른 지역 전체. 보낸 목록으로 바꾸고, 빈 목록이면 모두 지운다 */
+            region_codes: string[];
+        };
         Proof: {
             proof_id: string;
             /** @description 로그인 토큰을 붙여 요청해야 사진이 온다 */
@@ -1541,6 +1648,12 @@ export interface components {
         Reason: {
             code: string;
             message: string;
+        };
+        Region: {
+            code: string;
+            name: string;
+            /** @description 시·도까지 적은 이름 */
+            full_name: string;
         };
         Rejected: {
             offer_id: string;
@@ -1598,6 +1711,8 @@ export interface components {
             offering: components["schemas"]["Offering"] | null;
             /** @description 보류(ON_HOLD)일 때만 */
             hold: components["schemas"]["Hold"] | null;
+            /** @description 하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다 */
+            settlement: components["schemas"]["RequestSettlement"] | null;
         };
         RequestCreate: {
             origin_hub_id: string;
@@ -1664,6 +1779,14 @@ export interface components {
             loading_requester_phone?: string | null;
             /** @description 등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다 */
             submission_id?: string;
+        };
+        RequestSettlement: {
+            /** @description PENDING, COMPLETED */
+            status: string;
+            /** @description 화주가 승인이나 반려를 해야 할 추가 비용의 수 */
+            pending_fare_item_count: number;
+            /** @description 마지막 결제: REQUESTED, APPROVED, DECLINED. 결제한 적이 없으면 null */
+            last_payment_status: string | null;
         };
         Respond: {
             response: components["schemas"]["ResponseEnum"];
@@ -1781,6 +1904,8 @@ export interface components {
             path: number[][];
             /** @description 기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null */
             position: components["schemas"]["Position"] | null;
+            /** @description 기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다 */
+            sharing: boolean;
         };
         UnregisteredSlots: {
             /**
@@ -2121,7 +2246,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_IN_TRANSIT */
+            /** @description NOT_IN_TRANSIT, LOCATION_CONSENT_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2826,6 +2951,84 @@ export interface operations {
             };
         };
     };
+    driver_location_consent_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationConsent"];
+                };
+            };
+        };
+    };
+    driver_location_consent_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationAgree"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationConsent"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_CONSENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_location_consent_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     driver_me_partial_update: {
         parameters: {
             query?: never;
@@ -2845,6 +3048,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_preferred_regions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
+                };
+            };
+        };
+    };
+    driver_preferred_regions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferredRegions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
                 };
             };
             /** @description INVALID_INPUT */
@@ -3041,6 +3295,30 @@ export interface operations {
             };
         };
     };
+    hubs_path_retrieve: {
+        parameters: {
+            query: {
+                /** @description 하차 거점 번호 */
+                destination_hub_id: string;
+                /** @description 상차 거점 번호 */
+                origin_hub_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubPath"];
+                };
+            };
+        };
+    };
     me_retrieve: {
         parameters: {
             query?: never;
@@ -3174,6 +3452,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    regions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
                 };
             };
         };

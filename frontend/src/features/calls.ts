@@ -3,11 +3,19 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
 import { ApiError, call, isNoReply } from '@/shared/api/error'
-import type { Assignment, Call } from '@/shared/api/types'
+import type { Assignment, Call, HubPath } from '@/shared/api/types'
 import { keys, refetch } from './keys'
 
 export const useCalls = () =>
   useQuery({ queryKey: keys.calls, queryFn: () => call<Call[]>(api.GET('/api/calls/')), refetchInterval: 5_000 })
+
+/** A51 두 거점 사이의 도로 경로. 바뀌지 않으므로 구간마다 한 번만 받는다. */
+export const useHubPath = (origin_hub_id: string, destination_hub_id: string) =>
+  useQuery({
+    queryKey: keys.hubPath(origin_hub_id, destination_hub_id),
+    queryFn: () => call<HubPath>(api.GET('/api/hubs/path/', { params: { query: { origin_hub_id, destination_hub_id } } })),
+    staleTime: Infinity,
+  })
 
 /** 콜 수락. 확정되면 계약서로, 거절되면 콜 목록으로 돌아가 이유를 보여 준다. */
 export function useAcceptCall() {

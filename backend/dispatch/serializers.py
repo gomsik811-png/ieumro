@@ -73,6 +73,18 @@ class HubSerializer(serializers.ModelSerializer):
         fields = ["hub_id", "name", "address", "area", "lat", "lon"]
 
 
+class HubPathQuerySerializer(serializers.Serializer):
+    origin_hub_id = serializers.CharField(help_text="상차 거점 번호")
+    destination_hub_id = serializers.CharField(help_text="하차 거점 번호")
+
+
+class HubPathSerializer(serializers.Serializer):
+    path = serializers.ListField(
+        child=serializers.ListField(child=serializers.FloatField(), min_length=2, max_length=2),
+        help_text="상차지에서 하차지까지의 도로 경로 [[위도, 경도], …]. 경로를 준비하지 않은 구간이면 빈 목록",
+    )
+
+
 class CargoCategorySerializer(serializers.ModelSerializer):
     group_name = serializers.CharField(allow_null=True, help_text="목록에서 묶어 보여 줄 이름")
 
@@ -344,10 +356,19 @@ class MatchingSerializer(serializers.Serializer):
     submission_id = serializers.CharField(max_length=100, help_text="같은 번호로 다시 보내면 콜을 또 보내지 않는다")
 
 
+class RequestSettlementSerializer(serializers.Serializer):
+    status = serializers.CharField(help_text="PENDING, COMPLETED")
+    pending_fare_item_count = serializers.IntegerField(help_text="화주가 승인이나 반려를 해야 할 추가 비용의 수")
+    last_payment_status = serializers.CharField(
+        allow_null=True, help_text="마지막 결제: REQUESTED, APPROVED, DECLINED. 결제한 적이 없으면 null"
+    )
+
+
 class RequestSerializer(OrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
     hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")
+    settlement = RequestSettlementSerializer(allow_null=True, help_text="하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다")
 
 
 class ReasonSerializer(serializers.Serializer):
@@ -429,6 +450,17 @@ class VehicleSerializer(serializers.ModelSerializer):
 class CodeSerializer(serializers.Serializer):
     code = serializers.CharField()
     name = serializers.CharField()
+
+
+class RegionSerializer(CodeSerializer):
+    full_name = serializers.CharField(help_text="시·도까지 적은 이름")
+
+
+class PreferredRegionsSerializer(serializers.Serializer):
+    region_codes = serializers.ListField(
+        child=serializers.CharField(max_length=5), max_length=300,
+        help_text="고른 지역 전체. 보낸 목록으로 바꾸고, 빈 목록이면 모두 지운다",
+    )
 
 
 class VehicleCodesSerializer(serializers.Serializer):
@@ -661,6 +693,16 @@ class TrackingSerializer(serializers.Serializer):
         help_text="상차지에서 하차지까지 도로 경로 [[위도, 경도], …]. 경로를 모르면 빈 배열",
     )
     position = PositionSerializer(allow_null=True, help_text="기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null")
+    sharing = serializers.BooleanField(help_text="기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다")
+
+
+class LocationAgreeSerializer(serializers.Serializer):
+    version = serializers.CharField(help_text="화면에 보여 준 동의 문구의 버전")
+
+
+class LocationConsentSerializer(serializers.Serializer):
+    version = serializers.CharField(help_text="지금 동의받는 문구의 버전")
+    agreed_at = serializers.DateTimeField(allow_null=True, help_text="동의한 시각. 동의하지 않았으면 null")
 
 
 class LocationSerializer(serializers.Serializer):

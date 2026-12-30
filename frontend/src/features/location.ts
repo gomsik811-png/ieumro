@@ -47,8 +47,8 @@ async function demoDriver(id: string) {
 
 export type DriveTracker = { problem: string | null; demo: boolean; setDemo: (on: boolean) => void }
 
-/** A44 운송 중인 화물의 위치를 보낸다. 기사 화면 어디에 있어도 보내도록 DriverLayout에서 한 번만 쓴다. */
-export function useDriveTracker(assignments: Assignment[] | undefined): DriveTracker {
+/** A44 운송 중인 화물의 위치를 보낸다. 기사 화면 어디에 있어도 보내도록 DriverLayout에서 한 번만 쓴다. 동의하지 않았으면 위치를 묻지도 않는다. */
+export function useDriveTracker(assignments: Assignment[] | undefined, agreed: boolean): DriveTracker {
   const client = useQueryClient()
   const [demo, setMode] = useState(() => DEMO_DRIVE && sessionStorage.getItem(DEMO_KEY) !== null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -56,7 +56,7 @@ export function useDriveTracker(assignments: Assignment[] | undefined): DriveTra
   const moving = (assignments ?? []).filter((item) => item.status === 'IN_TRANSIT').map((item) => item.assignment_id).join()
 
   useEffect(() => {
-    if (!moving) return
+    if (!moving || !(demo || agreed)) return
     const ids = moving.split(',')
     const cars = drivers.current
     cars.clear()
@@ -86,6 +86,8 @@ export function useDriveTracker(assignments: Assignment[] | undefined): DriveTra
         if (stopped) return
         // 다른 기기에서 이미 하차를 마쳤으면 배차를 다시 조회해 멈춘다.
         if (error instanceof ApiError && error.code === 'NOT_IN_TRANSIT') void refetch(client, 'assignments')
+        // 다른 기기에서 동의를 거뒀다.
+        if (error instanceof ApiError && error.code === 'LOCATION_CONSENT_REQUIRED') void client.invalidateQueries({ queryKey: keys.locationConsent })
         setProblem((error as Error).message)
       }
       if (!stopped) timer = setTimeout(() => void tick(), demo ? DEMO_EVERY : GPS_EVERY)
@@ -95,7 +97,7 @@ export function useDriveTracker(assignments: Assignment[] | undefined): DriveTra
       stopped = true
       clearTimeout(timer)
     }
-  }, [moving, demo, client])
+  }, [moving, demo, agreed, client])
 
   const setDemo = (on: boolean) => {
     if (on) sessionStorage.setItem(DEMO_KEY, '1')
@@ -103,5 +105,5 @@ export function useDriveTracker(assignments: Assignment[] | undefined): DriveTra
     setProblem(null)
     setMode(on)
   }
-  return { problem: moving ? problem : null, demo, setDemo }
+  return { problem: moving && (demo || agreed) ? problem : null, demo, setDemo }
 }

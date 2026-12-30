@@ -15,6 +15,7 @@ export default defineConfig(({ mode }) => {
     resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
     server: { port: 5173, strictPort: true, proxy },
     preview: { port: 4173, strictPort: true, proxy },
-    test: { environment: 'jsdom', include: ['src/**/*.test.{ts,tsx}'] },
+    // 개발자의 .env에 있는 실제 키로 시험하지 않는다.
+    test: { environment: 'jsdom', env: { VITE_KAKAO_MAP_KEY: '' }, include: ['src/**/*.test.{ts,tsx}'] },
   }
 })

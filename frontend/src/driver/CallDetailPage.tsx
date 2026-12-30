@@ -6,6 +6,7 @@ import { Button } from '@/shared/ui/base/button'
 import { CallCard } from '@/shared/ui/CallCard'
 import { Loading, LoadFailed, StatePanel } from '@/shared/ui/StatePanel'
 import { AcceptDialog } from './AcceptDialog'
+import { CallRouteMap } from './CallRouteMap'
 import { DriverPage } from './DriverLayout'
 
 const back = <Link to="/driver/calls" className="inline-flex min-h-10 items-center font-semibold text-sign">콜 목록으로</Link>
@@ -42,6 +43,7 @@ export function CallDetailPage() {
           )}
         </CallCard>
       )}
+      {call && <CallRouteMap call={call} />}
       {/* 목록에서 콜이 사라져도 보낸 요청의 결과를 받을 때까지 창을 유지한다. */}
       {confirming && <AcceptDialog call={confirming} closed={!call?.can_accept} onClose={() => setConfirming(null)} />}
     </DriverPage>
