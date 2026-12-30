@@ -7,6 +7,8 @@ export const keys = {
   cargoCategories: ['cargo-categories'],
   vehicleCodes: ['vehicle-codes'],
   vehicles: ['vehicles'],
+  regions: ['regions'],
+  preferredRegions: ['preferred-regions'],
   requests: ['requests'],
   request: (id: string) => ['requests', id],
   calls: ['calls'],

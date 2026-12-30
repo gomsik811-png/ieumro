@@ -456,6 +456,30 @@ export interface paths {
         patch: operations["driver_me_partial_update"];
         trace?: never;
     };
+    "/api/driver/preferred-regions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 선호 지역
+         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         */
+        get: operations["driver_preferred_regions_list"];
+        /**
+         * 선호 지역을 보낸 목록으로 바꾸기
+         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         */
+        put: operations["driver_preferred_regions_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/driver/vehicles/": {
         parameters: {
             query?: never;
@@ -585,6 +609,23 @@ export interface paths {
          * @description 먼저 수락한 1명만 확정됩니다. 이미 내가 수락한 콜을 다시 수락하면 200과 기존 배차를 돌려줍니다.
          */
         post: operations["offers_respond_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/regions/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 고를 수 있는 지역 목록 */
+        get: operations["regions_list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1446,6 +1487,10 @@ export interface components {
             /** @description 실제 GPS가 아니라 시연 주행으로 만든 위치 */
             readonly simulated: boolean;
         };
+        PreferredRegions: {
+            /** @description 고른 지역 전체. 보낸 목록으로 바꾸고, 빈 목록이면 모두 지운다 */
+            region_codes: string[];
+        };
         Proof: {
             proof_id: string;
             /** @description 로그인 토큰을 붙여 요청해야 사진이 온다 */
@@ -1465,6 +1510,12 @@ export interface components {
         Reason: {
             code: string;
             message: string;
+        };
+        Region: {
+            code: string;
+            name: string;
+            /** @description 시·도까지 적은 이름 */
+            full_name: string;
         };
         Rejected: {
             offer_id: string;
@@ -2873,6 +2924,57 @@ export interface operations {
             };
         };
     };
+    driver_preferred_regions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
+                };
+            };
+        };
+    };
+    driver_preferred_regions_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreferredRegions"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     driver_vehicles_list: {
         parameters: {
             query?: never;
@@ -3189,6 +3291,25 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    regions_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Region"][];
                 };
             };
         };

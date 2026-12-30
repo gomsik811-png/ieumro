@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
 import type { Assignment, Availability, Call, Contract, Me, MyVehicle, Order, RequestCreate, Role, LocationInput, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
-import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
+import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
 
@@ -111,6 +111,8 @@ const inUse = (db: Db, me: Me, row: Availability) =>
 const SCHEDULE_IN_USE = () =>
   reject(409, 'SCHEDULE_IN_USE', '확정된 배차가 있어 바꿀 수 없습니다. 운송을 마친 뒤 다시 시도해 주세요.')
 
+const regionsOf = (db: Db, me: Me) => REGIONS.filter(({ code }) => db.regions?.[me.username]?.includes(code))
+
 const mine = (db: Db, me: Me) => (me.role === 'DRIVER' ? db.assignments.filter((item) => item.driver === me.username) : db.assignments)
 const NEXT: Record<string, string> = { ASSIGNED: 'LOADED', LOADED: 'IN_TRANSIT', IN_TRANSIT: 'COMPLETED' }
 
@@ -206,6 +208,15 @@ export const handlers = [
     // 일정은 같은 차량을 가리키므로 함께 바뀐다.
     for (const row of db.availability[me.username] ?? []) if (row.vehicle.vehicle_id === id) row.vehicle = vehicle
     return HttpResponse.json(vehicle)
+  })),
+  http.get('*/api/regions/', as(null, () => HttpResponse.json(REGIONS))),
+  http.get('*/api/driver/preferred-regions/', as('DRIVER', ({ db, me }) => HttpResponse.json(regionsOf(db, me)))),
+  http.put('*/api/driver/preferred-regions/', as('DRIVER', ({ db, me, body }) => {
+    const { region_codes } = body as { region_codes: string[] }
+    if (region_codes.some((code) => !REGIONS.some((region) => region.code === code)))
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { region_codes: ['목록에 없는 지역입니다.'] } })
+    ;(db.regions ??= {})[me.username] = region_codes
+    return HttpResponse.json(regionsOf(db, me))
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),

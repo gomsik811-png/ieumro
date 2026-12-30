@@ -25,6 +25,8 @@ export type Vehicle = Schemas['Vehicle']
 export type MyVehicle = Schemas['DriverVehicle']
 export type VehicleInput = Omit<MyVehicle, 'vehicle_id'>
 export type VehicleCodes = Schemas['VehicleCodes']
+/** 선호 지역으로 고르는 시·군 또는 광역시 */
+export type Region = Schemas['Region']
 export type CargoCategory = Schemas['CargoCategory']
 
 export type RequestCreate = Schemas['RequestCreate']
