@@ -30,8 +30,10 @@ function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: Store
 function trackingOf(db: Db, item: StoredAssignment): Tracking {
   const { status, origin, destination } = find(db, item.request_id)!
   const path = [origin, destination].map(({ lat, lon }) => [Number(lat), Number(lon)])
-  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null }
+  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null, sharing: item.driver in db.consents }
 }
+
+const consentOf = (db: Db, me: Me) => HttpResponse.json({ version: 'LOC-v1', agreed_at: db.consents[me.username] ?? null })
 
 function contractOf(item: StoredAssignment): Contract {
   return {
@@ -317,6 +319,16 @@ export const handlers = [
       return HttpResponse.json(path ? contractOf(item) : assignmentOf(db, item))
     })),
   ),
+  http.get('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => consentOf(db, me))),
+  http.post('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => {
+    db.consents[me.username] ??= new Date().toISOString()
+    return consentOf(db, me)
+  })),
+  http.delete('*/api/driver/location-consent/', as('DRIVER', ({ db, me }) => {
+    delete db.consents[me.username]
+    for (const item of mine(db, me)) if (!db.positions[item.assignment_id]?.simulated) delete db.positions[item.assignment_id]
+    return consentOf(db, me)
+  })),
   http.get('*/api/assignments/:id/location/', as(null, ({ db, me, id }) => {
     const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
     return item ? HttpResponse.json(trackingOf(db, item)) : reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
@@ -326,6 +338,7 @@ export const handlers = [
     if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
     if (find(db, item.request_id)?.status !== 'IN_TRANSIT') return reject(409, 'NOT_IN_TRANSIT', '운송 중일 때만 위치를 보낼 수 있습니다.')
     const { lat, lon, simulated = false } = body as LocationInput
+    if (!simulated && !(me.username in db.consents)) return reject(409, 'LOCATION_CONSENT_REQUIRED', '위치 제공에 동의해야 위치를 보낼 수 있습니다.')
     db.positions[item.assignment_id] = { lat, lon, simulated, recorded_at: new Date().toISOString() }
     return HttpResponse.json(trackingOf(db, item), { status: 201 })
   })),

@@ -583,6 +583,16 @@ class TrackingSerializer(serializers.Serializer):
         help_text="상차지에서 하차지까지 도로 경로 [[위도, 경도], …]. 경로를 모르면 빈 배열",
     )
     position = PositionSerializer(allow_null=True, help_text="기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null")
+    sharing = serializers.BooleanField(help_text="기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다")
+
+
+class LocationAgreeSerializer(serializers.Serializer):
+    version = serializers.CharField(help_text="화면에 보여 준 동의 문구의 버전")
+
+
+class LocationConsentSerializer(serializers.Serializer):
+    version = serializers.CharField(help_text="지금 동의받는 문구의 버전")
+    agreed_at = serializers.DateTimeField(allow_null=True, help_text="동의한 시각. 동의하지 않았으면 null")
 
 
 class LocationSerializer(serializers.Serializer):

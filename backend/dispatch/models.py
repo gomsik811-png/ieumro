@@ -401,6 +401,20 @@ class TransportEvent(models.Model):
         db_table = "transport_events"
 
 
+class LocationConsent(models.Model):
+    """운송 중 현재 위치를 화주에게 보여 주는 데 대한 기사의 동의. withdrawn_at이 비어 있으면 동의 중이다."""
+
+    consent_id = models.TextField(primary_key=True)
+    driver = models.ForeignKey(Driver, ONE, related_name="location_consents")
+    policy_version = models.TextField()
+    agreed_at = models.DateTimeField()
+    withdrawn_at = models.DateTimeField(null=True)
+
+    class Meta:
+        managed = False
+        db_table = "location_consents"
+
+
 class Contract(models.Model):
     contract_id = models.TextField(primary_key=True)
     assignment = models.ForeignKey(Assignment, ONE, related_name="contracts")

@@ -8,6 +8,8 @@ export type Db = {
   submissions: Record<string, string>
   /** 배차별 마지막 위치 */
   positions: Record<string, Tracking['position']>
+  /** 아이디별 위치 제공에 동의한 시각 */
+  consents: Record<string, string>
   members: Record<string, Me>
   /** 아이디별 운행 정보 */
   availability: Record<string, Availability[]>
@@ -17,7 +19,7 @@ export type Db = {
   regions?: Record<string, string[]>
 }
 
-const KEY = 'ieumro.mock.v8'
+const KEY = 'ieumro.mock.v9'
 
 const hub = (hub_id: string, area: string, name: string, lat: string, lon: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat, lon })
 export const HUBS = [
@@ -113,6 +115,7 @@ function seed(): Db {
     assignments: [],
     submissions: {},
     positions: {},
+    consents: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
       d1: [shift('av-d1', at('08:00'), at('12:00'), v1, 3, 10)],

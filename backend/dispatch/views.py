@@ -452,6 +452,41 @@ class DriverMeView(APIView):
         return Response(me_data(request.user))
 
 
+class LocationConsentView(APIView):
+    permission_classes = [IsDriver]
+
+    @staticmethod
+    def consent(request):
+        found = services.location_consent(request.member.pk)
+        data = {"version": services.CONSENT_VERSION, "agreed_at": found and found.agreed_at}
+        return Response(s.LocationConsentSerializer(data).data)
+
+    @extend_schema(tags=["기사"], summary="위치 제공 동의 확인", responses=s.LocationConsentSerializer)
+    def get(self, request):
+        return self.consent(request)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="위치 제공 동의",
+        description="이미 동의했으면 처음 동의한 시각을 그대로 돌려줍니다.",
+        request=s.LocationAgreeSerializer,
+        responses={200: s.LocationConsentSerializer, **errors({400: "INVALID_INPUT", 409: "STALE_CONSENT"})},
+    )
+    def post(self, request):
+        services.agree_location(request.member, parse(s.LocationAgreeSerializer, request)["version"])
+        return self.consent(request)
+
+    @extend_schema(
+        tags=["기사"],
+        summary="위치 제공 동의 거두기",
+        description="위치를 더 받지 않고, 저장된 실제 위치도 지웁니다. 되돌릴 수 없습니다.",
+        responses=s.LocationConsentSerializer,
+    )
+    def delete(self, request):
+        services.withdraw_location(request.member)
+        return self.consent(request)
+
+
 class VehicleCodeListView(APIView):
     @extend_schema(tags=["차량"], summary="적재함 형태와 톤급 목록", responses=s.VehicleCodesSerializer)
     def get(self, request):
@@ -837,7 +872,7 @@ class AssignmentLocationView(APIView):
         request=s.LocationSerializer,
         responses={
             201: s.TrackingSerializer,
-            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT"}),
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT, LOCATION_CONSENT_REQUIRED"}),
         },
     )
     def post(self, request, assignment_id):

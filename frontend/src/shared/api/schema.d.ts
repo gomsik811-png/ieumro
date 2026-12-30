@@ -414,6 +414,31 @@ export interface paths {
         patch: operations["driver_availability_partial_update"];
         trace?: never;
     };
+    "/api/driver/location-consent/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 위치 제공 동의 확인 */
+        get: operations["driver_location_consent_retrieve"];
+        put?: never;
+        /**
+         * 위치 제공 동의
+         * @description 이미 동의했으면 처음 동의한 시각을 그대로 돌려줍니다.
+         */
+        post: operations["driver_location_consent_create"];
+        /**
+         * 위치 제공 동의 거두기
+         * @description 위치를 더 받지 않고, 저장된 실제 위치도 지웁니다. 되돌릴 수 없습니다.
+         */
+        delete: operations["driver_location_consent_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/driver/me/": {
         parameters: {
             query?: never;
@@ -1186,6 +1211,19 @@ export interface components {
              */
             simulated: boolean;
         };
+        LocationAgree: {
+            /** @description 화면에 보여 준 동의 문구의 버전 */
+            version: string;
+        };
+        LocationConsent: {
+            /** @description 지금 동의받는 문구의 버전 */
+            version: string;
+            /**
+             * Format: date-time
+             * @description 동의한 시각. 동의하지 않았으면 null
+             */
+            agreed_at: string | null;
+        };
         Logout: {
             refresh: string;
         };
@@ -1717,6 +1755,8 @@ export interface components {
             path: number[][];
             /** @description 기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null */
             position: components["schemas"]["Position"] | null;
+            /** @description 기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다 */
+            sharing: boolean;
         };
         UnregisteredSlots: {
             /**
@@ -2057,7 +2097,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_IN_TRANSIT */
+            /** @description NOT_IN_TRANSIT, LOCATION_CONSENT_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2759,6 +2799,84 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    driver_location_consent_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationConsent"];
+                };
+            };
+        };
+    };
+    driver_location_consent_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LocationAgree"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationConsent"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description STALE_CONSENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    driver_location_consent_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
