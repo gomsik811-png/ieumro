@@ -15,8 +15,11 @@ export function shipperView(request: ShipperRequest, now: Date): ShipperView {
   switch (status) {
     case 'CANCELLED':
       return { screen: 'closed', label: '요청 취소', todo: false, step: 1 }
-    case 'ON_HOLD':
-      return { screen: 'hold', label: '확인 필요', todo: true, step: 1 }
+    case 'ON_HOLD': {
+      const others = request.hold?.available_slot_count ?? null
+      const label = others === null ? '확인 필요' : others > 0 ? '시간 선택 필요' : '배차 보류'
+      return { screen: 'hold', label, todo: true, step: 1 }
+    }
     case 'OPEN':
       if (new Date(request.pickup_at) <= now) return { screen: 'hold', label: '상차 시각 지남', todo: true, step: 1 }
       return request.dispatch_mode === 'DIRECT'
