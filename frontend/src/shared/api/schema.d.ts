@@ -558,6 +558,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hubs/path/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 두 거점 사이의 도로 경로
+         * @description 수락하기 전에 지도에 그릴 경로입니다. 콜 목록은 자주 다시 조회하므로 경로를 따로 받습니다.
+         */
+        get: operations["hubs_path_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/": {
         parameters: {
             query?: never;
@@ -1199,6 +1219,10 @@ export interface components {
             lat?: string | null;
             /** Format: decimal */
             lon?: string | null;
+        };
+        HubPath: {
+            /** @description 상차지에서 하차지까지의 도로 경로 [[위도, 경도], …]. 경로를 준비하지 않은 구간이면 빈 목록 */
+            path: number[][];
         };
         Location: {
             /** Format: double */
@@ -3142,6 +3166,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Hub"][];
+                };
+            };
+        };
+    };
+    hubs_path_retrieve: {
+        parameters: {
+            query: {
+                /** @description 하차 거점 번호 */
+                destination_hub_id: string;
+                /** @description 상차 거점 번호 */
+                origin_hub_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HubPath"];
                 };
             };
         };

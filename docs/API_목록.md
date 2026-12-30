@@ -63,6 +63,7 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
+| GET | `/api/hubs/path/?origin_hub_id=…&destination_hub_id=…` | 두 거점 사이의 도로 경로 `path`([[위도, 경도], …]). 준비하지 않은 구간이면 빈 목록 |
 | GET | `/api/cargo-categories/` | 고를 수 있는 화물 종류 목록(기사도 사용) |
 | GET | `/api/requests/` | 내 요청 목록 |
 | POST | `/api/requests/` | 화물 등록 |
