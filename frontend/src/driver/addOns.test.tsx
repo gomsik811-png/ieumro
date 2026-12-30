@@ -151,6 +151,30 @@ it('다른 운행과 일반 콜, 닫힌 제안을 빼고 선택한 운행에서�
   expect(screen.queryByRole('article')).toBeNull()
 })
 
+it('Map.groupBy가 없어도 같은 운행은 한 번만 표시하고 일부 상차한 운행은 제외한다', async () => {
+  const groupBy = Object.getOwnPropertyDescriptor(Map, 'groupBy')
+  const queries: string[] = []
+  server.use(http.get(GET, ({ request }) => {
+    queries.push(new URL(request.url).search)
+    return HttpResponse.json([])
+  }))
+  try {
+    Reflect.deleteProperty(Map, 'groupBy')
+    open([
+      assignment('1041', 'B'), assignment('1042', 'C'), assignment('1043', 'A'),
+      assignment('1044', 'B'), { ...assignment('1045', 'C'), loaded_at: pickup },
+    ])
+    await button('함께 실을 화물 찾기')
+    const select = screen.getByRole('combobox', { name: '혼적할 운행' })
+    expect(within(select).getAllByRole('option').map((o) => o.getAttribute('value'))).toEqual(['B', 'A'])
+    await userEvent.selectOptions(select, 'A')
+    await button('함께 실을 화물 찾기')
+    expect(queries).toEqual(['?trip_id=B', '?trip_id=A'])
+  } finally {
+    if (groupBy) Object.defineProperty(Map, 'groupBy', groupBy)
+  }
+})
+
 it('같은 운행 중 한 건이라도 혼적 비허용이면 검색하지 않는다', async () => {
   const second = assignment('1044')
   second.request.allow_consolidation = false

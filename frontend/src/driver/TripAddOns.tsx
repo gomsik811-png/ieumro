@@ -17,12 +17,24 @@ import { LoadFailed } from '@/shared/ui/StatePanel'
 const tripLabel = ({ request }: Assignment) =>
   `${dayClock(request.pickup_at)} · ${request.origin.area} → ${request.destination.area} · ${request.request_id}`
 
+/** 운행별로 모두 모은 뒤 상차 여부를 검사한다. 먼저 상차한 계약만 빼면 같은 운행이 다시 노출된다. */
+function pendingTrips(assignments: Assignment[]) {
+  const groups = new Map<string, Assignment[]>()
+  for (const assignment of assignments) {
+    const id = assignment.trip_id
+    if (!id) continue
+    const rows = groups.get(id)
+    if (rows) rows.push(assignment)
+    else groups.set(id, [assignment])
+  }
+  return [...groups.values()].filter((rows) => rows.every((a) => a.status === 'ASSIGNED' && !a.loaded_at))
+}
+
 /** 같은 운행에 계약이 여러 건이어도 제안은 운행당 한 번만 조회한다. */
 export function TripAddOns({ assignments }: { assignments: Assignment[] }) {
   const me = useMe()
   const [selected, setSelected] = useState('')
-  const trips = [...Map.groupBy(assignments, (a) => a.trip_id).values()]
-    .filter((rows) => rows[0]?.trip_id && rows.every((a) => a.status === 'ASSIGNED' && !a.loaded_at))
+  const trips = pendingTrips(assignments)
   const current = trips.find((rows) => rows[0]?.trip_id === selected) ?? trips[0]
   const first = current?.[0]
   if (!first || !me.data) return null
