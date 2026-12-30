@@ -7,6 +7,7 @@ from html import escape
 _HUB = {"YI": "용인", "HS": "화성", "DJ": "대전", "BS": "부산", "GJ": "광주 북구", "GN": "강릉"}
 _LABEL = {
     "ROUTE": "다른 노선", "TYPE": "차종 불일치", "CAPACITY": "적재 초과",
+    "CARGO_DIMENSIONS": "화물 크기 초과",
     "TOO_EARLY": "도착 불가", "TOO_LATE": "완료 지연", "OVERLAP": "일정 겹침",
     "MISSING_DATA": "정보 부족", "OFF_DUTY": "콜 중지", "DISTANCE_LIMIT": "거리 초과",
 }

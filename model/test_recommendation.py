@@ -169,7 +169,7 @@ class ContractTests(unittest.TestCase):
                       capacity_volume_m3=1.1999, has_overlap=True)
         self.assertEqual(self.row("B")["reason_codes"],
                          ["OFF_DUTY", "ROUTE", "CAPACITY", "OVERLAP"])
-        self.h.update(capacity_volume_m3=1.2, capacity_kg=900)
+        self.h.update(capacity_volume_m3=1.5, capacity_kg=900)  # 80% = 1.2m³
         self.assertEqual(self.row("H")["recommend_reasons"], ["적재율 88.9%"])
 
     def test_one_per_driver_and_all_excluded_reasons(self):

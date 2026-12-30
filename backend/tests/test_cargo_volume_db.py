@@ -83,13 +83,13 @@ def test_size_is_kept_when_pickup_time_changes(login, demo):
 
 
 def test_volume_blocks_drivers_until_vehicle_volume_is_filled(login, demo):
-    """적재 부피를 모르는 차량은 부피가 있는 화물을 받을 수 없다."""
+    """적재 부피를 모르는 차량은 부피가 있는 화물을 받을 수 없다. 3.6m³ 차량에는 80%인 2.88m³까지 싣는다."""
     execute("UPDATE vehicles SET capacity_volume_m3=NULL WHERE vehicle_id='V-D3'")
     request_id = register(login, demo, volume_m3="2.88")
     d3 = login("d3")
     denied = d3.post(f"/api/calls/{request_id}/accept/")
     assert (denied.status_code, [r["code"] for r in denied.data["reasons"]]) == (422, ["MISSING_DATA"])
-    execute("UPDATE vehicles SET capacity_volume_m3=2.88 WHERE vehicle_id='V-D3'")
+    execute("UPDATE vehicles SET capacity_volume_m3=3.6 WHERE vehicle_id='V-D3'")
     assert d3.post(f"/api/calls/{request_id}/accept/").status_code == 201
 
 

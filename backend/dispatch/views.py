@@ -28,6 +28,7 @@ from .models import (
     Availability,
     BodyType,
     CargoCategory,
+    CargoItem,
     Contract,
     DeliveryProof,
     Driver,
@@ -87,6 +88,24 @@ def add_signing(assignment):
     return assignment
 
 
+def _cargo_inputs(rows):
+    """화주가 보고 있는 요청 차수만 복원한다. 다품목을 임의의 한 품목으로 축약하지 않는다."""
+    result = {}
+    items = CargoItem.objects.filter(
+        request_id__in=[row.request_id for row in rows], revision=F("request__current_revision"),
+    ).values_list("request_id", "revision", "quantity", *s.SIZES.values())
+    for request_id, revision, quantity, *sizes in items:
+        key = request_id, revision
+        if key in result or (any(x is None for x in sizes) and not all(x is None for x in sizes)):
+            result[key] = None
+            continue
+        result[key] = {"quantity": quantity, **{
+            field: None if value is None else value * 100
+            for field, value in zip(s.SIZES, sizes, strict=True)
+        }}
+    return result
+
+
 def request_data(request, request_id=None):
     """화주의 요청들. 배차된 요청에는 배차 번호와 서명 상태를 붙인다."""
     rows = (
@@ -101,7 +120,9 @@ def request_data(request, request_id=None):
     assignments = {a.request_id: add_signing(a) for a in found}
     offering = offers.offering_summary([r for r in rows if r.request.status == "OFFERING"])
     settlements = payments.request_summary(list(assignments))
+    inputs = _cargo_inputs(rows)
     for row in rows:
+        row.cargo_input = inputs.get((row.request_id, row.revision))
         row.assignment = assignments.get(row.request_id)
         row.settlement = settlements.get(row.request_id)
         row.offering = offering.get(row.request_id)

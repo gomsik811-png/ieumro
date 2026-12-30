@@ -4,9 +4,10 @@ import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router'
+import { order } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { renderAs } from '@/mocks/testing'
-import type { RequestCreate } from '@/shared/api/types'
+import type { RequestCreate, ShipperRequest } from '@/shared/api/types'
 import { toLocalInput } from '@/shared/state/format'
 import ShipperRoutes from './routes'
 
@@ -67,6 +68,158 @@ it('혼적을 허용하면 부피와 배송 마감을 입력해야 한다', asyn
   await userEvent.click(screen.getByRole('checkbox'))
   expect(screen.getByLabelText('부피(m³)')).toHaveProperty('required', true)
   expect(screen.getByLabelText('배송 마감')).toHaveProperty('required', true)
+  expect(screen.queryByRole('option', { name: '입력하지 않음' })).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('화물 크기 입력'), 'DIMENSIONS')
+  expect(screen.queryByLabelText('부피(m³)')).toBeNull()
+  expect(screen.getByLabelText('가로(cm)')).toHaveProperty('required', true)
+  expect(screen.getByLabelText('배송 마감')).toHaveProperty('required', true)
+})
+
+const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+async function copyRequest(cargo_input: ShipperRequest['cargo_input'] | undefined, volume_m3: string | null) {
+  const original = order('1041', 'YI-HS', `${TOMORROW}T09:00:00+09:00`, {
+    required_type: 'DRY', weight_kg: 500, fare_krw: 110000, dispatch_mode: 'DIRECT', status: 'CANCELLED', volume_m3,
+  })
+  const sent: RequestCreate[] = []
+  server.use(
+    http.get('*/api/requests/1041/', () => HttpResponse.json({ ...original, assignment: null, cargo_input })),
+    http.post('*/api/requests/', async ({ request }) => {
+      sent.push((await request.json()) as RequestCreate)
+      return HttpResponse.json({ code: 'INVALID_INPUT', message: '요청 확인' }, { status: 400 })
+    }),
+  )
+  renderAs('shipper', '/shipper/requests/1041', <Routes><Route path="/shipper/*" element={<ShipperRoutes />} /></Routes>)
+  await userEvent.click(await screen.findByRole('link', { name: '같은 조건으로 등록' }))
+  await screen.findByLabelText('화물 크기 입력')
+  return sent
+}
+
+it('같은 조건으로 등록할 때 계산된 부피 대신 원래 단품 치수와 수량을 복원한다', async () => {
+  const cargo = { length_cm: '120.5', width_cm: '80.0', height_cm: '50.0', quantity: 3 }
+  const sent = await copyRequest(cargo, '1.4460')
+  expect(screen.getByLabelText('화물 크기 입력')).toHaveProperty('value', 'DIMENSIONS')
+  expect(screen.getByLabelText('가로(cm)')).toHaveProperty('value', '120.5')
+  expect(screen.getByLabelText('수량(개)')).toHaveProperty('value', '3')
+  expect(screen.queryByLabelText('부피(m³)')).toBeNull()
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject(cargo)
+  expect(sent[0]).not.toHaveProperty('volume_m3')
+})
+
+it.each(['1.2000', null])('원본에 단품 치수 없이 부피가 %s인 경우 수량을 복원하고 수정할 수 있다', async (volume) => {
+  const sent = await copyRequest({ length_cm: null, width_cm: null, height_cm: null, quantity: 7 }, volume)
+  expect(screen.getByLabelText('화물 크기 입력')).toHaveProperty('value', volume ? 'VOLUME' : 'NONE')
+  expect(screen.getByLabelText('수량(개)')).toHaveProperty('value', '7')
+  change('수량(개)', '8')
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toHaveProperty('quantity', 8)
+  if (volume) expect(sent[0]).toHaveProperty('volume_m3', volume)
+  else expect(sent[0]).not.toHaveProperty('volume_m3')
+  for (const key of ['length_cm', 'width_cm', 'height_cm']) expect(sent[0]).not.toHaveProperty(key)
+})
+
+it.each([null, undefined, { length_cm: '50', width_cm: null, height_cm: null, quantity: 4 }])(
+  '원래 입력 방식을 모르면 자동으로 부피만 복사하지 않고 다시 선택할 때까지 등록을 막는다 (%j)',
+  async (cargo) => {
+    const sent = await copyRequest(cargo, '0.5000')
+    const mode = screen.getByLabelText<HTMLSelectElement>('화물 크기 입력')
+    expect(mode.validity.valueMissing).toBe(true)
+    expect(screen.getByText(/입력 방식을 직접 선택하고 수량을 확인/)).toBeTruthy()
+    await submit()
+    expect(sent).toHaveLength(0)
+    change('화물 크기 입력', 'VOLUME')
+    change('수량(개)', '5')
+    await submit()
+    await waitFor(() => expect(sent).toHaveLength(1))
+    expect(sent[0]).toMatchObject({ quantity: 5, volume_m3: '0.5000' })
+    expect(sent[0]).not.toHaveProperty('length_cm')
+  },
+)
+
+it('직접 배차에서 전체 부피를 선택하면 이전 치수·수량을 보내지 않는다', async () => {
+  const sent: RequestCreate[] = []
+  server.use(http.post('*/api/requests/', async ({ request }) => {
+    sent.push((await request.json()) as RequestCreate)
+    return HttpResponse.json({ code: 'INVALID_INPUT', message: '다시 확인해 주세요.' }, { status: 400 })
+  }))
+  await fill()
+  change('화물 크기 입력', 'DIMENSIONS')
+  change('가로(cm)', '125')
+  change('수량(개)', '2')
+  change('화물 크기 입력', 'VOLUME')
+  change('부피(m³)', '4.8001')
+  await submit()
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toMatchObject({ dispatch_mode: 'DIRECT', volume_m3: '4.8001', quantity: 1 })
+  for (const key of ['length_cm', 'width_cm', 'height_cm', 'delivery_deadline_at']) expect(sent[0]).not.toHaveProperty(key)
+})
+
+it('개별 치수와 수량은 후보 확인과 등록에 동일하게 보내고 첫 번째 제외 사유를 표시한다', async () => {
+  const sent: RequestCreate[] = []
+  server.use(
+    http.post('*/api/requests/slots/preview/', async ({ request }) => {
+      sent.push((await request.json()) as RequestCreate)
+      const slots = [['CARGO_DIMENSIONS'], ['CAPACITY', 'CARGO_DIMENSIONS'], ['MISSING_DATA']].map((reason_codes, i) => ({
+        pickup_at: `${TOMORROW}T1${i}:00:00+09:00`, expected_unload_at: `${TOMORROW}T15:00:00+09:00`,
+        eligible_count: 0, reason_codes,
+      }))
+      return HttpResponse.json({ evaluated_at: new Date().toISOString(), selected_pickup_at: slots[0]!.pickup_at, slots })
+    }),
+    http.post('*/api/requests/', async ({ request }) => {
+      sent.push((await request.json()) as RequestCreate)
+      return HttpResponse.json({ code: 'INVALID_INPUT', message: '입력을 확인해 주세요.', fields: { quantity: ['수량을 확인해 주세요.'] } }, { status: 400 })
+    }),
+  )
+  await fill()
+  change('배차 방식', 'AUTO')
+  change('화물 크기 입력', 'VOLUME')
+  change('부피(m³)', '1')
+  change('화물 크기 입력', 'DIMENSIONS')
+  change('가로(cm)', '250.1')
+  change('세로(cm)', '70')
+  change('높이(cm)', '80')
+  change('수량(개)', '2')
+  await userEvent.click(screen.getByRole('button', { name: '등록 전 후보 수 확인' }))
+  expect(await screen.findByText(/화물 한 개가 적재함보다 큽니다/)).toBeTruthy()
+  expect(screen.getByText(/중량이나 부피가 적재 한도를 넘습니다/)).toBeTruthy()
+  expect(screen.getByText(/운행 정보나 차량 정보가 부족합니다/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: '이 시각으로 찾기' })).toBeNull()
+  expect(sent[0]).toMatchObject({ length_cm: '250.1', width_cm: '70', height_cm: '80', quantity: 2, weight_kg: 500 })
+  expect(sent[0]).not.toHaveProperty('volume_m3')
+  await userEvent.click(screen.getByRole('button', { name: '자동 추천 요청 등록' }))
+  expect(await screen.findByText('수량을 확인해 주세요.')).toBeTruthy()
+  expect(sent[1]).toEqual({ ...sent[0], submission_id: expect.any(String) })
+  change('수량(개)', '3')
+  change('수량(개)', '2')
+  expect(screen.queryByText(/화물 한 개가 적재함보다 큽니다/)).toBeNull()
+})
+
+it('세 변의 누락·0·잘못된 정밀도와 허용 범위 밖의 수량은 조회와 등록 모두 막는다', async () => {
+  let calls = 0
+  server.use(http.post('*/api/requests/*', () => { calls++; return HttpResponse.error() }))
+  await fill()
+  change('배차 방식', 'AUTO')
+  change('화물 크기 입력', 'DIMENSIONS')
+  change('가로(cm)', '1')
+  change('세로(cm)', '1')
+  const height = screen.getByLabelText<HTMLInputElement>('높이(cm)')
+  expect(height.validity.valueMissing).toBe(true)
+  for (const value of ['0', '0.01', '100000']) {
+    change('높이(cm)', value)
+    expect(height.validity.valid).toBe(false)
+  }
+  change('높이(cm)', '0.1')
+  expect(height.validity.valid).toBe(true)
+  for (const value of ['', '0', '1.5', '10001']) {
+    change('수량(개)', value)
+    expect(screen.getByLabelText<HTMLInputElement>('수량(개)').validity.valid).toBe(false)
+  }
+  await userEvent.click(screen.getByRole('button', { name: '등록 전 후보 수 확인' }))
+  await userEvent.click(screen.getByRole('button', { name: '자동 추천 요청 등록' }))
+  expect(calls).toBe(0)
 })
 
 it('자동 추천의 등록 전 미리보기는 등록하지 않고 0명과 후보 수를 표시한다', async () => {

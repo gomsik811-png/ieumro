@@ -1032,6 +1032,16 @@ export interface components {
             /** @description 목록에서 묶어 보여 줄 이름 */
             group_name: string | null;
         };
+        /** @description 재등록할 때 사용한 한 품목의 포장 치수와 수량. 총부피에서 치수를 추정하지 않는다. */
+        CargoInput: {
+            /** Format: decimal */
+            length_cm: string | null;
+            /** Format: decimal */
+            width_cm: string | null;
+            /** Format: decimal */
+            height_cm: string | null;
+            quantity: number;
+        };
         Code: {
             code: string;
             name: string;
@@ -1705,6 +1715,8 @@ export interface components {
              * @description 지급 예정일. 화주가 정하지 않았으면 null
              */
             payment_due_on: string | null;
+            /** @description 단일 품목의 입력값. 원본을 특정하지 못하면 null */
+            cargo_input: components["schemas"]["CargoInput"] | null;
             /** @description 배차 전이면 null */
             assignment: components["schemas"]["Signing"] | null;
             /** @description 기사를 찾는 중(OFFERING)일 때만 */
