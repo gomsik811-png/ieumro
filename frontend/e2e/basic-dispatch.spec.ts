@@ -58,8 +58,23 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await shipper.getByLabel('운임(원)').fill('90000')
     await shipper.getByLabel('받는 사람', { exact: true }).fill('김받음')
     await shipper.getByLabel('받는 사람 휴대폰').fill('010-0000-0000')
-    await shipper.getByRole('button', { name: '콜 목록에 올리기' }).click()
-    await expect(shipper.getByRole('alert')).toContainText('아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
+    if (mock) {
+      await shipper.getByRole('button', { name: '콜 목록에 올리기' }).click()
+      await expect(shipper.getByRole('alert').filter({ hasText: '아직 거리와 주행 시간이 등록되지 않은 구간입니다.' })).toBeVisible()
+    } else {
+      // 시연 자료에 없는 구간은 실제 도로 조회 대상이다. API 키 없이 실행하는 현장 시험에서는
+      // ROUTE_UNAVAILABLE을 받아야 하며, 거리·주행 시간 임의 입력으로 화물을 만들면 안 된다.
+      const [response] = await Promise.all([
+        shipper.waitForResponse((r) => r.url().endsWith('/api/requests/') && r.request().method() === 'POST'),
+        shipper.getByRole('button', { name: '콜 목록에 올리기' }).click(),
+      ])
+      expect(response.status()).toBe(503)
+      expect(await response.json()).toMatchObject({ code: 'ROUTE_UNAVAILABLE' })
+      await expect(shipper.getByRole('alert').filter({ hasText: /^도로 거리를 확인하지 못했습니다\.\s*잠시 뒤 다시 시도해 주세요\.$/ })).toBeVisible()
+      await expect(shipper.getByRole('alert').filter({ hasText: '연결이 끊겼습니다.' })).toHaveCount(0)
+      await expect(shipper.getByRole('button', { name: '콜 목록에 올리기' })).toBeEnabled()
+    }
+    await expect(shipper.getByRole('navigation', { name: '요청 목록' }).getByText(/^요청 2\d+$/)).toHaveCount(0)
     await shipper.getByRole('combobox', { name: '상차지' }).selectOption('YI')
     await shipper.getByRole('button', { name: '콜 목록에 올리기' }).dblclick()
     await expect(shipper.getByRole('heading', { name: '기사가 수락하기를 기다리고 있습니다' })).toBeVisible()

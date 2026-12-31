@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="940" height="610" viewBox="0 0 940 610">
+<title>혼적 추가 수익과 시간 민감도: 가상 시나리오</title>
+<rect width="940" height="610" fill="#f7fafc" rx="18"/>
+<g font-family="Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+<text x="32" y="43" fill="#174154" font-size="28" font-weight="700">혼적 추천: 수익과 마감의 민감도</text>
+<text x="32" y="71" fill="#174154" font-size="16" font-weight="400">시연 입력 기반 가상 실험 · 장비·연료 실측값 아님 · 단위 원/분</text>
+<text x="32" y="110" fill="#174154" font-size="20" font-weight="700">① 1061번 추가 운행비 증가 (1062번 순수익 57,000원 고정)</text>
+<text x="36" y="150" fill="#174154" font-size="17" font-weight="400">비용 +17,999</text>
+<rect x="230" y="132" width="285.005" height="21" rx="4" fill="#12766a"/>
+<text x="550" y="150" fill="#12766a" font-size="18" font-weight="700">57,001원 · 1위 1061</text>
+<text x="36" y="196" fill="#174154" font-size="17" font-weight="400">비용 +18,000</text>
+<rect x="230" y="178" width="285.0" height="21" rx="4" fill="#12766a"/>
+<text x="550" y="196" fill="#12766a" font-size="18" font-weight="700">57,000원 · 1위 1061</text>
+<text x="36" y="242" fill="#174154" font-size="17" font-weight="400">비용 +18,001</text>
+<rect x="230" y="224" width="284.995" height="21" rx="4" fill="#ba6d37"/>
+<text x="550" y="242" fill="#ba6d37" font-size="18" font-weight="700">56,999원 · 1위 1062</text>
+<text x="32" y="308" fill="#174154" font-size="20" font-weight="700">② 1061번 상·하차 시간 각각 추가</text>
+<text x="36" y="347" fill="#174154" font-size="17" font-weight="400">각 +0분</text>
+<text x="230" y="347" fill="#174154" font-size="17" font-weight="400">추가 소요 30분</text>
+<text x="450" y="347" fill="#12766a" font-size="17" font-weight="400">기존 화물 여유 10분</text>
+<text x="746" y="347" fill="#12766a" font-size="18" font-weight="700">통과</text>
+<text x="36" y="389" fill="#174154" font-size="17" font-weight="400">각 +4분</text>
+<text x="230" y="389" fill="#174154" font-size="17" font-weight="400">추가 소요 38분</text>
+<text x="450" y="389" fill="#12766a" font-size="17" font-weight="400">기존 화물 여유 2분</text>
+<text x="746" y="389" fill="#12766a" font-size="18" font-weight="700">통과</text>
+<text x="36" y="431" fill="#174154" font-size="17" font-weight="400">각 +5분</text>
+<text x="230" y="431" fill="#174154" font-size="17" font-weight="400">추가 소요 40분</text>
+<text x="450" y="431" fill="#12766a" font-size="17" font-weight="400">기존 화물 여유 0분</text>
+<text x="746" y="431" fill="#12766a" font-size="18" font-weight="700">통과</text>
+<text x="36" y="473" fill="#174154" font-size="17" font-weight="400">각 +6분</text>
+<text x="230" y="473" fill="#174154" font-size="17" font-weight="400">추가 소요 42분</text>
+<text x="450" y="473" fill="#a43836" font-size="17" font-weight="400">기존 화물 여유 -2분</text>
+<text x="746" y="473" fill="#a43836" font-size="18" font-weight="700">제외</text>
+<text x="36" y="515" fill="#174154" font-size="17" font-weight="400">각 +10분</text>
+<text x="230" y="515" fill="#174154" font-size="17" font-weight="400">추가 소요 50분</text>
+<text x="450" y="515" fill="#a43836" font-size="17" font-weight="400">기존 화물 여유 -10분</text>
+<text x="746" y="515" fill="#a43836" font-size="18" font-weight="700">제외</text>
+<text x="32" y="583" fill="#174154" font-size="16" font-weight="400">순수익이 높더라도 중량·마감 위반은 먼저 제외한다. 동률일 때만 공차, 추가 시간으로 비교한다.</text>
+</g></svg>

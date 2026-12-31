@@ -1,6 +1,7 @@
 import createClient from 'openapi-fetch'
 import { syncClock } from './clock'
 import { connection } from './connection'
+import { isKnownUnavailableReply } from './error'
 import type { paths } from './schema'
 import { refreshOnce, session } from './session'
 
@@ -13,8 +14,10 @@ async function send(request: Request) {
     const response = await fetch(request, {
       signal: AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]),
     })
-    // 개발 서버의 전달 실패와 Nginx의 502~504는 백엔드의 답이 아니다.
-    connection.report(response.status < 502 || response.status > 504)
+    // 프록시의 502~504는 전달 결과가 불명확하다. Django의 명시적 업무 오류는 답을 받은 경우다.
+    const unavailable = response.status === 503
+      && isKnownUnavailableReply(response.status, await response.clone().json().catch(() => null))
+    connection.report(response.status < 502 || response.status > 504 || unavailable)
     syncClock(response.headers.get('Date'))
     return response
   } catch (error) {

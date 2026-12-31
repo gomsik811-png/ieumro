@@ -97,3 +97,67 @@ def test_driver_too_far_from_the_address_is_excluded(login, demo, kakao):  # noq
     slots = shipper.post("/api/requests/slots/preview/", body(demo, **far)["request"]).data["slots"]
     # B는 거점까지 9km라 30km를 넘고, A는 거리는 되지만 11시에도 도착할 수 없다. 9시부터 일하는 C만 10시에 갈 수 있다.
     assert [slot["eligible_count"] for slot in slots] == [1, 0, 0]
+def test_waiting_disabled_during_precheck_never_publishes(held, demo, monkeypatch, scalar):
+    add_driver(demo)
+    assert held.put(URL.format("1043"), {"waiting": True}).data["waiting"]
+    before = scalar("SELECT count(*) FROM match_runs WHERE request_id='1043'")
+    original = offers._has_new_driver
+
+    def disable(revision):
+        found = original(revision)
+        assert found
+        assert held.put(URL.format("1043"), {"waiting": False}).data["waiting"] is False
+        return found
+
+    monkeypatch.setattr(offers, "_has_new_driver", disable)
+    assert offers.search_waiting() == 0
+    assert scalar("SELECT count(*) FROM match_runs WHERE request_id='1043'") == before
+    assert not Offer.objects.filter(request_id="1043").exists()
+
+
+def test_two_waiting_workers_publish_once(held, demo, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from django.db import connection
+
+    add_driver(demo)
+    held.put(URL.format("1043"), {"waiting": True})
+    ready = Barrier(2)
+    original = offers._has_new_driver
+
+    def simultaneous(revision):
+        found = original(revision)
+        ready.wait(timeout=10)
+        return found
+
+    def worker():
+        try:
+            return offers.search_waiting()
+        finally:
+            connection.close()
+
+    monkeypatch.setattr(offers, "_has_new_driver", simultaneous)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        first = pool.submit(worker)
+        second = pool.submit(worker)
+        assert sorted([first.result(timeout=20), second.result(timeout=20)]) == [0, 1]
+    assert Offer.objects.filter(request_id="1043").count() == 1
+
+
+def test_waiting_candidate_changes_before_publication_does_not_count_sent(held, demo, monkeypatch):
+    from dispatch.models import Driver
+
+    add_driver(demo)
+    held.put(URL.format("1043"), {"waiting": True})
+    original = offers._has_new_driver
+
+    def candidate_changes(revision):
+        found = original(revision)
+        assert found
+        Driver.objects.filter(pk="D").update(accepting_calls=False)
+        return found
+
+    monkeypatch.setattr(offers, "_has_new_driver", candidate_changes)
+    assert offers.search_waiting() == 0
+    assert status(held) == "ON_HOLD"
+    assert not Offer.objects.filter(request_id="1043").exists()

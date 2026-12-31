@@ -93,3 +93,29 @@ it('기기 시계가 5분 빨라도 서버 시각을 쓴다', async () => {
   await call(api.GET('/api/me/'))
   expect(Math.abs(serverNow().getTime() - real.getTime())).toBeLessThan(2000)
 })
+
+it.each(['ROUTE_UNAVAILABLE', 'LOOKUP_UNAVAILABLE', 'PAYMENT_UNAVAILABLE'])(
+  '명시적인 Django 503 %s은 연결 끊김이나 결과 불명으로 처리하지 않는다',
+  async (code) => {
+    connection.report(false)
+    server.use(http.get('*/api/me/', () => HttpResponse.json({ code, message: '업무를 처리하지 못했습니다.' }, { status: 503 })))
+    const error = await failure(call(api.GET('/api/me/')))
+    expect(error).toMatchObject({ status: 503, code, message: '업무를 처리하지 못했습니다.' })
+    expect(isNoReply(error)).toBe(false)
+    expect(connection.get().online).toBe(true)
+  },
+)
+
+it.each([502, 503, 504])('프록시 %s 및 불완전한 JSON은 결과 불명 상태를 유지한다', async (status) => {
+  for (const body of [
+    () => new HttpResponse(null, { status }),
+    () => new HttpResponse('<html>gateway error</html>', { status }),
+    () => HttpResponse.json({ code: 'UNKNOWN_UNAVAILABLE', message: 'gateway' }, { status }),
+    () => HttpResponse.json({ code: 'ROUTE_UNAVAILABLE', message: null }, { status }),
+  ]) {
+    connection.report(true)
+    server.use(http.get('*/api/me/', body))
+    expect(isNoReply(await failure(call(api.GET('/api/me/'))))).toBe(true)
+    expect(connection.get().online).toBe(false)
+  }
+})

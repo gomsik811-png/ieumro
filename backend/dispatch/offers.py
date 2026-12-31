@@ -13,7 +13,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
-from django.db.models import F
+from django.db.models import Exists, F, OuterRef
 
 from model import dispatch as rules
 from model.recommendation import ContractError
@@ -116,21 +116,29 @@ def translated(func):
     return wrapper
 
 
+def _lookup_revision(revision, moment, only_new=False):
+    """한 차수의 후보 읽기. 최종 발송은 여전히 잠금 아래 최신 차수를 읽어 평가한다."""
+    snapshot = snapshot_lookup(*shifts_for(revision, moment), now=moment)
+    if not only_new:
+        return snapshot
+    asked = set(
+        Offer.objects.filter(
+            request_id=revision.request_id, revision=revision.revision, match_mode="INITIAL"
+        ).values_list("driver_id", flat=True)
+    )
+
+    def lookup(pickup, finish):
+        return [row for row in snapshot(pickup, finish) if row["driver_id"] not in asked]
+
+    return lookup
+
+
 def lookup_for(request_id, only_new=False):
-    """잠금을 잡은 뒤 불릴 때마다 최신 근무와 운행을 읽는다. only_new면 이 차수에서 콜을 받았던 기사를 뺀다."""
+    """발송·갱신·수락 시 최신 근무를 읽는다. only_new이면 이 차수에서 이미 연락한 기사를 뺀다."""
 
     def lookup(pickup, finish):
         revision = current_revision(Request.objects.get(pk=request_id))
-        moment = now()
-        rows = snapshot_lookup(*shifts_for(revision, moment), now=moment)(pickup, finish)
-        if not only_new:
-            return rows
-        asked = set(
-            Offer.objects.filter(
-                request_id=request_id, revision=revision.revision, match_mode="INITIAL"
-            ).values_list("driver_id", flat=True)
-        )
-        return [row for row in rows if row["driver_id"] not in asked]
+        return _lookup_revision(revision, now(), only_new)(pickup, finish)
 
     return lookup
 
@@ -157,7 +165,7 @@ def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_a
     if pickup_at == seen.selected_pickup_at:
         pickup_at = None
     with _rules_connection() as conn:
-        rules.publish(
+        return rules.publish(
             conn,
             shipper_id=shipper.shipper_id,
             request_id=request_id,
@@ -236,32 +244,47 @@ def set_waiting(shipper, request_id, waiting):
 
 
 def _has_new_driver(revision):
-    """지금 조건을 통과하고 이 차수에서 아직 콜을 받지 않은 기사가 있는지."""
-    lookup = lookup_for(revision.request_id, only_new=True)
-    result, _ = rules._evaluate(request_payload(revision), revision.request.data_mode, "waiting", now(), lookup)
+    """대기 목록에서 이미 읽은 차수로 사전 검사하고, 실제 발송은 최신 값을 다시 검사한다."""
+    moment = now()
+    if revision.selected_pickup_at <= moment:
+        return False
+    lookup = _lookup_revision(revision, moment, only_new=True)
+    result, _ = rules._evaluate(
+        request_payload(revision), revision.request.data_mode, "waiting", moment, lookup,
+        score_version=REGION_VERSION,
+    )
     return any(row["eligible"] for row in result["candidates"])
 
 
+@transaction.atomic
+def _publish_waiting(revision):
+    """사전 검사 중 기다리기 해제·차수 변경·다른 작업자 발송이 있었으면 보내지 않는다."""
+    request = (Request.objects.select_for_update(of=("self",)).select_related("shipper").filter(
+        pk=revision.request_id, current_revision=revision.revision, wait_for_driver=True,
+        status="ON_HOLD", data_mode=settings.DATA_MODE,
+    ).first())
+    if (request is None or revision.selected_pickup_at <= now()
+            or pending_requests().filter(request=request).exists()):
+        return False
+    tries = MatchRun.objects.filter(request=request).count()
+    result = find_drivers(request.pk, request.shipper, revision.revision, f"waiting-{tries}", only_new=True)
+    return result["sent"] > 0 and not result["replayed"]
+
+
 def search_waiting():
-    """기다리는 요청마다 새 기사가 생겼는지 보고, 있으면 그 기사에게만 같은 시각으로 콜을 보낸다. 보낸 요청 수를 돌려준다."""
+    """보류 중인 최신 차수만 한 번에 읽고 새 기사 여부를 사전 검사한 뒤 잠금에서 다시 확인한다."""
     sent = 0
-    rows = Request.objects.select_related("shipper").filter(
-        wait_for_driver=True, status="ON_HOLD", data_mode=settings.DATA_MODE
-    )
-    for request in rows.order_by("pk"):
+    pending = pending_requests().filter(request_id=OuterRef("request_id"))
+    rows = RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").filter(
+        request__wait_for_driver=True, request__status="ON_HOLD", request__data_mode=settings.DATA_MODE,
+        revision=F("request__current_revision"), selected_pickup_at__gt=now(),
+    ).filter(~Exists(pending)).order_by("request_id")
+    for revision in rows:
         try:
-            revision = current_revision(request)
-            # 콜 받기를 끈 기사의 콜이 남아 있으면 그 콜이 끝날 때까지 기다린다.
-            if revision.selected_pickup_at <= now() or pending_requests().filter(request=request).exists():
-                continue
-            if not _has_new_driver(revision):
-                continue
-            # 정리 작업이 둘이어도 같은 번호라 콜은 한 번만 나간다.
-            tries = MatchRun.objects.filter(request=request).count()
-            find_drivers(request.pk, request.shipper, revision.revision, f"waiting-{tries}", only_new=True)
-            sent += 1
+            if _has_new_driver(revision) and _publish_waiting(revision):
+                sent += 1
         except (Conflict, ContractError):
-            log.warning("기다리는 요청의 기사 찾기 실패, 다음에 다시 시도: 요청 %s", request.pk)
+            log.warning("기다리는 요청의 기사 찾기 실패, 다음에 다시 시도: 요청 %s", revision.request_id)
     return sent
 
 
