@@ -86,7 +86,7 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
     await expect(amount).toHaveValue('312000')
     if (reason) {
       await expect(panel).toContainText(reason === 'CARGO_DIMENSIONS'
-        ? '화물 한 개가 적재함보다 큽니다' : '중량이나 부피가 적재 한도를 넘습니다')
+        ? '화물 한 개가 적재함보다 큽니다' : '중량 또는 부피가 적재 한도를 초과합니다')
     }
   }
 

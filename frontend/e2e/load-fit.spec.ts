@@ -51,7 +51,7 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   await expect(possible).toBeVisible()
   await volume.fill('4.8001')
   await check.click()
-  await expect(page.getByText(/중량이나 부피가 적재 한도를 넘습니다/)).toBeVisible()
+  await expect(page.getByText(/중량 또는 부피가 적재 한도를 초과합니다/)).toBeVisible()
   await capture('load-volume.png')
 
   // 부피로는 충분한 화물도 한 변이 길면 들어가지 않는다. 복사 후에도 이 조건이 남아야 한다.
