@@ -10,7 +10,7 @@ from dispatch.management.commands import seed_demo
 from dispatch.models import DriverPreferredRegion, Hub, Region
 
 from .test_cargo_volume_db import execute
-from .test_dispatch import race
+from .test_dispatch import at, race
 
 SQL = Path(seed_demo.__file__).resolve().parents[2] / "sql" / "0019_preferred_regions.sql"
 CODES = ["11000", "41460", "41590", "51150", "30000", "44130", "12300", "27000", "26000"]
@@ -33,7 +33,8 @@ def test_regions_survive_demo_reset_and_demo_values_are_filled(demo):
     assert all(hub.region.name == hub.area for hub in Hub.objects.select_related("region"))
     chosen = set(DriverPreferredRegion.objects.values_list("driver_id", "region_id"))
     assert ("D3", "41590") in chosen
-    assert "A" not in {driver for driver, _ in chosen}
+    # 모든 시연 기사가 한 곳 이상 고른다. 비선호였던 A는 1042의 상·하차지가 아닌 서울이다.
+    assert ("A", "11000") in chosen and {driver for driver, _ in chosen} == {"D1", "D3", "A", "B", "C", "D", "E", "F"}
 
 
 def test_migration_fills_existing_hubs_by_address_and_can_run_again(demo):
@@ -54,7 +55,7 @@ def test_driver_can_choose_many_listed_regions_once_each(demo):
     add = "INSERT INTO driver_preferred_regions(driver_id,region_code) VALUES ('A',%s)"
     execute(add, "41460")
     execute(add, "41590")
-    assert DriverPreferredRegion.objects.filter(driver_id="A").count() == 2
+    assert DriverPreferredRegion.objects.filter(driver_id="A").count() == 3
     for wrong in ("41460", "99999"):  # 이미 고른 지역, 목록에 없는 지역
         with pytest.raises(IntegrityError), transaction.atomic():
             execute(add, wrong)
@@ -84,7 +85,7 @@ def test_region_list_hides_unused(login, demo):
 def test_driver_replaces_own_regions(login, demo):
     a, d3 = login("a"), login("d3")
     before = chosen(d3.get(MINE))
-    assert chosen(a.get(MINE)) == []
+    assert chosen(a.get(MINE)) == ["11000"]
     assert chosen(a.put(MINE, {"region_codes": ["26000", "41460", "26000"]})) == ["41460", "26000"]
     kept = DriverPreferredRegion.objects.get(driver_id="A", region_id="26000").created_at
     assert chosen(a.put(MINE, {"region_codes": ["26000", "11000"]})) == ["11000", "26000"]
@@ -127,3 +128,28 @@ def test_two_saves_at_once_do_not_mix(login, demo):
         login("a").put(MINE, {"region_codes": []})
         assert [r.status_code for r in race([(Save(codes), MINE) for codes in lists])] == [200, 200]
         assert set(chosen(login("a").get(MINE))) in [set(codes) for codes in lists]
+
+
+@pytest.mark.parametrize(("regions", "expected"), [
+    (["30000", "26000"], [True, True, "10", 77.3, "A"]),
+    (["30000"], [True, False, "7.5", 74.8, "A"]),
+    (["26000"], [False, True, "7.5", 74.8, "A"]),
+    ([], [None, None, "5", 72.3, "A"]),
+    (["11000"], [False, False, "0", 67.3, "B"]),
+])
+def test_chosen_regions_change_the_score_but_never_block(login, demo, scalar, regions, expected):
+    """1042(대전 → 부산, 11시)에서 기사 A의 점수. 명현 님이 확인한 값과 같아야 한다(#43)."""
+    assert login("a").put(MINE, {"region_codes": regions}).status_code == 200
+    found = login("shipper").post("/api/requests/1042/matchings/", {
+        "expected_revision": 1, "submission_id": "region", "pickup_at": at(demo, 11).isoformat()})
+    assert found.status_code == 200, found.data
+    row = scalar("""SELECT json_build_array(prefers_origin,prefers_destination,score_parts->>'preference',model_score,grade,eligible)
+                    FROM match_candidates JOIN match_runs USING(run_id) WHERE request_id='1042' AND driver_id='A'""")
+    assert (row[:2], float(row[2]), row[3:]) == (expected[:2], float(expected[2]), [*expected[3:], True])
+    assert scalar("SELECT model_version FROM match_runs WHERE request_id='1042'") == "score-v1.2"
+
+
+def test_unknown_hub_region_is_treated_as_not_chosen(login, demo, scalar):
+    execute("UPDATE hubs SET region_code=NULL WHERE hub_id='DJ'")
+    assert login("shipper").post("/api/requests/1042/matchings/", {"expected_revision": 1, "submission_id": "r"}).status_code == 200
+    assert scalar("SELECT count(*) FROM match_candidates WHERE prefers_origin IS NOT NULL OR prefers_destination IS NOT NULL") == 0

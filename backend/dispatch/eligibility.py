@@ -11,7 +11,7 @@ from django.db.models import Q
 
 from model.initial_load import load_reasons
 
-from .models import Availability, CargoItem, Trip
+from .models import Availability, CargoItem, DriverPreferredRegion, Trip
 
 REASONS = {
     "NOT_APPROVED": "승인된 기사만 콜을 받을 수 있습니다.",
@@ -71,6 +71,21 @@ def cargo_sizes(revisions):
     for request_id, revision, *size in items.values_list("request_id", "revision", "length_m", "width_m", "height_m"):
         sizes.setdefault((request_id, revision), []).append(size)
     return sizes
+
+
+def region_preferences(driver_ids, revision):
+    """기사마다 (상차지 선호, 하차지 선호). 콜을 막지 않고 추천 점수에만 쓴다(#43).
+
+    선호 지역을 등록하지 않았거나 거점의 지역을 모르면 비교할 수 없어 둘 다 None이다.
+    """
+    ends = revision.origin_hub.region_id, revision.destination_hub.region_id
+    chosen = {}
+    for driver_id, region_id in DriverPreferredRegion.objects.filter(driver_id__in=driver_ids).values_list("driver_id", "region_id"):
+        chosen.setdefault(driver_id, set()).add(region_id)
+    known = None not in ends
+    return {
+        key: tuple(end in chosen[key] for end in ends) if known and key in chosen else (None, None) for key in driver_ids
+    }
 
 
 def bay_size(vehicle):

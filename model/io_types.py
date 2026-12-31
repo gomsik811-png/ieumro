@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import (
     AfterValidator, AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field,
-    model_validator,
+    MISSING, model_validator,
 )
 
 from .initial_load import DEFAULT_FILL_RATE
@@ -107,6 +107,8 @@ class Availability(Record):
     available_to: Time
     deadhead_km: Distance | None
     approach_min: Minutes | None
+    # 생략은 기존 점수식, 명시한 null은 지역 선호 미설정이다. 생략한 필드는 출력하지 않는다.
+    prefers_origin: bool | None | MISSING = MISSING
     prefers_destination: bool | None
     driver_state: State
     has_overlap: bool | None
@@ -116,6 +118,8 @@ class Availability(Record):
 
     @model_validator(mode="after")
     def check_schedule(self):
+        if self.prefers_origin is not MISSING and (self.prefers_origin is None) != (self.prefers_destination is None):
+            raise RuleViolation("상·하차지 선호는 둘 다 참·거짓이거나 둘 다 null이어야 함")
         if self.available_from >= self.available_to:
             raise RuleViolation("근무 종료는 시작보다 늦어야 함")
         if self.driver_state != "DRIVING" and self.current_unload_at is not None:
@@ -151,11 +155,16 @@ class Evaluation(Record):
                 raise RuleViolation("선택한 상차 시각 일치와 확정 운임 필요")
         if any(c.data_mode != self.data_mode for c in self.candidates):
             raise RuleViolation("DEMO와 REAL을 섞을 수 없음")
+        if len({c.prefers_origin is MISSING for c in self.candidates}) > 1:
+            raise RuleViolation("같은 평가에서 상차지 선호 필드의 제공과 생략을 섞을 수 없음")
         if len({c.availability_id for c in self.candidates}) != len(self.candidates):
             raise RuleViolation("중복된 가용 시간 ID")
         drivers, vehicles = {}, {}
         for c in self.candidates:
             driver = (c.accepting_calls, c.driver_state, c.current_unload_at, c.next_pickup_at)
+            if c.prefers_origin is not MISSING:
+                # 기사 단위로 등록한 지역은 같은 요청의 근무 시간대마다 달라질 수 없다.
+                driver += (c.prefers_origin, c.prefers_destination)
             vehicle = (c.vehicle_type, c.capacity_kg, c.capacity_volume_m3, c.cargo_bay_m, c.volume_fill_rate)
             if drivers.setdefault(c.driver_id, driver) != driver:
                 raise RuleViolation("같은 시점의 기사 상태가 서로 다름")
@@ -173,7 +182,7 @@ class Run(Record):
     match_mode: Literal["INITIAL"]
     data_mode: Mode
     policy: Literal["SCORE", "DISTANCE"]
-    model_version: Literal["score-v1.1"] | None
+    model_version: Literal["score-v1.1", "score-v1.2"] | None
     fallback_reason: Literal["SCORE_UNAVAILABLE"] | None
     max_deadhead_km: Literal[30]
     eligible_count: Annotated[int, Field(ge=0)]
@@ -210,6 +219,7 @@ class Candidate(Record):
     approach_min: Minutes | None
     remaining_min: int
     load_ratio: float | None
+    prefers_origin: bool | None | MISSING = MISSING
     prefers_destination: bool | None
     feature_snapshot: Snapshot
     score: Annotated[float, Field(ge=0, le=100)] | None

@@ -18,11 +18,15 @@ def execute(sql):
 
 @pytest.mark.parametrize("value", [True, False, None])
 def test_direct_call_keeps_preference_at_evaluation(login, scalar, value):
-    literal = "NULL" if value is None else str(value)
-    execute(f"UPDATE driver_availability SET prefers_destination={literal} WHERE driver_id='D3'")
+    region = {True: "41590", False: "11000"}.get(value)
+    execute("DELETE FROM driver_preferred_regions WHERE driver_id='D3'")
+    if region:
+        execute(f"INSERT INTO driver_preferred_regions(driver_id,region_code) VALUES ('D3','{region}')")
     assert login("d3").post(ACCEPT).status_code == 201
-    # 수락한 뒤 근무의 선호를 바꿔도 평가 기록은 그대로다.
-    execute("UPDATE driver_availability SET prefers_destination=NOT coalesce(prefers_destination,false) WHERE driver_id='D3'")
+    # 수락한 뒤 선호 지역을 바꿔도 평가 기록은 그대로다.
+    execute("DELETE FROM driver_preferred_regions WHERE driver_id='D3'")
+    execute(f"INSERT INTO driver_preferred_regions(driver_id,region_code) VALUES ('D3','{'11000' if value else '41590'}')")
+    assert scalar(f"SELECT prefers_origin {CANDIDATE}") is (None if value is None else False)
     assert scalar(f"SELECT prefers_destination {CANDIDATE}") is value
     assert scalar("SELECT prefers_destination FROM offer_training_examples WHERE driver_id='D3'") is value
 

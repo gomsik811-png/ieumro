@@ -87,7 +87,7 @@ def test_same_choice_at_preview_and_publish_no_private_data(login, demo, scalar)
     assert scalar("SELECT count(*) FROM match_runs WHERE request_id='1042'") == 1
     winner = scalar("""SELECT json_build_array(driver_id,grade,model_score,feature_snapshot->'ranking')
                        FROM match_candidates WHERE rank=1""")
-    assert winner[:3] == ["B", "A", 91.5]
+    assert winner[:3] == ["B", "A", 89.0]
     assert winner[3]["score"] == slots[2]["ranking"]["score"]
     assert winner[3]["source"] == "MODEL" and winner[3]["route_km"] == 260
     assert scalar("SELECT extract(epoch FROM max(open_at)-min(open_at)) FROM offers") == 60
@@ -96,8 +96,8 @@ def test_same_choice_at_preview_and_publish_no_private_data(login, demo, scalar)
 def test_reorder_only_inside_grade_in_actual_db(login, demo, scalar):
     # 첫 순위가 뒤바뀌어도 둘 다 같은 시각에 열리고 점수 내역은 그대로 저장돼야 한다.
     # 기사 A에게 하차 후 60분 여유와 부산 선호를 준다. 두 기사 모두 A등급이다.
-    sql("""UPDATE driver_availability SET prefers_destination=TRUE,
-           available_to=available_to + interval '50 minutes' WHERE driver_id='A'""")
+    sql("UPDATE driver_preferred_regions SET region_code='26000' WHERE driver_id='A'")
+    sql("UPDATE driver_availability SET available_to=available_to + interval '50 minutes' WHERE driver_id='A'")
     client = login("shipper")
     assert client.get(SLOTS).data["slots"][2]["ranking"]["score"] == 58.4917
     assert find(client, pickup_at=at(demo, 11).isoformat()).status_code == 200
@@ -105,7 +105,7 @@ def test_reorder_only_inside_grade_in_actual_db(login, demo, scalar):
     assert scalar("SELECT count(DISTINCT open_at) FROM offers") == 1
     assert scalar("""SELECT json_agg(json_build_array(grade,model_score,feature_snapshot->'ranking'->'score')
                      ORDER BY rank) FROM match_candidates WHERE eligible""") == [
-        ["A", 85.7, 58.4917], ["A", 91.5, 51.4619]
+        ["A", 83.2, 58.4917], ["A", 89.0, 51.4619]
     ]
     assert scalar("SELECT feature_snapshot->'ranking'->>'baseline_rank' FROM match_candidates WHERE rank=1") == "2"
 
@@ -121,7 +121,7 @@ def test_public_offers_reorder_by_fare_without_exposing_index(login, demo):
 
 
 def test_bundle_fallback_when_a_feature_is_missing(login, demo, scalar):
-    sql("UPDATE driver_availability SET prefers_destination=NULL WHERE driver_id='B'")
+    sql("DELETE FROM driver_preferred_regions WHERE driver_id='B'")
     client = login("shipper")
     slots = client.get(SLOTS).data["slots"]
     assert slots[1]["ranking"]["source"] == "MODEL"
@@ -143,4 +143,4 @@ def test_unavailable_model_keeps_the_same_eligible_drivers(login, settings, monk
     slots = login("shipper").get(SLOTS).data["slots"]
     assert [s["eligible_count"] for s in slots] == [0, 1, 2]
     assert [s["ranking"]["source"] for s in slots[1:]] == ["SCORE", "SCORE"]
-    assert slots[2]["ranking"]["score"] == 91.5
+    assert slots[2]["ranking"]["score"] == 89.0
