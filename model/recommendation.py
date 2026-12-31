@@ -9,6 +9,7 @@ from pydantic import ValidationError
 from . import scoring
 from .cargo_vehicle import vehicle_type_matches
 from .initial_load import load_reasons
+from .timeline import constraints
 from .io_types import Availability, Candidate, Evaluation, Result, RuleViolation, Run, Snapshot
 
 
@@ -47,37 +48,16 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
     if c.deadhead_km is not None and c.deadhead_km > 30:
         reasons.append("DISTANCE_LIMIT")
 
-    missing = (
-        c.deadhead_km is None or c.approach_min is None or c.has_overlap is None
-        or (c.driver_state == "DRIVING" and c.current_unload_at is None)
+    timing = constraints(
+        now=batch.evaluated_at, pickup=batch.pickup_at, finish=finish,
+        available_from=c.available_from, available_to=c.available_to,
+        deadline=r.delivery_deadline_at, deadhead_km=c.deadhead_km,
+        approach_min=c.approach_min, has_overlap=c.has_overlap, driver_state=c.driver_state,
+        current_unload_at=c.current_unload_at, next_pickup_at=c.next_pickup_at,
+        transfer_min=c.transfer_min, schedule_resolved=c.schedule_resolved,
     )
-    # 운송 중이면 접근 출발점은 마지막 하차지다. 이동 분은 서버가 그 지점에서 산출한다.
-    ready = max(batch.evaluated_at, c.available_from, c.current_unload_at or c.available_from)
-    if c.approach_min is not None and ready + timedelta(minutes=c.approach_min) > batch.pickup_at:
-        reasons.append("TOO_EARLY")
-
-    remaining = _minutes(c.available_to - finish)
-    if not -(2**31) <= remaining < 2**31:
-        raise OverflowError
-    limit = min(c.available_to, r.delivery_deadline_at or c.available_to)
-    if finish > limit:
-        reasons.append("TOO_LATE")
-
-    # 다음 상차까지의 이동 분을 모르면 예약 운행에 끼워 넣지 않는다.
-    slack = _minutes(limit - finish)
-    overlap = c.has_overlap
-    if c.driver_state == "RESERVED" or c.next_pickup_at is not None:
-        if c.next_pickup_at is None or c.transfer_min is None:
-            missing = True
-            slack = None
-        else:
-            depart = c.next_pickup_at - timedelta(minutes=c.transfer_min)
-            overlap = overlap or finish > depart
-            slack = min(slack, _minutes(depart - finish))
-    if overlap:
-        reasons.append("OVERLAP")
-    if missing and "MISSING_DATA" not in reasons:
-        reasons.append("MISSING_DATA")
+    reasons.extend(code for code in timing.reasons if code not in reasons)
+    remaining, slack = timing.remaining_min, timing.slack_min
 
     ratio = (Decimal(r.weight_kg) / c.capacity_kg).quantize(
         Decimal("0.000001"), rounding=ROUND_HALF_UP

@@ -6,6 +6,7 @@ import pytest
 from django.db import DatabaseError, connection
 
 from dispatch import recommend, services
+from model.schedule import snapshot_lookup
 from dispatch.models import Driver
 
 from .test_api import login_as, signup
@@ -109,7 +110,8 @@ def test_reserved_driver_with_unknown_transfer_is_missing_data(login, demo):
     assign(cold(shipper, demo, preferred_at=evening, latest_at=evening, dispatch_mode="DIRECT"), "B")
     assert [n for n, _ in counts(shipper, "1042")] == [0, 1, 1]
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
-    shifts, _ = recommend.shifts_for(revision, services.db_now())
+    now = services.db_now()
+    shifts = snapshot_lookup(*recommend.shifts_for(revision, now), now=now)(at(demo, 11), at(demo, 15))
     b = next(x for x in shifts if x["driver_id"] == "B")
     assert (b["driver_state"], when(b["next_pickup_at"]), b["transfer_min"]) == ("RESERVED", at(demo, 19), None)
 
@@ -123,7 +125,8 @@ def test_reserved_driver_whose_next_pickup_is_the_same_place(login, demo):
     assign(next_id, "B")
     revision = services.current_revision(recommend.RequestRevision.objects.get(pk=("1042", 1)).request)
     revision.destination_hub_id = "DJ"  # 다음 예약의 상차지
-    shifts, _ = recommend.shifts_for(revision, services.db_now())
+    now = services.db_now()
+    shifts = snapshot_lookup(*recommend.shifts_for(revision, now), now=now)(at(demo, 11), at(demo, 15))
     assert next(x for x in shifts if x["driver_id"] == "B")["transfer_min"] == 0
 
 
@@ -134,7 +137,9 @@ def test_driving_driver_uses_the_last_unloading_place(login, demo):
     now = services.db_now()
 
     def shift_a(at_time):
-        return next(x for x in recommend.shifts_for(revision, at_time)[0] if x["driver_id"] == "A")
+        shifts = snapshot_lookup(*recommend.shifts_for(revision, at_time), now=at_time)(
+            at(demo, 16), at(demo, 20))
+        return next(x for x in shifts if x["driver_id"] == "A")
 
     a = shift_a(now)
     assert (a["driver_state"], when(a["current_unload_at"])) == ("DRIVING", at(demo, 15))

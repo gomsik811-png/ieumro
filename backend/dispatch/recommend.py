@@ -5,7 +5,6 @@
 """
 
 import logging
-from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
 
@@ -18,11 +17,11 @@ from model.schedule import snapshot_lookup
 from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
-from . import model_fares
+from . import initial_schedule, model_fares
 from .eligibility import bay_size, cargo_category_codes, cargo_sizes
 from .errors import Conflict
 from .lanes import LANES
-from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
+from .models import Availability, Request, RequestRevision, Trip
 from .services import db_now, new_id
 
 log = logging.getLogger(__name__)
@@ -76,49 +75,6 @@ def request_payload(revision, draft_cargo=None):
     }
 
 
-def _driver_plans(driver_ids, now):
-    """기사마다 지금 상태, 진행 중인 운행의 하차 시각과 장소, 다음 예약의 상차 시각과 장소."""
-    trips = list(Trip.objects.filter(driver_id__in=driver_ids).exclude(status="COMPLETED"))
-    loaded = set(
-        TransportEvent.objects.filter(assignment__trip__in=trips, event_type="LOADED").values_list(
-            "assignment__trip_id", flat=True
-        )
-    )
-    orders = defaultdict(list)
-    rows = (
-        Assignment.objects.filter(trip__in=trips)
-        .annotate(
-            pickup_at=F("request__revisions__selected_pickup_at"),
-            origin=F("request__revisions__origin_hub_id"),
-            destination=F("request__revisions__destination_hub_id"),
-        )
-        .filter(request__revisions__revision=F("request_revision"))
-    )
-    for row in rows:
-        orders[row.trip_id].append(row)
-
-    plans = {}
-    for driver_id in driver_ids:
-        mine = [t for t in trips if t.driver_id == driver_id and orders[t.trip_id]]
-        # 화면의 기사 상태(v_driver_status)와 같은 기준: 상차했거나 운송을 시작했으면 운송 중
-        driving = [t for t in mine if t.status == "IN_TRANSIT" or t.trip_id in loaded]
-        planned = [t for t in mine if t not in driving]
-        plan = {"state": "EMPTY", "unload_at": None, "unload_hub": None, "next_at": None, "next_hub": None}
-        if planned:
-            first = min((o for t in planned for o in orders[t.trip_id]), key=lambda o: o.pickup_at)
-            plan.update(state="RESERVED", next_at=first.pickup_at, next_hub=first.origin)
-        if driving:
-            last = max((o for t in driving for o in orders[t.trip_id]), key=lambda o: o.reserved_to)
-            # 예정 시각을 넘겨 아직 운송 중이면 언제 끝날지 알 수 없다.
-            plan.update(
-                state="DRIVING",
-                unload_at=last.reserved_to if last.reserved_to >= now else None,
-                unload_hub=last.destination,
-            )
-        plans[driver_id] = plan
-    return plans
-
-
 def shifts_for(revision, now):
     """승인된 기사의 근무 목록(has_overlap 제외)과, 그 기사·차량의 예약된 시간."""
     rows = list(
@@ -126,17 +82,10 @@ def shifts_for(revision, now):
         .filter(driver__approval_status="APPROVED", data_mode=revision.request.data_mode, available_to__gt=now)
         .order_by("availability_id")
     )
-    plans = _driver_plans({a.driver_id for a in rows}, now)
     shifts = []
     for a in rows:
-        plan = plans[a.driver_id]
         bay = bay_size(a.vehicle)
         deadhead_km, approach_min = _number(a.deadhead_km), a.approach_min
-        if plan["state"] == "DRIVING":
-            # 등록한 거리는 지금 위치 기준이라 쓸 수 없다. 마지막 하차지에서 다시 구한다.
-            km, minutes = travel(plan["unload_hub"], revision.origin_hub_id)
-            deadhead_km, approach_min = _number(km), minutes
-        transfer = travel(revision.destination_hub_id, plan["next_hub"])[1] if plan["next_at"] else None
         shifts.append(
             {
                 "driver_id": a.driver_id,
@@ -157,21 +106,19 @@ def shifts_for(revision, now):
                 "deadhead_km": deadhead_km,
                 "approach_min": approach_min,
                 "prefers_destination": a.prefers_destination,
-                "driver_state": plan["state"],
-                "current_unload_at": _time(plan["unload_at"]),
-                "next_pickup_at": _time(plan["next_at"]),
-                "transfer_min": transfer,
+                "driver_state": "EMPTY",
+                "current_unload_at": None,
+                "next_pickup_at": None,
+                "transfer_min": None,
             }
         )
     # 일찍 끝난 운행도 예약 시간이 남아 있으면 겹침으로 본다. SQL의 offer_overlaps()와 같다.
     reserved = Trip.objects.filter(
         Q(driver_id__in=[a.driver_id for a in rows]) | Q(vehicle_id__in=[a.vehicle_id for a in rows]),
-        reserved_to__gt=now,
-    ).values("driver_id", "vehicle_id", "reserved_from", "reserved_to")
-    reservations = [
-        {**r, "reserved_from": _time(r["reserved_from"]), "reserved_to": _time(r["reserved_to"])} for r in reserved
-    ]
-    return shifts, reservations
+        Q(reserved_to__gt=now) | ~Q(status="COMPLETED"),
+        data_mode=revision.request.data_mode,
+    )
+    return shifts, initial_schedule.read_reservations(revision, list(reserved), now)
 
 
 def _preview(request_id, shipper):
@@ -199,7 +146,7 @@ def _slot_results(revision, now, driver_ranking, *, draft_cargo=None):
             "evaluated_at": _time(now),
             "request": request_payload(revision, draft_cargo),
         },
-        snapshot_lookup(*shifts_for(revision, now)),
+        snapshot_lookup(*shifts_for(revision, now), now=now),
         route_km=revision.route_km,
         driver_ranking=driver_ranking,
     )

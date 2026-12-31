@@ -11,7 +11,10 @@ from django.db.models import Q
 
 from model.cargo_vehicle import vehicle_type_matches
 from model.initial_load import load_reasons
+from model.schedule import slot_fields
+from model.timeline import constraints
 
+from . import initial_schedule
 from .models import Availability, CargoItem, Trip
 
 REASONS = {
@@ -34,6 +37,8 @@ class Result:
     availability: Availability | None
     reasons: list[str] = field(default_factory=list)
     remaining_min: int | None = None
+    approach_min: int | None = None
+    deadhead_km: float | None = None
 
     @property
     def ok(self):
@@ -46,11 +51,11 @@ class Result:
             return None
         pickup = revision.selected_pickup_at
         return {
-            "depart_at": None if a.approach_min is None else pickup - timedelta(minutes=a.approach_min),
+            "depart_at": None if self.approach_min is None else pickup - timedelta(minutes=self.approach_min),
             "expected_unload_at": revision.expected_unload_at,
             "work_ends_at": a.available_to,
             "remaining_min": self.remaining_min,
-            "deadhead_km": a.deadhead_km,
+            "deadhead_km": self.deadhead_km,
             "capacity_kg": a.vehicle.capacity_kg,
         }
 
@@ -105,7 +110,8 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None, *, cate
     if categories is None:
         categories = cargo_category_codes([revision])
     codes = categories.get((revision.request_id, revision.revision), [])
-    results = [_check_one(revision, driver, a, now, trips, cargo, codes)
+    records = initial_schedule.typed_records(initial_schedule.read_reservations(revision, trips, now))
+    results = [_check_one(revision, driver, a, now, records, cargo, codes)
                for a in availabilities if a.available_to > now]
     if not results:
         return Result(None, ["MISSING_DATA"])
@@ -118,13 +124,13 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None, *, cate
             not (r.availability.available_from < finish and pickup < r.availability.available_to),
             len(r.reasons),
             "ROUTE" in r.reasons,
-            far if r.availability.deadhead_km is None else r.availability.deadhead_km,
+            far if r.deadhead_km is None else r.deadhead_km,
             r.availability.availability_id,
         ),
     )
 
 
-def _check_one(revision, driver, a, now, trips, cargo, codes=()):
+def _check_one(revision, driver, a, now, records, cargo, codes=()):
     reasons = []
     vehicle = a.vehicle
     pickup = revision.selected_pickup_at
@@ -143,21 +149,18 @@ def _check_one(revision, driver, a, now, trips, cargo, codes=()):
         capacity_kg=vehicle.capacity_kg, capacity_volume_m3=vehicle.capacity_volume_m3,
         cargo_bay_m=bay_size(vehicle), fill_rate=settings.VOLUME_FILL_RATE,
     ))
-    if (a.deadhead_km is None or a.approach_min is None) and "MISSING_DATA" not in reasons:
-        reasons.append("MISSING_DATA")
-    if a.deadhead_km is not None and a.approach_min is not None:
-        if a.deadhead_km > settings.MAX_DEADHEAD_KM:
-            reasons.append("DISTANCE_LIMIT")
-        if max(a.available_from, now) + timedelta(minutes=a.approach_min) > pickup:
-            reasons.append("TOO_EARLY")
-    limit = min(filter(None, (a.available_to, revision.delivery_deadline_at)))
-    if finish > limit:
-        reasons.append("TOO_LATE")
-    start = pickup - timedelta(minutes=a.approach_min or 0)
-    if any(
-        t.reserved_from < finish and start < t.reserved_to
-        for t in trips
-        if t.driver_id == driver.driver_id or t.vehicle_id == a.vehicle_id
-    ):
-        reasons.append("OVERLAP")
-    return Result(a, reasons, int((a.available_to - finish).total_seconds() // 60))
+    fields = slot_fields(
+        {"driver_id": driver.driver_id, "vehicle_id": a.vehicle_id,
+         "deadhead_km": None if a.deadhead_km is None else float(a.deadhead_km),
+         "approach_min": a.approach_min},
+        records, pickup, finish, now,
+    )
+    if fields["deadhead_km"] is not None and fields["deadhead_km"] > settings.MAX_DEADHEAD_KM:
+        reasons.append("DISTANCE_LIMIT")
+    timing = constraints(
+        now=now, pickup=pickup, finish=finish, available_from=a.available_from,
+        available_to=a.available_to, deadline=revision.delivery_deadline_at,
+        **fields,
+    )
+    reasons.extend(code for code in timing.reasons if code not in reasons)
+    return Result(a, reasons, timing.remaining_min, fields["approach_min"], fields["deadhead_km"])

@@ -118,7 +118,8 @@ def lookup_for(request_id):
 
     def lookup(pickup, finish):
         revision = current_revision(Request.objects.get(pk=request_id))
-        return snapshot_lookup(*shifts_for(revision, now()))(pickup, finish)
+        moment = now()
+        return snapshot_lookup(*shifts_for(revision, moment), now=moment)(pickup, finish)
 
     return lookup
 

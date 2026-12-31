@@ -115,6 +115,7 @@ class Availability(Record):
     current_unload_at: Time | None
     next_pickup_at: Time | None
     transfer_min: Minutes | None
+    schedule_resolved: bool = False
 
     @model_validator(mode="after")
     def check_schedule(self):

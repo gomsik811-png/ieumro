@@ -210,7 +210,7 @@ def _accept_call(request_id, driver, legs):
     code = _one("SELECT result_code FROM respond_offer(%s, %s, 'ACCEPTED')", [offer_id, driver.driver_id])[0]
     if code != "ACCEPTED":
         raise Conflict(code, "지금은 수락할 수 없는 요청입니다.")
-    return _confirm(revision, driver, result.availability, offer_id, legs), True, None
+    return _confirm(revision, driver, result.availability, offer_id, legs, approach_min=result.approach_min), True, None
 
 
 def _save_evaluation(revision, driver, result, now):
@@ -234,8 +234,8 @@ def _save_evaluation(revision, driver, result, now):
         eligible=result.ok,
         reason_codes=result.reasons,
         rank=1 if result.ok else None,
-        deadhead_km=a and a.deadhead_km,
-        approach_min=a and a.approach_min,
+        deadhead_km=result.deadhead_km,
+        approach_min=result.approach_min,
         remaining_min=result.remaining_min,
         prefers_destination=a and a.prefers_destination,
         feature_snapshot={
@@ -249,7 +249,7 @@ def _save_evaluation(revision, driver, result, now):
     return run
 
 
-def _confirm(revision, driver, availability, offer_id, legs=None):
+def _confirm(revision, driver, availability, offer_id, legs=None, *, approach_min):
     """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다.
 
     legs는 (다음 거점, km, 분) 목록이다. 없으면 상차지에서 하차지로 바로 간다.
@@ -260,7 +260,7 @@ def _confirm(revision, driver, availability, offer_id, legs=None):
         trip_id=new_id("trip"),
         driver=driver,
         vehicle_id=availability.vehicle_id,
-        reserved_from=pickup - timedelta(minutes=availability.approach_min),
+        reserved_from=pickup - timedelta(minutes=approach_min),
         reserved_to=finish,
         data_mode=revision.request.data_mode,
     )
