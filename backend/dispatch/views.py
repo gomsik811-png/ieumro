@@ -858,7 +858,7 @@ def assignment_data(request, assignments):
         for trip_id in trip_progress.shared_trips(a.trip_id for a in assignments):
             next_id = trip_progress.next_request(trip_id)
             for assignment in assignments:
-                if assignment.trip_id == trip_id and next_id:
+                if assignment.trip_id == trip_id:
                     assignment.is_next = assignment.request_id == next_id
     return s.AssignmentSerializer(assignments, many=True).data
 
@@ -943,7 +943,7 @@ class AssignmentStatusView(APIView):
         request=s.StatusSerializer,
         responses={
             200: s.AssignmentSerializer,
-            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물"}),
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED"}),
         },
     )
     def post(self, request, assignment_id):
@@ -1053,7 +1053,7 @@ class ArriveView(APIView):
         summary="하차지 도착",
         description="받는 사람에게 인수 번호를 보냅니다. 다시 보내도 새 번호를 보내지 않습니다.",
         request=None,
-        responses={200: s.AssignmentSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물"})},
+        responses={200: s.AssignmentSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED"})},
     )
     def post(self, request, assignment_id):
         receipts.arrive(find_assignment(request, assignment_id))
@@ -1095,7 +1095,7 @@ class ReceiptCodeVerifyView(APIView):
             **errors({
                 400: "INVALID_INPUT",
                 404: "ASSIGNMENT_NOT_FOUND",
-                409: "NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED",
+                409: "NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED",
                 422: "CODE_MISMATCH. remaining_attempts를 함께 보낸다",
             }),
         },
@@ -1142,7 +1142,7 @@ class ReceiptExceptionDecideView(APIView):
             **errors({
                 400: "INVALID_INPUT",
                 404: "ASSIGNMENT_NOT_FOUND",
-                409: "NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED",
+                409: "NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED",
             }),
         },
     )

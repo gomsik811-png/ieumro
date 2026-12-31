@@ -60,11 +60,12 @@ def _validate_orders(orders):
             raise ProgressError("ROUTE_INCONSISTENT")
 
 
-def project_progress(*, trip_id, route_revision, stops, orders):
+def project_progress(*, trip_id, route_revision, stops, orders, recover_history=False):
     """확정된 stop_seq/action_seq 그대로 다음 작업을 고른다.
 
     빈 정차지(경유만 하는 곳)는 작업을 만들지 않는다.
-    과거 작업을 건너뛴 상태는 임의로 복구하지 않고 오류로 드러낸다.
+    검토된 과거 운행만 뒤에 진행된 이력을 인정하고, 가장 이른 미완료 작업부터 이어 간다.
+    복구 중에도 전체 정차지·작업 쌍·주문 상태와 새 작업의 순서는 똑같이 검사한다.
     화주에게 전달할 때에는 이 기사 전용 결과의 전체 구조를 사용하지 않는다.
     """
     if not trip_id or type(route_revision) is not int or route_revision < 1 or len(stops) < 2:
@@ -92,7 +93,7 @@ def project_progress(*, trip_id, route_revision, stops, orders):
             phase, operation = _phase(kind, orders[rid])
             # 다음 작업을 벗어난 상태 변경(이미 진행 또는 완료)은 경로와 모순이다.
             prior_pending = next_stop is not None or bool(pending)
-            if prior_pending and phase in ("ACTIVE", "DONE"):
+            if prior_pending and phase in ("ACTIVE", "DONE") and recover_history is not True:
                 raise ProgressError("ROUTE_INCONSISTENT")
             if phase == "DONE":
                 continue

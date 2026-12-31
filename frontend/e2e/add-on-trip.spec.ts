@@ -45,9 +45,28 @@ test('함께 실은 화물을 들르는 순서대로 싣고 내린다', async ({
     }
     await send(owner, 'PUT', `/requests/${request.request_id}/receiver/`, { receiver_name: '김인수', receiver_phone: '010-1234-5678' })
   }
+  // 판정 불가 응답만 모의한다. 새로고침부터는 다시 실제 서버의 확정 순서를 따른다.
+  const list = '**/api/assignments/'
+  await g.route(list, async (route) => {
+    const response = await route.fetch()
+    const rows = await response.json() as Trip[]
+    await route.fulfill({ response, json: rows.map((row) => ({ ...row, is_next: false })) })
+  })
   await g.goto('/driver/trip')
+  const retry = g.getByRole('button', { name: '순서 다시 확인' })
+  await expect(retry).toBeVisible()
+  await expect(g.getByRole('button', { name: /상차 완료|먼저 처리/ })).toHaveCount(0)
+  await g.screenshot({ path: test.info().outputPath('order-hold.png'), animations: 'disabled' })
+  await g.unroute(list)
+  await retry.click()
+  await expect(retry).toHaveCount(0)
   const waiting = (id: string) => g.getByRole('group', { name: `요청 ${id}` })
   const start = g.getByRole('button', { name: '상차 완료하고 출발' })
+
+  await expect(start).toBeVisible()
+  await expect(g.getByText(/현재 위치를 화주에게 보여 줍니다/)).toBeVisible()
+  await expect(g.getByText(/기존 제안을 확인하고/)).toHaveCount(0)
+  await g.screenshot({ path: test.info().outputPath('order-resumed.png'), animations: 'disabled' })
 
   // 서울 → 천안 → 대전에서 차례로 싣는다. 앞 화물을 내리지 않아도 다음 화물을 실을 수 있어야 한다.
   for (const [now, next] of [['1051', '1052'], ['1052', '1061'], ['1061', '1053']] as const) {

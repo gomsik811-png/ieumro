@@ -427,8 +427,6 @@ def change_status(assignment, status, lat=None, lon=None):
             Driver.objects.select_for_update(no_key=True).get(pk=assignment.driver_id)
             if location_consent(assignment.driver_id) is None:
                 lat = lon = None
-        # 혼적 수락도 운행을 잠그므로, 상차를 시작한 운행에 화물이 추가되지 않는다.
-        Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
     trip_progress.guard(assignment, status)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
     steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
