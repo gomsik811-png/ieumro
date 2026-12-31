@@ -13,7 +13,7 @@ describe('배차 보류 안내', () => {
   it.each([
     ['ROUTE', 'board'], ['DISTANCE_LIMIT', 'board'], ['OFF_DUTY', 'board'], ['MISSING_DATA', 'board'],
     ['TOO_EARLY', 'later'], ['OVERLAP', 'later'],
-    ['TOO_LATE', 'edit'], ['TYPE', 'edit'], ['CAPACITY', 'edit'],
+    ['TOO_LATE', 'edit'], ['TYPE', 'edit'], ['CAPACITY', 'edit'], ['CARGO_DIMENSIONS', 'edit'],
   ])('%s이면 %s부터 권한다', (code, first) => {
     const advice = holdAdvice(held([code]), NOW)
     expect(advice.actions[0]).toBe(first)
