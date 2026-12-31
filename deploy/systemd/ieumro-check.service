@@ -1,0 +1,17 @@
+# /etc/systemd/system/ieumro-check.service
+# 콜 작업자가 제때 일하는지 한 번 본다. 문제가 있으면 failed로 남는다. ieumro-check.timer가 1분마다 실행한다.
+[Unit]
+Description=Ieumro offer worker check
+After=postgresql.service
+
+[Service]
+Type=oneshot
+User=ieumro
+Group=ieumro
+WorkingDirectory=/srv/ieumro/backend
+ExecStart=/srv/ieumro/backend/.venv/bin/python manage.py check_offers --notify
+TimeoutStartSec=50
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

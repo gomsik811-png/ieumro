@@ -1,9 +1,9 @@
 # /etc/systemd/system/ieumro-web.service
-# 콜 작업자(ieumro-offers)도 이 서비스를 따라 함께 켜지고, 꺼지고, 재시작한다.
+# 콜 작업자(ieumro-offers)와 작업자 점검(ieumro-check.timer)도 이 서비스를 따라 함께 켜지고, 꺼지고, 재시작한다.
 [Unit]
 Description=Ieumro API (Gunicorn)
 After=network.target postgresql.service
-Wants=ieumro-offers.service
+Wants=ieumro-offers.service ieumro-check.timer
 
 [Service]
 Type=notify
