@@ -14,22 +14,16 @@ def _date(value):
     return value.isoformat() if value is not None else None
 
 
-def read_reservations(revision, trips, now):
-    """현재 경로 버전의 첫 상차·마지막 하차와 이동 시간을 보존한다.
-
-    시연의 순수 거점 구간은 LANES에 있는 값만 사용한다.
-    실제 모드/주소 입력은 기존 좌표 길찾기 어댑터를 거치고, 실패는 None이다.
-    """
-    trips = [t for t in trips if t.data_mode == revision.request.data_mode]
+def reservation_snapshot(revisions, trips, now):
+    """목록 한 번에 쓰는 예약·경유지·좌표를 일괄 조회한다. 행별 DB 조회를 금지한다."""
+    modes = {r.request.data_mode for r in revisions}
+    trips = [t for t in trips if t.data_mode in modes and (t.reserved_to > now or t.status != "COMPLETED")]
     if not trips:
-        return []
-    running = set(TransportEvent.objects.filter(
-        assignment__trip_id__in=[t.trip_id for t in trips], event_type="LOADED"
-    ).values_list("assignment__trip_id", flat=True))
-    trips = [t for t in trips if t.reserved_to > now or t.status != "COMPLETED"]
-    if not trips:
-        return []
+        return [], set(), {}, {}, {}
     ids = [t.trip_id for t in trips]
+    running = set(TransportEvent.objects.filter(
+        assignment__trip_id__in=ids, event_type="LOADED"
+    ).values_list("assignment__trip_id", flat=True))
 
     # Current route is authoritative (in mixed loading, request pickup_at can be obsolete).
     # Each FORM address is meaningful only for the corresponding pickup/dropoff action.
@@ -58,13 +52,8 @@ def read_reservations(revision, trips, now):
             return hub, (dlat, dlon)
         return hub, None
 
-    def requested(side):
-        address = getattr(revision, f"{side}_address")
-        return (getattr(revision, f"{side}_hub_id"),
-                (getattr(revision, f"{side}_lat"), getattr(revision, f"{side}_lon")) if address else None)
-
     first_last = {}
-    hubs = {revision.origin_hub_id, revision.destination_hub_id}
+    hubs = {hub for r in revisions for hub in (r.origin_hub_id, r.destination_hub_id)}
     for trip in trips:
         rows = stops.get(trip.trip_id, [])
         if not rows:
@@ -79,10 +68,27 @@ def read_reservations(revision, trips, now):
         hubs.update((first_place[0], last_place[0]))
 
     coordinates = {h.hub_id: (h.lat, h.lon) for h in Hub.objects.filter(pk__in=hubs)}
-    cache = {}
+    return trips, running, first_last, coordinates, {}
+
+
+def read_reservations(revision, trips, now, *, snapshot=None):
+    """요청 한 건의 앞·뒤 이동 시간을 계산한다. 최종 수락은 잠금 안에서 새로 조회한다.
+
+    시연의 순수 거점 구간은 LANES에 있는 값만 사용한다.
+    실제 모드/주소 입력은 기존 좌표 길찾기 어댑터를 거치고, 실패는 None이다.
+    """
+    if snapshot is None:
+        snapshot = reservation_snapshot([revision], trips, now)
+    trips, running, first_last, coordinates, cache = snapshot
+    trips = [t for t in trips if t.data_mode == revision.request.data_mode]
+
+    def requested(side):
+        address = getattr(revision, f"{side}_address")
+        return (getattr(revision, f"{side}_hub_id"),
+                (getattr(revision, f"{side}_lat"), getattr(revision, f"{side}_lon")) if address else None)
 
     def travel(start, end):
-        key = (start, end)
+        key = (revision.request.data_mode, start, end)
         if key not in cache:
             src, src_point = start
             dst, dst_point = end

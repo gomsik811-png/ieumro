@@ -98,7 +98,7 @@ def bay_size(vehicle):
     return None if None in size else size
 
 
-def check(revision, driver, now, sizes, availabilities=None, trips=None, *, categories=None):
+def check(revision, driver, now, sizes, availabilities=None, trips=None, *, categories=None, schedule_snapshot=None):
     """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다.
 
     받을 수 없으면 기사가 실제로 고칠 이유를 알려 준다. 끝난 일정은 비교하지 않고,
@@ -113,7 +113,9 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None, *, cate
     if categories is None:
         categories = cargo_category_codes([revision])
     codes = categories.get((revision.request_id, revision.revision), [])
-    records = initial_schedule.typed_records(initial_schedule.read_reservations(revision, trips, now))
+    records = initial_schedule.typed_records(initial_schedule.read_reservations(
+        revision, trips, now, snapshot=schedule_snapshot,
+    ))
     results = [_check_one(revision, driver, a, now, records, cargo, codes)
                for a in availabilities if a.available_to > now]
     if not results:

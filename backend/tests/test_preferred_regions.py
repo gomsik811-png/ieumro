@@ -33,7 +33,9 @@ def test_regions_survive_demo_reset_and_demo_values_are_filled(demo):
     assert all(hub.region.name == hub.area for hub in Hub.objects.select_related("region"))
     chosen = set(DriverPreferredRegion.objects.values_list("driver_id", "region_id"))
     assert ("D3", "41590") in chosen
-    assert "A" not in {driver for driver, _ in chosen}
+    # #72: 모든 시연 기사에 선호 지역을 등록한다. A는 두 거점 외 서울을 선호한다.
+    assert ("A", "11000") in chosen
+    assert {driver for driver, _ in chosen} == {"A", "B", "C", "D", "D1", "D3", "E", "F"}
 
 
 def test_migration_fills_existing_hubs_by_address_and_can_run_again(demo):
@@ -54,7 +56,7 @@ def test_driver_can_choose_many_listed_regions_once_each(demo):
     add = "INSERT INTO driver_preferred_regions(driver_id,region_code) VALUES ('A',%s)"
     execute(add, "41460")
     execute(add, "41590")
-    assert DriverPreferredRegion.objects.filter(driver_id="A").count() == 2
+    assert set(DriverPreferredRegion.objects.filter(driver_id="A").values_list("region_id", flat=True)) == {"11000", "41460", "41590"}
     for wrong in ("41460", "99999"):  # 이미 고른 지역, 목록에 없는 지역
         with pytest.raises(IntegrityError), transaction.atomic():
             execute(add, wrong)
@@ -84,7 +86,7 @@ def test_region_list_hides_unused(login, demo):
 def test_driver_replaces_own_regions(login, demo):
     a, d3 = login("a"), login("d3")
     before = chosen(d3.get(MINE))
-    assert chosen(a.get(MINE)) == []
+    assert chosen(a.get(MINE)) == ["11000"]
     assert chosen(a.put(MINE, {"region_codes": ["26000", "41460", "26000"]})) == ["41460", "26000"]
     kept = DriverPreferredRegion.objects.get(driver_id="A", region_id="26000").created_at
     assert chosen(a.put(MINE, {"region_codes": ["26000", "11000"]})) == ["11000", "26000"]

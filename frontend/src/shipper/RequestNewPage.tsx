@@ -144,7 +144,9 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
-  const failure = create.error instanceof ApiError ? create.error : null
+  // 이전 등록 오류는 그때 제출한 본문에만 적용한다. 조건 수정 후에는 오래된 오류를 숨긴다.
+  const currentFailure = create.variables && JSON.stringify({ ...create.variables, submission_id: undefined }) === JSON.stringify(toBody(form, categories)) ? create.error : null
+  const failure = currentFailure instanceof ApiError ? currentFailure : null
   // 서버 model/slots.py와 동일한 30분 간격(양 끝 포함)으로 먼저 확인한다.
   const slotCount = Math.floor((Date.parse(fromLocalInput(form.latest)) - Date.parse(fromLocalInput(form.preferred))) / (30 * 60_000)) + 1
   const wideWindow = form.mode === 'AUTO' && slotCount > 96
@@ -256,9 +258,9 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           <Input type="datetime-local" required min={form.preferred} {...field('latest')} />
         </Field>
         <Field label="차종" error={errorOf('required_type')}
-          hint={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD'
+          hint={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' && !errorOf('required_type')
             ? { id: 'chilled-cargo-hint', text: '냉장 식품은 냉장 차량을 선택해 주세요.' } : undefined}>
-          <NativeSelect aria-describedby={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' ? 'chilled-cargo-hint' : undefined}
+          <NativeSelect aria-describedby={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' && !errorOf('required_type') ? 'chilled-cargo-hint' : undefined}
             {...field('type')}><option value="DRY">일반</option><option value="COLD">냉장</option></NativeSelect>
         </Field>
         <Field label="중량(kg)" error={errorOf('weight_kg')}>
@@ -373,9 +375,9 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
           {form.mode === 'DIRECT' ? '직접 배차로 올립니다. 기사가 콜 목록에서 보고 수락합니다.' : '등록과 함께 최신 운행 조건으로 기사 찾기를 진행합니다.'}
         </p>
-        {create.error && (
+        {currentFailure && (
           <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] sm:col-span-2">
-            {create.error.message}
+            {currentFailure.message}
           </p>
         )}
         <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || wideWindow || Boolean(byAddress && route.data?.problem)}>

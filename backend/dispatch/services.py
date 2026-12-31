@@ -10,7 +10,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from . import eligibility, places
+from . import eligibility, initial_schedule, places
 from .errors import Conflict
 from .lanes import LANES, PATHS
 from .models import (
@@ -549,5 +549,7 @@ def list_calls(driver):
     )
     sizes = eligibility.cargo_sizes(revisions)
     categories = eligibility.cargo_category_codes(revisions)
-    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips, categories=categories))
+    schedule_snapshot = initial_schedule.reservation_snapshot(revisions, trips, now)
+    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips,
+                                  categories=categories, schedule_snapshot=schedule_snapshot))
             for r in revisions]

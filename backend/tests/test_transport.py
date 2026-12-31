@@ -70,13 +70,19 @@ def test_deadline_before_expected_unload_is_refused(login, demo):
 
 
 @pytest.fixture
-def shared_trip(login, demo):
-    """한 운행에 실은 화물 두 건. 혼적 수락이 아직 없어 따로 수락한 배차를 한 운행으로 옮긴다."""
+def shared_trip(login, demo, monkeypatch):
+    """한 운행에 실은 화물 두 건. 별개 수락을 한 운행으로 옮겨 인수 상태를 시험한다."""
+    from dispatch.initial_schedule import LANES
+    # 두 번째 화물은 첫 하차지에서 출발하도록 구성한다. 55km 공차 복귀로는 30km 제한을 넘는다.
+    # 이 시험에서만 귀환 운송 구간의 시연 거리·시간을 명시한다. 실제 도로 API의 응답은 아니다.
+    monkeypatch.setitem(LANES, ("HS", "YI"), (55, 80))
     d3, shipper = login("d3"), login("shipper")
     first = d3.post(ACCEPT).data
     with connection.cursor() as cursor:
-        cursor.execute("UPDATE driver_availability SET available_to=available_to+interval '6 hours' WHERE driver_id='D3'")
-    second = new_request(shipper, demo, preferred_at=at(demo, 13).isoformat(), latest_at=at(demo, 13).isoformat())
+        cursor.execute("UPDATE driver_availability SET origin_hub_id='HS', destination_hub_id='YI', "
+                       "available_to=available_to+interval '6 hours' WHERE driver_id='D3'")
+    second = new_request(shipper, demo, origin_hub_id="HS", destination_hub_id="YI",
+                         preferred_at=at(demo, 13).isoformat(), latest_at=at(demo, 13).isoformat())
     second = d3.post(f"/api/calls/{second.data['request_id']}/accept/")
     assert second.status_code == 201, second.data
     trip_id, moved = first["trip_id"], second.data["assignment_id"]
