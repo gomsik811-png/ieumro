@@ -29,10 +29,18 @@ def _estimates(candidates, route_km, fare_krw):
     scores = {}
     for item in candidates:
         snapshot = item["feature_snapshot"]
+        weight = snapshot.get("weight_kg")
+        capacity = snapshot.get("capacity_kg")
+        # 입력 계약은 양의 int4 중량이다. 과거/손상된 추론 특성이 들어와도
+        # 이미 검증한 후보의 기본 순서를 유지하고 적격성·공개 등급을 바꾸지 않는다.
+        if weight is None or capacity is None:
+            raise driver_model.DriverModelError("MISSING_FEATURE")
+        if any(type(n) is not int or not 0 < n <= 2_147_483_647 for n in (weight, capacity)):
+            raise driver_model.DriverModelError("OUT_OF_DOMAIN")
         value = driver_model.predict_driver(
-            distance_km=item["deadhead_km"], fee_per_km=rate, slack_min=snapshot["slack_min"],
-            load_ratio=snapshot["weight_kg"] / snapshot["capacity_kg"],
-            preference=item["prefers_destination"],
+            distance_km=item.get("deadhead_km"), fee_per_km=rate, slack_min=snapshot.get("slack_min"),
+            load_ratio=weight / capacity,
+            preference=item.get("prefers_destination"),
         )
         if type(value) not in (int, float) or not 0 <= value <= 100:
             raise driver_model.DriverModelError("MODEL_UNAVAILABLE")

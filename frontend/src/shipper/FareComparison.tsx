@@ -119,7 +119,7 @@ function ComparisonRows({ result, input, disabled, apply }: Actions & { result: 
       {scenarios.length === 1 && <p className="text-sm font-semibold">다른 금액을 추가하면 현재 운임과 비교할 수 있습니다.</p>}
       {current.slots.length === 0 ? <p>비교할 시간대가 없습니다.</p> : <>
         <p className="text-sm text-sub whitespace-pre-line">
-          운임별로 배차 조건을 충족하는 기사 수와 1순위 추천 지수를 표시합니다.{'\n'}추천 지수는 가상 기사 응답으로 학습한 모델의 점수입니다.{'\n'}증감은 같은 시각의 현재 운임을 기준으로 계산합니다.
+          운임별로 배차 조건을 충족하는 기사 수와 1순위 추천 지수를 표시합니다.{'\n'}추천 지수는 가상 기사 응답으로 학습한 모델의 점수입니다.{'\n'}증감은 같은 시각의 현재 운임을 기준으로 계산합니다.{'\n'}같은 등급의 기사에게는 동시에 콜을 공개하며, 지수는 실제 수락률이나 배차 성공률이 아닙니다.
           <span className="block">모델의 학습 범위 안에서는 모든 후보에 같은 운임이 반영돼 기사 순위는 대체로 유지되고 지수가 달라집니다.</span>
         </p>
         <ul className="grid gap-3">

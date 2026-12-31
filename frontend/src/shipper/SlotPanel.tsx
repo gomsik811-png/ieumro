@@ -51,7 +51,7 @@ export function SlotRows({ slots, choose, pausedPickup }: { slots: Slot[]; choos
   return (
     <>
       {modelUsed && <p className="text-sm text-sub whitespace-pre-line">
-        추천 지수는 가상 기사 응답으로 학습한 모델의 점수입니다.{'\n'}배차 조건을 통과한 기사를 같은 공개 등급 안에서 비교합니다.
+        추천 지수는 가상 기사 응답으로 학습한 모델의 점수입니다.{'\n'}배차 조건을 통과한 기사를 같은 공개 등급 안에서 비교합니다.{'\n'}같은 등급의 기사에게는 동시에 콜을 공개하며, 지수는 실제 수락률이나 배차 성공률이 아닙니다.
       </p>}
       <ul className="grid gap-2">
         {slots.map((slot) => (

@@ -67,6 +67,33 @@ class ServiceTests(unittest.TestCase):
                          ["SCORE"] * 3)
         self.assertNotIn("feature_snapshot", result["candidates"][-1])
 
+    def test_damaged_optional_model_features_fall_back_for_the_whole_batch(self):
+        changes = [
+            ("weight_kg", None), ("weight_kg", "800"), ("weight_kg", True),
+            ("weight_kg", -800), ("weight_kg", float("nan")),
+            ("capacity_kg", None), ("capacity_kg", 0), ("capacity_kg", -1000),
+            ("capacity_kg", True), ("capacity_kg", float("inf")),
+            ("capacity_kg", 10**500),
+            ("slack_min", None), ("slack_min", "60"),
+        ]
+        cases = [(key, value, False) for key, value in changes]
+        cases += [(key, None, True) for key in ("weight_kg", "capacity_kg", "slack_min")]
+        for key, value, remove in cases:
+            with self.subTest(key=key, value=value, remove=remove):
+                result = decision()
+                snapshot = result["candidates"][2]["feature_snapshot"]
+                if remove:
+                    snapshot.pop(key)
+                else:
+                    snapshot[key] = value
+                before = [(r["driver_id"], r.get("grade"), r["rank"], r["eligible"])
+                          for r in result["candidates"]]
+                self.assertEqual(rank(result)["source"], "SCORE")
+                self.assertEqual([(r["driver_id"], r.get("grade"), r["rank"], r["eligible"])
+                                  for r in result["candidates"]], before)
+                self.assertTrue(all(r["feature_snapshot"]["ranking"]["source"] == "SCORE"
+                                    for r in result["candidates"] if r["eligible"]))
+
     def test_current_grade_goes_first_even_if_later_grade_scores_higher(self):
         result = decision()
         with patch.object(driver_model, "predict_driver", side_effect=[1, 2, 99]):
