@@ -33,3 +33,241 @@
     outline-offset: 2px;
   }
 }
+
+/* 사용자 화면에만 적용하는 시각 효과.
+   표지판/노란 주요 버튼/빨간 오류의 정보 우선순위와 기존 박스 크기를 보존한다. */
+@layer components {
+  :root {
+    --ui-shadow-sm: 0 1px 2px rgb(20 43 37 / 5%), 0 3px 10px rgb(20 43 37 / 6%);
+    --ui-shadow-md: 0 2px 6px rgb(20 43 37 / 8%), 0 9px 24px rgb(20 43 37 / 9%);
+    --ui-shadow-ring: 0 0 0 1px rgb(20 43 37 / 7%);
+    --ui-transition: 160ms cubic-bezier(.2, .75, .25, 1);
+  }
+
+  /* 차분한 도로색 배경. 색 의미와 명암 대비를 유지한다. */
+  body {
+    background-image: radial-gradient(ellipse at top left, #edf5f0 0, transparent 55%),
+      linear-gradient(155deg, #e4e9e7 30%, #eef3f0 100%);
+    background-repeat: no-repeat;
+  }
+  .ui-shell {
+    background-image: linear-gradient(155deg, rgb(255 255 255 / 22%), transparent 33%),
+      radial-gradient(ellipse at 10% 0%, #f2f7f4 0, transparent 58%);
+  }
+  .ui-driver {
+    box-shadow: 0 14px 45px rgb(20 43 37 / 12%);
+  }
+  .ui-header {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 3px 12px rgb(20 43 37 / 6%);
+    background-image: linear-gradient(100deg, #f7fbf9, transparent 65%);
+  }
+  .ui-header::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-sign), #9dc2b0 55%, transparent);
+    pointer-events: none;
+  }
+  .ui-sidebar {
+    background-image: linear-gradient(165deg, #fbfdfc, transparent 45%);
+  }
+  .ui-shipper-content aside {
+    background-image: linear-gradient(162deg, #fbfdfc, transparent 40%);
+  }
+  .ui-main > div:first-child h1,
+  .ui-page-body > h1 {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+  }
+  .ui-main > div:first-child h1::before,
+  .ui-page-body > h1::before {
+    content: '';
+    display: block;
+    flex: 0 0 .23rem;
+    height: .84em;
+    border-radius: 99px;
+    background: var(--color-sign);
+  }
+  .ui-shell :where(input[type='checkbox']) {
+    accent-color: var(--color-sign);
+  }
+  .ui-list-item {
+    background-color: #fbfdfc;
+    box-shadow: var(--ui-shadow-ring);
+  }
+  .ui-footer,
+  .ui-nav {
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 -3px 16px rgb(20 43 37 / 6%);
+  }
+  .ui-auth .ui-brand {
+    box-shadow: 0 9px 26px rgb(0 76 56 / 18%);
+    background-image: radial-gradient(ellipse at 90% -20%, rgb(255 255 255 / 13%), transparent 65%),
+      linear-gradient(125deg, var(--color-sign), var(--color-sign-deep));
+  }
+  :is(.ui-shell, .ui-auth) :where(article, section, form, dl)[class*='rounded-'][class~='bg-white'],
+  .ui-order-card {
+    box-shadow: var(--ui-shadow-ring), var(--ui-shadow-sm);
+  }
+  .ui-route {
+    transition: box-shadow var(--ui-transition);
+  }
+  .ui-route-solid {
+    background-image: linear-gradient(130deg, rgb(255 255 255 / 8%), transparent 45%, rgb(0 0 0 / 8%));
+    box-shadow: 0 5px 15px rgb(0 76 56 / 13%);
+  }
+
+  /* 실제로 누르는 요소에만 조작 피드백을 부여한다. */
+  .ui-action,
+  .ui-control,
+  .ui-switch,
+  .ui-chip,
+  .ui-filter,
+  .ui-list-item,
+  .ui-nav a,
+  a.ui-order-card {
+    transition: color var(--ui-transition), background-color var(--ui-transition),
+      border-color var(--ui-transition), box-shadow var(--ui-transition), transform var(--ui-transition);
+  }
+  .ui-action-primary:not(:disabled):not([aria-disabled='true']) {
+    background-image: linear-gradient(rgb(255 255 255 / 18%), transparent 75%);
+    box-shadow: 0 2px 5px rgb(81 60 0 / 12%);
+  }
+  .ui-action:disabled,
+  .ui-action[aria-disabled='true'] {
+    background-image: none;
+    box-shadow: none;
+  }
+  .ui-action:not(:disabled):not([aria-disabled='true']):active,
+  .ui-switch:not(:disabled):active,
+  .ui-filter:active,
+  a.ui-order-card:active,
+  .ui-chip:not(:has(input:disabled)):active {
+    transform: scale(.985);
+  }
+  .ui-control:focus:not(:disabled) {
+    box-shadow: 0 0 0 3px rgb(23 88 156 / 13%);
+  }
+  .ui-control[aria-invalid='true']:focus {
+    box-shadow: 0 0 0 3px rgb(185 48 24 / 15%);
+  }
+  .ui-chip:has(input:checked) {
+    box-shadow: 0 2px 7px rgb(0 76 56 / 16%);
+  }
+  .ui-nav a[aria-current='page'] {
+    background-image: linear-gradient(to bottom, rgb(0 102 75 / 9%), transparent 75%);
+  }
+  .ui-list-item[aria-current='page'] {
+    box-shadow: var(--ui-shadow-sm);
+  }
+  .ui-filter[aria-pressed='true'] {
+    box-shadow: 0 2px 5px rgb(20 43 37 / 15%);
+  }
+  .ui-step[aria-current='step'] .ui-step-dot {
+    box-shadow: 0 0 0 4px rgb(255 201 38 / 24%);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .ui-action:not(:disabled):not([aria-disabled='true']):hover {
+      transform: translateY(-1px);
+      box-shadow: var(--ui-shadow-sm);
+    }
+    .ui-action:not(:disabled):not([aria-disabled='true']):active {
+      transform: scale(.985);
+    }
+    .ui-control:not(:disabled):hover:not(:focus) {
+      box-shadow: 0 0 0 1px rgb(0 102 75 / 17%);
+    }
+    .ui-chip:not(:has(input:disabled)):hover,
+    .ui-list-item:hover,
+    a.ui-order-card:hover {
+      box-shadow: var(--ui-shadow-ring), var(--ui-shadow-md);
+    }
+    .ui-nav a:hover:not([aria-current='page']),
+    .ui-filter:hover:not([aria-pressed='true']) {
+      background-color: #f0f5f2;
+    }
+  }
+
+  /* 짧은 진입 모션·확인창·로딩 상태. 자주 갱신되는 금액/시간에는 반복 모션을 넣지 않는다. */
+  .ui-auth > *,
+  .ui-page-body {
+    animation: ui-fade-up 260ms cubic-bezier(.2, .75, .25, 1) backwards;
+  }
+  .ui-auth > :nth-child(2) {
+    animation-delay: 65ms;
+  }
+  .ui-dialog {
+    box-shadow: 0 16px 48px rgb(20 43 37 / 25%);
+  }
+  .ui-dialog-overlay[data-state='open'] {
+    animation: ui-fade 160ms ease-out both;
+  }
+  .ui-dialog[data-state='open'] {
+    animation: ui-dialog-rise 220ms cubic-bezier(.2, .75, .25, 1) backwards;
+  }
+  @media (min-width: 1024px) {
+    .ui-dialog[data-state='open'] {
+      animation-name: ui-dialog-enter;
+    }
+  }
+  .ui-loading-row {
+    position: relative;
+    overflow: hidden;
+    box-shadow: var(--ui-shadow-ring);
+    background-image: linear-gradient(110deg, rgb(255 255 255 / 0%) 25%, #fff 50%, rgb(255 255 255 / 0%) 75%);
+    background-repeat: no-repeat;
+    background-size: 220% 100%;
+    animation: ui-loading-sweep 1.65s ease-in-out infinite;
+  }
+  .ui-loading-row:nth-child(2) { animation-delay: 100ms; }
+  .ui-loading-row:nth-child(3) { animation-delay: 200ms; }
+  :is(.ui-shell, .ui-auth) [role='alert'],
+  .ui-dialog [role='alert'] {
+    animation: ui-fade 180ms ease-out both;
+  }
+
+  @keyframes ui-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes ui-fade-up {
+    from { opacity: 0; translate: 0 8px; }
+    to { opacity: 1; translate: 0; }
+  }
+  @keyframes ui-dialog-rise {
+    from { opacity: 0; translate: 0 18px; }
+    to { opacity: 1; translate: 0; }
+  }
+  @keyframes ui-dialog-enter {
+    from { opacity: 0; scale: .985; }
+    to { opacity: 1; scale: 1; }
+  }
+  @keyframes ui-loading-sweep {
+    from { background-position: 130% 0; }
+    to { background-position: -90% 0; }
+  }
+
+  /* 운영 중 기사 조작을 방해하지 않도록 OS의 모션 감소 설정을 따른다. */
+  @media (prefers-reduced-motion: reduce) {
+    .ui-auth > *, .ui-page-body,
+    .ui-dialog-overlay[data-state='open'], .ui-dialog[data-state='open'],
+    .ui-loading-row, :is(.ui-shell, .ui-auth, .ui-dialog) [role='alert'] {
+      animation: none;
+    }
+    .ui-action, .ui-control, .ui-switch, .ui-switch i, .ui-switch i::after,
+    .ui-chip, .ui-filter, .ui-list-item, .ui-nav a, .ui-route, a.ui-order-card {
+      transition: none;
+      transform: none;
+    }
+    .ui-action:not(:disabled):not([aria-disabled='true']):is(:active, :hover),
+    .ui-switch:not(:disabled):active, .ui-filter:active, a.ui-order-card:active,
+    .ui-chip:not(:has(input:disabled)):active {
+      transform: none;
+    }
+  }
+}

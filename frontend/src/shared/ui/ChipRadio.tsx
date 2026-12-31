@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 /** 목록에서 하나 고르기. 고를 것이 적을 때 한눈에 보이도록 칩으로 늘어놓는다. */
 export function ChipRadio({
   label,
@@ -22,7 +23,7 @@ export function ChipRadio({
         {options.map((option) => (
           <label
             key={option.code}
-            className="relative inline-flex min-h-11 cursor-pointer items-center rounded-full border-[1.5px] border-[#8c9c95] bg-white px-4 text-[15px] font-medium has-checked:border-sign has-checked:bg-sign has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sign"
+            className="ui-chip relative inline-flex min-h-11 cursor-pointer items-center rounded-full border-[1.5px] border-[#8c9c95] bg-white px-4 text-[15px] font-medium has-checked:border-sign has-checked:bg-sign has-checked:text-white has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-sign"
           >
             <input
               type="radio"
@@ -37,7 +38,7 @@ export function ChipRadio({
           </label>
         ))}
       </div>
-      {error && <span id={errorId} role="alert" className="mt-1.5 block text-sm font-medium text-brake">{error}</span>}
+      {error && <span id={errorId} role="alert" className="mt-1.5 block text-sm font-medium text-brake whitespace-pre-line">{sentenceLines(error)}</span>}
     </fieldset>
   )
 }

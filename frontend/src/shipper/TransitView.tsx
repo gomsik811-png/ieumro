@@ -14,8 +14,8 @@ import { SettlementPanel } from './SettlementPanel'
 import { TransitMap } from './TransitMap'
 
 const TITLE: Record<string, string> = {
-  ASSIGNED: '두 사람이 서명했습니다. 상차를 기다립니다',
-  LOADED: '기사가 짐을 모두 실었습니다',
+  ASSIGNED: '화주와 기사 모두 서명했습니다. 상차를 기다립니다',
+  LOADED: '기사가 상차를 완료했습니다',
   IN_TRANSIT: '하차지로 이동하고 있습니다',
   COMPLETED: '운송을 마쳤습니다',
 }

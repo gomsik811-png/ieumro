@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useSyncExternalStore } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
@@ -67,7 +68,7 @@ export function useUpdateProfile() {
       call<Me>(api.PATCH('/api/driver/me/', { body })),
     onSuccess: async (me) => {
       client.setQueryData(keys.me, me)
-      toast.success('기본 정보를 고쳤습니다.')
+      toast.success('기본 정보를 수정했습니다.')
       await navigate('/driver/me')
     },
   })
@@ -78,7 +79,7 @@ export function useToggleCalling() {
   return useMutation({
     mutationFn: (accepting_calls: boolean) => call<Me>(api.PATCH('/api/driver/me/', { body: { accepting_calls } })),
     onSuccess: (me) => client.setQueryData(keys.me, me),
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'calls'),
   })
 }

@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import type { ReactNode } from 'react'
 import type { ShipperRequest } from '@/shared/api/types'
 import { dayClock, kg, vehicleType, won } from '@/shared/state/format'
@@ -32,7 +33,7 @@ export function RequestFrame({ request, step, title, children, side }: {
         </>
       }
     >
-      <h1 className="text-[22px] leading-snug font-bold tracking-tight lg:text-2xl">{title}</h1>
+      <h1 className="text-[22px] leading-snug font-bold tracking-tight whitespace-pre-line lg:text-2xl">{sentenceLines(title)}</h1>
       <RouteSign order={request} size="l" />
       <dl className="grid grid-cols-2 rounded-xl bg-white xl:grid-cols-4">
         {facts.map(([label, value]) => (
@@ -50,7 +51,7 @@ export function RequestFrame({ request, step, title, children, side }: {
 export function TwoColumns({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
     <div className="grid h-full xl:grid-cols-[1fr_360px]">
-      <main className="grid content-start gap-4 p-4 lg:p-6">{children}</main>
+      <main className="ui-page-body grid content-start gap-4 p-4 lg:p-6">{children}</main>
       <aside className="grid content-start gap-6 border-road-line bg-white px-5 py-6 max-xl:border-t xl:border-l">{side}</aside>
     </div>
   )

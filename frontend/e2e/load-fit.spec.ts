@@ -15,7 +15,7 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   const pickup = page.getByLabel('희망 상차 시각')
   const day = (await pickup.inputValue()).slice(0, 10)
   await pickup.fill(day + 'T11:00')
-  await page.getByLabel('늦어도 이때까지').fill(day + 'T11:00')
+  await page.getByLabel('최종 상차 허용 시각').fill(day + 'T11:00')
   await page.getByLabel('차종').selectOption('COLD')
   await page.getByLabel('중량(kg)').fill('800')
   await page.getByLabel('받는 사람', { exact: true }).fill('김인수')
@@ -51,7 +51,7 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   await expect(possible).toBeVisible()
   await volume.fill('4.8001')
   await check.click()
-  await expect(page.getByText(/중량이나 부피가 적재 한도를 넘습니다/)).toBeVisible()
+  await expect(page.getByText(/중량 또는 부피가 적재 한도를 초과합니다/)).toBeVisible()
   await capture('load-volume.png')
 
   // 부피로는 충분한 화물도 한 변이 길면 들어가지 않는다. 복사 후에도 이 조건이 남아야 한다.
@@ -61,7 +61,7 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   await page.getByLabel('높이(cm)').fill('50')
   await page.getByLabel('수량(개)').fill('2')
   await page.getByRole('button', { name: '자동 추천 요청 등록' }).click()
-  await expect(page.getByText('가장 많이 막힌 이유: 화물의 크기 또는 수량이 적재함에 맞지 않습니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('주요 배차 보류 사유: 화물의 크기 또는 수량이 적재함에 맞지 않습니다.', { exact: true })).toBeVisible()
   await expect(page.getByText(/단품이 맞으면 화물을 나눌 수 있습니다/)).toBeVisible()
   await page.getByRole('link', { name: '조건을 바꿔 새로 등록' }).click()
   await expect(mode).toHaveValue('DIMENSIONS')

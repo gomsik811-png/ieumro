@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useConnection } from '@/features/connection'
@@ -60,7 +61,7 @@ function ProfileForm({ me }: { me: Me }) {
         </Field>
         <Field
           label="연락처 (선택)"
-          hint={{ id: 'phone-hint', text: '앞으로 확정되는 배차의 계약서에 들어갑니다. 이미 만든 계약서는 바뀌지 않습니다.' }}
+          hint={{ id: 'phone-hint', text: '앞으로 발급되는 계약서에 연락처가 표시됩니다. 이미 발급된 계약서는 변경되지 않습니다.' }}
           error={errorOf('contact_phone')}
         >
           <Input
@@ -74,7 +75,7 @@ function ProfileForm({ me }: { me: Me }) {
             onChange={(event) => setPhone(event.target.value)}
           />
         </Field>
-        {failure && failure.code !== 'INVALID_INPUT' && <p role="alert" className="text-[15px] font-medium text-brake">{failure.message}</p>}
+        {failure && failure.code !== 'INVALID_INPUT' && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(failure.message)}</p>}
       </form>
     </DriverPage>
   )

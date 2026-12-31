@@ -23,7 +23,7 @@ export function TripMapCard({ assignment }: { assignment: Assignment }) {
       {moving && problem && <p role="alert" className="text-[15px] font-semibold text-brake">{problem}</p>}
       {moving && refused && <Button size="sm" variant="outline" onClick={() => setAsking(true)}>위치 제공에 동의하기</Button>}
       {asking && <LocationConsentDialog onClose={() => setAsking(false)} />}
-      {moving && !refused && <p className="text-sm text-sub">운송 중에만, 이 화면이 열려 있는 동안 화주에게 위치를 보냅니다.</p>}
+      {moving && !refused && <p className="text-sm text-sub">운송 중 이 화면을 열어 두면 화주에게 현재 위치를 전송합니다.</p>}
       {moving && DEMO_DRIVE && (
         <Button variant="outline" size="sm" onClick={() => setDemo(!demo)}>{demo ? '실제 GPS로 바꾸기' : '시연 주행 시작'}</Button>
       )}

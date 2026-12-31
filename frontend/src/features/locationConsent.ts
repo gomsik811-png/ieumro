@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
@@ -24,6 +25,6 @@ export function useChangeLocationConsent() {
       // 거두면 서버가 지운 위치를 지도에서도 바로 없앤다.
       void client.invalidateQueries({ queryKey: ['location'] })
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
   })
 }

@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -40,7 +41,7 @@ export function useUpdateAvailability(id: string) {
     mutationFn: (body: AvailabilityChange) =>
       call<Availability>(api.PATCH('/api/driver/availability/{availability_id}/', { params: { path: { availability_id: id } }, body })),
     onSuccess: async () => {
-      toast.success('운행 일정을 고쳤습니다.')
+      toast.success('운행 일정을 수정했습니다.')
       await navigate('/driver/me')
     },
     onSettled: () => refetch(client, 'availability', 'calls', 'offers'),
@@ -53,8 +54,8 @@ export function useDeleteAvailability() {
   return useMutation({
     mutationFn: (id: string) =>
       call(api.DELETE('/api/driver/availability/{availability_id}/', { params: { path: { availability_id: id } } })),
-    onSuccess: () => toast.success('운행 일정을 지웠습니다.'),
-    onError: (error) => toast.error(error.message),
+    onSuccess: () => toast.success('운행 일정을 삭제했습니다.'),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'availability', 'calls', 'offers'),
   })
 }

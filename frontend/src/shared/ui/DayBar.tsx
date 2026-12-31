@@ -27,7 +27,7 @@ export function DayBar({ call }: { call: Pick<Call, 'fit' | 'pickup_at' | 'load_
           className={bar.done > 72 ? 'text-right' : '-translate-x-1/2'}
           style={bar.done > 72 ? { right: 84 } : { left: `${bar.done}%` }}
         />
-        <Mark at={clock(fit.work_ends_at)} text="근무 끝" className="text-right" style={{ right: 0 }} />
+        <Mark at={clock(fit.work_ends_at)} text="근무 종료" className="text-right" style={{ right: 0 }} />
       </div>
     </div>
   )

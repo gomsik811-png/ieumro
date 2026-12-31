@@ -20,7 +20,7 @@ export function ContractView({ request, view }: { request: ShipperRequest; view:
     <RequestFrame
       request={request}
       step={view.step}
-      title="먼저 수락한 기사로 배차가 확정되었습니다"
+      title="먼저 수락한 기사에게 배차가 확정되었습니다"
       side={
         contract.data ? (
           <section className="grid gap-3">
@@ -40,7 +40,7 @@ export function ContractView({ request, view }: { request: ShipperRequest; view:
     >
       {contract.data && <DriverPanel terms={contract.data.terms} unloadAt={request.assignment!.expected_unload_at} />}
       <StatePanel title={signed ? '기사의 서명을 기다립니다' : '계약서를 확인하고 서명해 주세요'}>
-        두 사람이 모두 서명해야 기사가 상차를 완료할 수 있습니다.
+        화주와 기사 모두 서명해야 상차를 완료할 수 있습니다.
       </StatePanel>
     </RequestFrame>
   )

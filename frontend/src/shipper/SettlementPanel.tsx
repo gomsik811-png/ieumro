@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState, type FormEvent } from 'react'
 import { useConnection } from '@/features/connection'
 import { useDecideFareItem, usePay, useSettlement } from '@/features/settlement'
@@ -39,7 +40,7 @@ export function SettlementPanel({ assignmentId }: { assignmentId: string }) {
           { label: data.status === 'COMPLETED' ? '결제한 금액' : data.status ? '결제할 금액' : '결제 예정액', value: won(bill.total_krw), strong: true },
         ]}
       />
-      {data.status === null && <p className="text-[15px] text-sub">하차를 마치면 결제할 수 있습니다. 그 전에 승인한 추가 비용은 정산액에 더해집니다.</p>}
+      {data.status === null && <p className="text-[15px] text-sub whitespace-pre-line">하차가 완료되면 결제할 수 있습니다.{'\n'}하차 전 승인한 추가 비용은 정산액에 포함됩니다.</p>}
       {data.status === 'PENDING' && <Pay assignmentId={assignmentId} settlement={data} payments={bill.payments} />}
       {bill.payments.length > 0 && <Payments rows={bill.payments} />}
     </section>
@@ -103,7 +104,7 @@ function Pay({ assignmentId, settlement, payments }: { assignmentId: string; set
   if (waiting)
     return (
       <div className="grid gap-3">
-        <p className="text-[15px] text-sub">카드사의 답을 받지 못했습니다. 다시 결제하지 말고 결과를 확인해 주세요. 두 번 결제되지 않습니다.</p>
+        <p className="text-[15px] text-sub whitespace-pre-line">카드사 응답을 확인하지 못했습니다.{'\n'}중복 결제를 피하려면 새로 결제하지 말고 기존 결제 결과를 확인해 주세요.</p>
         <Button disabled={isPending || !online} onClick={check}>{isPending ? '확인하는 중' : '결제 결과 확인하기'}</Button>
       </div>
     )
@@ -112,11 +113,11 @@ function Pay({ assignmentId, settlement, payments }: { assignmentId: string; set
   return (
     <div className="grid gap-3">
       {last?.status === 'DECLINED' && (
-        <p role="alert" className="rounded-[10px] bg-brake-tint px-3.5 py-3 text-[15px] font-medium text-brake">{last.failure_reason} 다른 카드로 다시 결제해 주세요.</p>
+        <p role="alert" className="rounded-[10px] bg-brake-tint px-3.5 py-3 text-[15px] font-medium text-brake whitespace-pre-line">{last.failure_reason && <>{sentenceLines(last.failure_reason)}{'\n'}</>}다른 카드로 다시 결제해 주세요.</p>
       )}
       <ChipRadio label="시험 카드" name="card" options={CARDS} value={card} onChange={(code) => setCard(code as PaymentCreate['card'])} />
       <Button disabled={isPending || !online} onClick={() => pay({ total_krw: total, card })}>{isPending ? '결제하는 중' : `${won(total)} 결제하기`}</Button>
-      <p className="text-sm text-sub">시연용 모의 결제입니다. 실제 돈은 오가지 않습니다.</p>
+      <p className="text-sm text-sub whitespace-pre-line">시연용 모의 결제입니다.{'\n'}실제로 결제되지 않습니다.</p>
     </div>
   )
 }

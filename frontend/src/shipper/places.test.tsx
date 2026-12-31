@@ -114,7 +114,7 @@ it('거점을 골라도 등록하기 전에 거리를 보여 준다', async () =
   await userEvent.selectOptions(screen.getByLabelText('상차지'), 'YI')
   await userEvent.selectOptions(screen.getByLabelText('하차지'), 'HS')
   expect(await screen.findByText(/도로 거리 55km/)).toBeTruthy()
-  const card = within(screen.getByRole('heading', { name: '기사에게 이렇게 보입니다' }).parentElement!)
+  const card = within(screen.getByRole('heading', { name: '기사 화면 미리보기' }).parentElement!)
   expect(card.getByText('55km')).toBeTruthy()
   await userEvent.selectOptions(screen.getByLabelText('하차지'), 'BS')
   await waitFor(() => expect(card.queryByText('55km')).toBeNull())

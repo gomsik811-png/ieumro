@@ -35,18 +35,18 @@ export function ShipperLayout() {
   const connection = useConnection()
   const home = useLocation().pathname.replace(/\/$/, '') === '/shipper'
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="flex min-h-16 items-center gap-4 border-b border-road-line bg-white px-4 lg:px-6">
+    <div className="ui-shell ui-shipper flex min-h-dvh flex-col">
+      <header className="ui-header flex min-h-16 items-center gap-4 border-b border-road-line bg-white px-4 lg:px-6">
         <Link to="/shipper" className="text-xl font-bold tracking-tight">이음로</Link>
         <span className="ml-auto truncate text-[15px] text-sub">{me.data?.display_name}</span>
         <Button variant="outline" size="sm" onClick={() => logout.mutate()}>로그아웃</Button>
       </header>
       <OfflineBanner {...connection} />
       <div className="grid flex-1 lg:grid-cols-[320px_1fr]">
-        <aside className={cn('border-road-line bg-white p-4 lg:block lg:border-r', !home && 'hidden')}>
+        <aside className={cn('ui-sidebar border-road-line bg-white p-4 lg:block lg:border-r', !home && 'hidden')}>
           <RequestList />
         </aside>
-        <div className={cn(home && 'max-lg:hidden')}>
+        <div className={cn('ui-shipper-content', home && 'max-lg:hidden')}>
           {!home && <Link to="/shipper" className="block px-4 pt-3 font-semibold text-sign lg:hidden">요청 목록</Link>}
           <Outlet />
         </div>
@@ -69,16 +69,16 @@ function RequestList() {
     .toSorted((a, b) => ORDER.indexOf(a.group) - ORDER.indexOf(b.group))
 
   return (
-    <nav aria-label="요청 목록" className="grid content-start gap-2.5">
+    <nav aria-label="요청 목록" className="ui-list grid content-start gap-2.5">
       <Button asChild variant="outline"><Link to="/shipper/requests/new">새 화물 등록</Link></Button>
-      <div className="grid grid-cols-5 gap-1" role="group" aria-label="상태로 거르기">
+      <div className="grid grid-cols-5 gap-1" role="group" aria-label="요청 상태 필터">
         {Object.keys(FILTERS).map((name) => (
           <button
             key={name}
             type="button"
             aria-pressed={name === filter}
             onClick={() => setFilter(name)}
-            className="min-h-11 rounded-lg text-sm font-medium text-sub aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-white"
+            className="ui-filter min-h-11 rounded-lg text-sm font-medium text-sub aria-pressed:bg-ink aria-pressed:font-bold aria-pressed:text-white"
           >
             {name}
           </button>
@@ -95,7 +95,7 @@ function RequestList() {
         <NavLink
           key={request.request_id}
           to={`/shipper/requests/${request.request_id}`}
-          className={({ isActive }) => cn('block rounded-xl border-2 border-transparent p-1.5 hover:bg-[#f4f7f5]', isActive && 'border-ink bg-[#f4f7f5]')}
+          className={({ isActive }) => cn('ui-list-item block rounded-xl border-2 border-transparent p-1.5 hover:bg-[#f4f7f5]', isActive && 'border-ink bg-[#f4f7f5]')}
         >
           {({ isActive }) => (
             <>

@@ -90,7 +90,7 @@ it('서버와 연결이 끊겨 결과를 모르면 다시 눌러도 같은 결�
   server.use(http.post(PAYMENTS, () => HttpResponse.error()))
   const panel = await open('COMPLETED')
   await userEvent.click(await within(panel).findByRole('button', { name: '115,500원 결제하기' }))
-  expect(await screen.findByText(/결제됐는지 확인하지 못했습니다/)).toBeTruthy()
+  expect(await screen.findByText(/결제 결과를 확인하지 못했습니다/)).toBeTruthy()
   server.resetHandlers()
   await waitFor(() => expect(within(panel).getByRole<HTMLButtonElement>('button', { name: '115,500원 결제하기' }).disabled).toBe(false))
   await userEvent.click(within(panel).getByRole('button', { name: '115,500원 결제하기' }))

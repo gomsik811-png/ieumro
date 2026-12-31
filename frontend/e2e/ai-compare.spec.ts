@@ -14,7 +14,7 @@ test('현재·참고·추가 운임을 한 번에 비교하고 화주가 선택�
   const pickup = page.getByLabel('희망 상차 시각')
   const day = (await pickup.inputValue()).slice(0, 10)
   await pickup.fill(day + 'T10:00')
-  await page.getByLabel('늦어도 이때까지').fill(day + 'T11:00')
+  await page.getByLabel('최종 상차 허용 시각').fill(day + 'T11:00')
   await page.getByLabel('차종').selectOption('COLD')
   await page.getByLabel('중량(kg)').fill('800')
   await page.getByLabel('화물 종류').selectOption('CHILLED_FOOD')

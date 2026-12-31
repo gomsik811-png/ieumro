@@ -49,7 +49,7 @@ it('기다리는 동안 맞는 기사가 생기면 안내와 시간대 표가 �
   expect(await screen.findByRole('heading', { name: '지금 조건에 맞는 기사가 있습니다' }, { timeout: 8_000 })).toBeTruthy()
   expect(screen.getByText('적격 기사 1명')).toBeTruthy()
   const panel = screen.getByRole('region', { name: '다음에 할 수 있는 일' })
-  expect(within(panel).queryByText(/가장 많이 막힌 이유/)).toBeNull()
+  expect(within(panel).queryByText(/주요 배차 보류 사유/)).toBeNull()
   expect(screen.getByRole('button', { name: '현재 시각으로 다시 찾기' })).toBeTruthy()
 }, 12_000)
 

@@ -31,7 +31,7 @@ describe('배차 보류 안내', () => {
   it('다른 시각에 기사가 있으면 시각을 고르게 한다', () => {
     const advice = holdAdvice(held(['TOO_EARLY'], 2), NOW)
     expect(advice.title).toBe('13:00에는 가능한 기사가 없습니다')
-    expect(advice.body).toContain('아래에서 시각을 골라 주세요')
+    expect(advice.body).toContain('아래에서 원하는 시각을 선택해 주세요')
   })
   it('확인하지 못한 것을 기사가 없다고 하지 않는다', () => {
     expect(holdAdvice(held([], null), NOW).title).toBe('가능한 기사가 있는지 확인하지 못했습니다')

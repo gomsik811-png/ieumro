@@ -12,7 +12,7 @@ test('냉장 차량 오류와 시간 범위, 복수 포장 배치의 안전 조�
   await page.getByRole('combobox', { name: '상차지' }).selectOption('DJ')
   await page.getByRole('combobox', { name: '하차지' }).selectOption('BS')
   const preferred = page.getByLabel('희망 상차 시각')
-  const latest = page.getByLabel('늦어도 이때까지')
+  const latest = page.getByLabel('최종 상차 허용 시각')
   const day = (await preferred.inputValue()).slice(0, 10)
   const start = day + 'T11:00'
   await preferred.fill(start)

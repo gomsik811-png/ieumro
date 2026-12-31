@@ -27,8 +27,8 @@ export function LocationConsentDialog({ onClose, onAgreed, onDecline }: Props) {
       <AlertDialogContent data-policy={CONSENT_VERSION}>
         <AlertDialogTitle className="text-xl font-bold tracking-tight">현재 위치를 화주에게 보여 줄까요?</AlertDialogTitle>
         <FactList className="mt-2.5" facts={TERMS} />
-        <AlertDialogDescription className="mt-3 text-sm text-sub">
-          동의하지 않아도 운송할 수 있습니다. 동의는 내 정보에서 언제든 거둘 수 있습니다.
+        <AlertDialogDescription className="mt-3 text-sm text-sub whitespace-pre-line">
+          동의하지 않아도 운송할 수 있습니다.{'\n'}동의는 내 정보에서 언제든 거둘 수 있습니다.
         </AlertDialogDescription>
         <div className="mt-4 grid gap-2">
           <Button disabled={change.isPending} onClick={agree}>

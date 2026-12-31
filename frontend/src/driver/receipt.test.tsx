@@ -67,7 +67,7 @@ it('5번 틀리면 잠기고, 다시 보내면 이전 번호는 쓸 수 없다',
   await enter('000000')
   expect((await screen.findByText(/1번 더 입력할 수 있습니다/)).textContent).toContain('인수 번호가 맞지 않습니다.')
   await enter('000000')
-  expect(await screen.findByText(/5번 틀려 잠겼습니다/)).toBeTruthy()
+  expect(await screen.findByText(/5회 잘못 입력해 잠겼습니다/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: '확인하고 하차 완료' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: '번호 다시 보내기' }))
   expect(await screen.findByRole('button', { name: '확인하고 하차 완료' })).toBeTruthy()
@@ -108,7 +108,7 @@ it('받는 사람이 없는 예전 요청은 화주에게 사진과 사유를 �
   arrived()(db)
   writeDb(db)
   expect(await screen.findByLabelText('인수 번호 6자리', {}, { timeout: 8_000 })).toBeTruthy()
-  await userEvent.click(screen.getByRole('button', { name: '인수 번호를 받을 수 없어요' }))
+  await userEvent.click(screen.getByRole('button', { name: '인수 번호를 받지 못했나요?' }))
   expect(screen.getByLabelText('설명 (선택)')).toHaveProperty('value', '')
 }, 15_000)
 
@@ -127,7 +127,7 @@ it('승인 요청만 실패하면 같은 사진 번호로 다시 보낸다', asy
     }),
     http.post('*/receipt-exception/', () => { asked += 1; return asked === 1 ? HttpResponse.error() : HttpResponse.json({ code: 'PROOF_REQUIRED', message: '사진이 필요합니다.' }, { status: 409 }) }),
   )
-  await userEvent.click(await screen.findByRole('button', { name: '인수 번호를 받을 수 없어요' }))
+  await userEvent.click(await screen.findByRole('button', { name: '인수 번호를 받지 못했나요?' }))
   await userEvent.click(screen.getByRole('radio', { name: '받는 사람이 없음' }))
   await userEvent.upload(screen.getByLabelText('내린 화물 사진'), new File(['x'], 'a.jpg', { type: 'image/jpeg' }))
   send()
@@ -145,7 +145,7 @@ it('반려되면 이유를 보여 주고 번호 입력과 다시 요청이 모�
   open(PAGE, arrived({ exception: { status: 'REJECTED', reason: '받는 사람이 없음', requested_at: new Date().toISOString(), reject_reason: '화물이 보이지 않습니다' } }))
   expect((await screen.findByRole('alert')).textContent).toContain('화물이 보이지 않습니다')
   expect(screen.getByLabelText('인수 번호 6자리')).toBeTruthy()
-  expect(screen.getByRole('button', { name: '인수 번호를 받을 수 없어요' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: '인수 번호를 받지 못했나요?' })).toBeTruthy()
 })
 
 it('모의 서버: 늦게 도착한 요청이 그사이 바뀐 상태를 옛값으로 덮지 않는다', async () => {

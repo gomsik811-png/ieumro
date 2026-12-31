@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { useAssignments, useChangeStatus } from '@/features/assignments'
@@ -53,7 +54,7 @@ export function TripPage() {
       )}
       {current && <CurrentTrip assignment={current} active={active} />}
       <TripList title="다음 운송" rows={later} onChoose={(row) => { setChosen(`${row.assignment_id} ${row.status}`); window.scrollTo({ top: 0 }) }} />
-      <TripList title="끝난 운송" rows={done} />
+      <TripList title="완료된 운송" rows={done} />
     </DriverPage>
   )
 }
@@ -65,7 +66,7 @@ function CurrentTrip({ assignment, active }: { assignment: Assignment; active: A
     <>
       <section className="rounded-2xl bg-white px-2 pt-2 pb-3.5">
         <RouteSign order={request} />
-        <p className="px-2 pt-3.5 text-[21px] leading-snug font-bold tracking-tight" aria-live="polite">{view.message}</p>
+        <p className="px-2 pt-3.5 text-[21px] leading-snug font-bold tracking-tight whitespace-pre-line" aria-live="polite">{sentenceLines(view.message)}</p>
       </section>
       {active.some((a) => a.trip_id && a.status === 'ASSIGNED' && !a.loaded_at) && (
         <TripAddOns assignments={active} />

@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useCallback, useState, type FormEvent } from 'react'
 import { useAssignment } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
@@ -26,7 +27,7 @@ export function ReceiptPanel({ request }: { request: ShipperRequest }) {
   return (
     <section className="grid gap-3 rounded-xl bg-white px-5 py-4">
       <h2 className="text-lg font-bold">하차 확인</h2>
-      <p aria-live="polite" className="text-[15px] text-sub">{progress(receipt)}</p>
+      <p aria-live="polite" className="text-[15px] text-sub whitespace-pre-line">{sentenceLines(progress(receipt))}</p>
       {!ended && exception?.status === 'PENDING' && <Approval assignmentId={assignment_id} exception={exception} />}
       {editing && !ended ? (
         <ReceiverForm requestId={request.request_id} receipt={receipt} onClose={() => setEditing(false)} />
@@ -35,7 +36,7 @@ export function ReceiptPanel({ request }: { request: ShipperRequest }) {
           <FactList facts={[{ label: '받는 사람', value: receiver_name ? `${receiver_name}, ${receiver_phone}` : '등록하지 않음' }]} />
           {!ended && (
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{receiver_name ? '받는 사람 고치기' : '받는 사람 등록'}</Button>
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>{receiver_name ? '받는 사람 정보 수정' : '받는 사람 등록'}</Button>
               {stuck && <Button variant="outline" size="sm" disabled={resend.isPending || !online} onClick={() => resend.mutate()}>번호 다시 보내기</Button>}
             </div>
           )}
@@ -51,8 +52,8 @@ function progress({ arrived_at, receiver_name, code, confirmed_at, confirmed_by,
   if (exception?.status === 'PENDING') return '기사가 인수 번호를 받지 못해 하차 승인을 요청했습니다. 사진과 사유를 확인해 주세요.'
   if (!receiver_name) return '받는 사람을 등록하지 않으면 기사가 보낸 사진을 화주가 직접 승인해야 하차가 완료됩니다.'
   if (!arrived_at) return '기사가 하차지에 도착하면 받는 사람에게 인수 번호를 보냅니다. 기사가 그 번호를 입력해야 하차가 완료됩니다.'
-  if (code?.status === 'LOCKED') return '기사가 인수 번호를 5번 틀려 잠겼습니다. 번호를 다시 보내야 합니다.'
-  if (code?.status === 'EXPIRED') return '인수 번호의 유효 시간이 지났습니다. 번호를 다시 보내야 합니다.'
+  if (code?.status === 'LOCKED') return '기사가 인수 번호를 5회 잘못 입력해 잠겼습니다. 번호를 다시 보내 주세요.'
+  if (code?.status === 'EXPIRED') return '인수 번호의 유효 시간이 지났습니다. 번호를 다시 보내 주세요.'
   return `기사가 ${clock(arrived_at)}에 하차지에 도착했습니다. 받는 사람이 기사에게 인수 번호를 알려 주면 하차가 완료됩니다.`
 }
 
@@ -139,8 +140,8 @@ function ReceiverForm({ requestId, receipt, onClose }: { requestId: string; rece
           maxLength={13} autoComplete="off" value={mobile} onChange={(event) => setMobile(event.target.value)}
         />
       </Field>
-      {receipt.arrived_at && <p className="text-sm text-sub sm:col-span-2">저장하면 새 번호로 인수 번호를 다시 보냅니다. 이전에 보낸 번호는 쓸 수 없습니다.</p>}
-      {save.error && !errorOf('receiver_name') && !errorOf('receiver_phone') && <p role="alert" className="text-[15px] font-medium text-brake sm:col-span-2">{save.error.message}</p>}
+      {receipt.arrived_at && <p className="text-sm text-sub sm:col-span-2 whitespace-pre-line">저장하면 새로운 인수 번호를 보냅니다.{'\n'}이전 번호는 사용할 수 없습니다.</p>}
+      {save.error && !errorOf('receiver_name') && !errorOf('receiver_phone') && <p role="alert" className="text-[15px] font-medium text-brake sm:col-span-2 whitespace-pre-line">{sentenceLines(save.error.message)}</p>}
       <div className="flex gap-2 sm:col-span-2">
         <Button variant="outline" size="sm" onClick={onClose}>닫기</Button>
         <Button type="submit" size="sm" disabled={save.isPending || !online}>{save.isPending ? '저장하는 중' : '저장'}</Button>
@@ -163,7 +164,7 @@ function DemoPhone({ requestId, name, arrived }: { requestId: string; name: stri
         <section aria-label="받는 사람 휴대폰" aria-live="polite" className="mx-auto grid w-full max-w-[340px] content-start gap-3 rounded-[28px] border-[6px] border-ink bg-road px-3 pt-4 pb-6">
           <div className="text-center">
             <h3 className="font-bold">{name ?? '받는 사람'} 님의 휴대폰</h3>
-            <p className="text-sm text-sub">시연용입니다. 실제 문자는 보내지 않습니다.</p>
+            <p className="text-sm text-sub whitespace-pre-line">시연용입니다.{'\n'}실제 문자는 보내지 않습니다.</p>
           </div>
           {messages.data.length === 0 && <p className="rounded-2xl bg-white px-4 py-3 text-[15px] text-sub">{arrived ? '아직 받은 메시지가 없습니다.' : '기사가 하차지에 도착하면 메시지가 옵니다.'}</p>}
           {messages.data.map(({ body, sent_at }, index) => (

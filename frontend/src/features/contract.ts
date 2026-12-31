@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
@@ -28,7 +29,7 @@ export function useSignContract(assignmentId: string) {
       ),
     retry: (count, error) => isNoReply(error) && count < 2,
     // 계약서가 바뀌었으면(STALE_CONTRACT) 새 내용을 보여 주고, 다시 누르기 전에는 서명하지 않는다.
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'assignments', 'requests'),
   })
 }

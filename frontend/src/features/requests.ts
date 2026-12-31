@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -51,7 +52,7 @@ export function useCancelRequest() {
     mutationFn: (id: string) =>
       call<ShipperRequest>(api.POST('/api/requests/{request_id}/cancel/', { params: { path: { request_id: id } } })),
     // 누르는 사이 기사가 수락했으면 서버 문구를 보여 준다. 화면은 다시 조회한 상태로 바뀐다.
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'requests'),
   })
 }

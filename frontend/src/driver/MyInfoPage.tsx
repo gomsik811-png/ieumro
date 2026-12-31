@@ -47,7 +47,7 @@ export function MyInfoPage() {
           ]}
         />
         {me.data?.approval_status === 'PENDING' && (
-          <p className="mt-2 text-[15px] text-sub">승인이 끝나야 콜을 받을 수 있습니다. 운행 일정은 미리 등록해 둘 수 있습니다.</p>
+          <p className="mt-2 text-[15px] text-sub whitespace-pre-line">가입이 승인되면 콜을 받을 수 있습니다.{'\n'}운행 일정은 미리 등록할 수 있습니다.</p>
         )}
       </Card>
 
@@ -58,7 +58,7 @@ export function MyInfoPage() {
         {vehicles.isPending && <Loading rows={1} />}
         {vehicles.isError && !vehicles.data && <LoadFailed message={vehicles.error.message} onRetry={() => void vehicles.refetch()} />}
         {vehicles.data?.length === 0 && (
-          <p className="text-[15px] text-sub">운송에 쓸 차량을 등록해 주세요. 여러 대를 등록할 수 있습니다.</p>
+          <p className="text-[15px] text-sub whitespace-pre-line">운송에 사용할 차량을 등록해 주세요.{'\n'}여러 대도 등록할 수 있습니다.</p>
         )}
         <ul className="grid gap-2">
           {vehicles.data?.map((vehicle) => <VehicleItem key={vehicle.vehicle_id} vehicle={vehicle} codes={codes.data} />)}
@@ -73,7 +73,7 @@ export function MyInfoPage() {
         {regions.isError && !regions.data && <LoadFailed message={regions.error.message} onRetry={() => void regions.refetch()} />}
         {regions.data && (regions.data.length
           ? <p className="font-semibold">{regions.data.map(({ name }) => name).join(', ')}</p>
-          : <p className="text-[15px] text-sub">고른 지역이 없습니다. 고르면 그 지역에서 싣거나 내리는 콜을 추천할 때 참고합니다. 고르지 않아도 모든 지역의 콜을 볼 수 있습니다.</p>)}
+          : <p className="text-[15px] text-sub whitespace-pre-line">등록한 선호 지역이 없습니다.{'\n'}등록하면 상차지와 하차지를 기준으로 추천 점수에 반영합니다.{'\n'}등록하지 않아도 다른 지역의 콜을 받을 수 있습니다.</p>)}
       </Card>
 
       <Card
@@ -119,7 +119,7 @@ function LocationCard() {
       {consent.isError && !consent.data && <LoadFailed message={consent.error.message} onRetry={() => void consent.refetch()} />}
       {agreed && (
         <>
-          <p className="mb-3 text-[15px]">{dayClock(agreed)}에 동의했습니다. 운송 중에만 화주에게 현재 위치를 보여 줍니다.</p>
+          <p className="mb-3 text-[15px] whitespace-pre-line">{dayClock(agreed)}에 동의했습니다.{'\n'}운송 중에만 화주에게 현재 위치를 보여 줍니다.</p>
           <ConfirmDialog
             title="위치 제공 동의를 거둘까요?"
             description="화주에게 현재 위치를 더 보여 주지 않고, 저장된 위치도 지웁니다. 지운 위치는 되살릴 수 없습니다."
@@ -133,8 +133,8 @@ function LocationCard() {
       )}
       {consent.data && !agreed && (
         <>
-          <p className="mb-3 text-[15px] text-sub">동의하지 않았습니다. 화주에게 현재 위치를 보여 주지 않습니다.</p>
-          <Button variant="outline" className="w-full" disabled={!online} onClick={() => setAsking(true)}>내용 보고 동의하기</Button>
+          <p className="mb-3 text-[15px] text-sub whitespace-pre-line">동의하지 않았습니다.{'\n'}화주에게 현재 위치를 보여 주지 않습니다.</p>
+          <Button variant="outline" className="w-full" disabled={!online} onClick={() => setAsking(true)}>내용 확인 및 동의</Button>
         </>
       )}
       {asking && <LocationConsentDialog onClose={() => setAsking(false)} />}
@@ -178,7 +178,7 @@ function VehicleItem({ vehicle, codes }: { vehicle: MyVehicle; codes?: VehicleCo
       </div>
       <p className="text-[15px] text-sub">{facts.filter(Boolean).join(' · ')}</p>
       {(!vehicle.body_type || !vehicle.tonnage_class) && (
-        <p className="text-sm text-sub">적재함 형태와 톤급이 비어 있습니다. 수정에서 골라 주세요.</p>
+        <p className="text-sm text-sub whitespace-pre-line">적재함 형태와 톤급이 등록되지 않았습니다.{'\n'}차량 정보에서 수정해 주세요.</p>
       )}
       {bay.every(Boolean) && (
         <p className="text-sm text-sub">적재함 {bay.map((side) => Number(side).toLocaleString('ko-KR')).join(' × ')}m</p>
@@ -223,9 +223,9 @@ function DeleteSchedule({ id, time }: { id: string; time: string }) {
   const { online } = useConnection()
   return (
     <ConfirmDialog
-      title="운행 일정을 지울까요?"
-      description={`${time} 일정을 지웁니다. 이 일정으로 받은 추천 콜은 마감됩니다.`}
-      confirm="일정 지우기"
+      title="운행 일정을 삭제할까요?"
+      description={`${time} 일정을 삭제합니다. 이 일정으로 받은 추천 콜은 마감됩니다.`}
+      confirm="일정 삭제"
       onConfirm={() => remove.mutate(id)}
       trigger={(open) => (
         <button

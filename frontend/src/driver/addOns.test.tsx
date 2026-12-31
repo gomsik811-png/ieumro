@@ -203,7 +203,7 @@ it('응답 기한 직전까지 허용하고 기한과 그 이후에는 버튼을
   expect([-1, 0, 1].map((ms) => canAnswer(offer, new Date(end + ms)))).toEqual([true, false, false])
   server.use(http.get(GET, () => HttpResponse.json([{ ...offer, expires_at: '2000-01-01T00:00:00Z' }])))
   open()
-  expect(await screen.findByText(/제안이 마감됐습니다/)).toBeTruthy()
+  expect(await screen.findByText(/혼적 제안이 마감되었습니다/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: '혼적 수락' })).toBeNull()
 })
 

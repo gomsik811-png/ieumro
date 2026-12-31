@@ -59,7 +59,7 @@ it('아래쪽 메뉴의 내 정보에서 이름, 차량, 운행 일정을 본다
 it('운행 정보가 없으면 콜 목록에서 일정 등록으로 안내하고, 등록하면 안내가 사라진다', async () => {
   addDriver('/driver/calls')
   expect(await screen.findByRole('link', { name: '내 차량과 일정 확인' })).toHaveProperty('pathname', '/driver/me')
-  expect(screen.getByText(/차량의 적재 부피와 적재함 안쪽 크기/)).toBeTruthy()
+  expect(screen.getByText(/차량의 적재 부피와 적재함 내부 치수/)).toBeTruthy()
   await userEvent.click(await screen.findByRole('link', { name: '운행 일정 등록' }))
   await userEvent.click(await screen.findByRole('link', { name: '차량 등록' }))
   await fillVehicle()
@@ -82,7 +82,7 @@ it('근무 종료가 시작보다 이르면 보내지 않는다', async () => {
   // 종료 칸의 최솟값 검사를 지나도록 같은 시각으로 맞춘다.
   fireEvent.change(screen.getByLabelText('근무 종료'), { target: { value: `${TOMORROW}T09:00` } })
   await save()
-  expect(await screen.findByText('근무 종료는 시작보다 늦어야 합니다.')).toBeTruthy()
+  expect(await screen.findByText('근무 종료 시각은 시작 시각보다 늦어야 합니다.')).toBeTruthy()
   expect(sent).toHaveLength(0)
 })
 
@@ -258,7 +258,7 @@ it('일정을 수정하면 바꾼 값만 보내고 목록에 반영한다', asyn
   const end = screen.getByLabelText<HTMLInputElement>('근무 종료')
   fireEvent.change(end, { target: { value: end.value.replace('12:00', '15:00') } })
   await save()
-  expect(await screen.findByText('운행 일정을 고쳤습니다.')).toBeTruthy()
+  expect(await screen.findByText('운행 일정을 수정했습니다.')).toBeTruthy()
   expect(await (await schedule()).findByText(/08:00~15:00$/)).toBeTruthy()
   expect(sent).toEqual([{ available_to: fromLocalInput(end.value) }])
   server.events.removeAllListeners()
@@ -280,7 +280,7 @@ it('일정을 지우기 전에 한 번 더 묻고, 지우면 목록에서 뺀다
   await userEvent.click(await screen.findByRole('button', { name: '닫기' }))
   expect(readDb().availability.d3).toHaveLength(1)
   await userEvent.click((await schedule()).getByRole('button', { name: /일정 삭제$/ }))
-  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 삭제' }))
   expect(await screen.findByText('근무 시간을 등록해야 콜을 받을 수 있습니다.')).toBeTruthy()
   expect(readDb().availability.d3).toHaveLength(0)
 })
@@ -297,7 +297,7 @@ it('확정된 배차가 있는 일정은 수정과 삭제를 막고 이유와 �
   expect(approach.value).toBe('20')
   await userEvent.click(screen.getByRole('link', { name: '내 정보로' }))
   await userEvent.click(await (await schedule()).findByRole('button', { name: /일정 삭제$/ }))
-  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 삭제' }))
   expect(await screen.findByText('확정된 배차가 있어 바꿀 수 없습니다.')).toBeTruthy()
   expect((await schedule()).getByText(/08:00~12:00$/)).toBeTruthy()
 })
@@ -330,7 +330,7 @@ it('승인을 기다리는 기사에게 콜을 받을 수 없다고 알린다', 
   server.use(http.get('*/api/me/', () => HttpResponse.json({ username: 'd3', role: 'DRIVER', display_name: '기사 D3', approval_status: 'PENDING' })))
   open('d3', '/driver/me')
   expect(await screen.findByText('승인 대기')).toBeTruthy()
-  expect(screen.getByText(/승인이 끝나야 콜을 받을 수 있습니다/)).toBeTruthy()
+  expect(screen.getByText(/가입이 승인되면 콜을 받을 수 있습니다/)).toBeTruthy()
 })
 
 it('이름에 공백만 넣으면 보내지 않고 알린다', async () => {
@@ -356,7 +356,7 @@ it('선호 지역을 여러 곳 고르고, 모두 지울 수도 있다', async (
   await userEvent.click(screen.getByRole('link', { name: '선호 지역 수정' }))
   for (const name of ['용인', '화성', '부산']) await userEvent.click(await screen.findByRole('checkbox', { name }))
   await save()
-  expect(await (await card()).findByText(/고른 지역이 없습니다/)).toBeTruthy()
+  expect(await (await card()).findByText(/등록한 선호 지역이 없습니다/)).toBeTruthy()
 })
 
 it('선호 지역을 저장하지 못하면 이유를 알리고 고른 값을 남긴다', async () => {
