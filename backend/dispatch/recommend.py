@@ -5,7 +5,6 @@
 """
 
 import logging
-from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
 
@@ -14,15 +13,16 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import F, Q
 
 from model.recommendation import ContractError
+from model.scoring import REGION_VERSION
 from model.schedule import snapshot_lookup
 from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
-from . import model_fares
-from .eligibility import bay_size, cargo_sizes, region_preferences
+from . import initial_schedule, model_fares
+from .eligibility import bay_size, cargo_category_codes, cargo_sizes, region_preferences
 from .errors import Conflict
 from .lanes import LANES
-from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
+from .models import Availability, Request, RequestRevision, Trip
 from .services import db_now, new_id
 
 log = logging.getLogger(__name__)
@@ -46,10 +46,13 @@ def travel(origin_hub_id, destination_hub_id):
 
 def request_payload(revision, draft_cargo=None):
     if draft_cargo is None:
-        sizes = cargo_sizes([revision]).get((revision.request_id, revision.revision), [])
+        key = (revision.request_id, revision.revision)
+        sizes = cargo_sizes([revision]).get(key, [])
+        codes = cargo_category_codes([revision]).get(key, [])
     else:
-        # 등록 전 미리보기와 운임 비교에는 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
-        sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m")]] if "length_m" in draft_cargo else []
+        # 검증된 단품 크기와 실제 수량을 읽는다. 총부피에 수량을 다시 곱하지 않는다.
+        sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m", "quantity")]] if "length_m" in draft_cargo else []
+        codes = [draft_cargo.get("category_id")]
     return {
         "request_id": revision.request_id,
         "revision": revision.revision,
@@ -59,7 +62,9 @@ def request_payload(revision, draft_cargo=None):
         "required_type": revision.required_type,
         "weight_kg": revision.weight_kg,
         "volume_m3": _number(revision.volume_m3),
-        "cargo_sizes_m": [list(map(float, size)) for size in sizes],
+        "cargo_sizes_m": [list(map(float, size[:3])) for size in sizes],
+        "cargo_quantities": [size[3] for size in sizes],
+        "cargo_category_codes": codes,
         "preferred_at": _time(revision.preferred_at),
         "latest_at": _time(revision.latest_at),
         "selected_pickup_at": _time(revision.selected_pickup_at),
@@ -72,47 +77,12 @@ def request_payload(revision, draft_cargo=None):
     }
 
 
-def _driver_plans(driver_ids, now):
-    """기사마다 지금 상태, 진행 중인 운행의 하차 시각과 장소, 다음 예약의 상차 시각과 장소."""
-    trips = list(Trip.objects.filter(driver_id__in=driver_ids).exclude(status="COMPLETED"))
-    loaded = set(
-        TransportEvent.objects.filter(assignment__trip__in=trips, event_type="LOADED").values_list(
-            "assignment__trip_id", flat=True
-        )
-    )
-    orders = defaultdict(list)
-    rows = (
-        Assignment.objects.filter(trip__in=trips)
-        .annotate(
-            pickup_at=F("request__revisions__selected_pickup_at"),
-            origin=F("request__revisions__origin_hub_id"),
-            destination=F("request__revisions__destination_hub_id"),
-        )
-        .filter(request__revisions__revision=F("request_revision"))
-    )
-    for row in rows:
-        orders[row.trip_id].append(row)
-
-    plans = {}
-    for driver_id in driver_ids:
-        mine = [t for t in trips if t.driver_id == driver_id and orders[t.trip_id]]
-        # 화면의 기사 상태(v_driver_status)와 같은 기준: 상차했거나 운송을 시작했으면 운송 중
-        driving = [t for t in mine if t.status == "IN_TRANSIT" or t.trip_id in loaded]
-        planned = [t for t in mine if t not in driving]
-        plan = {"state": "EMPTY", "unload_at": None, "unload_hub": None, "next_at": None, "next_hub": None}
-        if planned:
-            first = min((o for t in planned for o in orders[t.trip_id]), key=lambda o: o.pickup_at)
-            plan.update(state="RESERVED", next_at=first.pickup_at, next_hub=first.origin)
-        if driving:
-            last = max((o for t in driving for o in orders[t.trip_id]), key=lambda o: o.reserved_to)
-            # 예정 시각을 넘겨 아직 운송 중이면 언제 끝날지 알 수 없다.
-            plan.update(
-                state="DRIVING",
-                unload_at=last.reserved_to if last.reserved_to >= now else None,
-                unload_hub=last.destination,
-            )
-        plans[driver_id] = plan
-    return plans
+def _regional_preferences(revision, driver_ids):
+    """같은 선호 판정을 직접·자동 배차에서 공유하고 자동 평가에 입력 출처를 기록한다."""
+    return {
+        key: dict(zip(("prefers_origin", "prefers_destination", "preference_source"), pair))
+        for key, pair in region_preferences(driver_ids, revision, with_source=True).items()
+    }
 
 
 def shifts_for(revision, now):
@@ -122,18 +92,12 @@ def shifts_for(revision, now):
         .filter(driver__approval_status="APPROVED", data_mode=revision.request.data_mode, available_to__gt=now)
         .order_by("availability_id")
     )
-    plans = _driver_plans({a.driver_id for a in rows}, now)
-    preferences = region_preferences({a.driver_id for a in rows}, revision)
+    driver_ids = {a.driver_id for a in rows}
+    preferences = _regional_preferences(revision, driver_ids)
     shifts = []
     for a in rows:
-        plan = plans[a.driver_id]
         bay = bay_size(a.vehicle)
         deadhead_km, approach_min = _number(a.deadhead_km), a.approach_min
-        if plan["state"] == "DRIVING":
-            # 등록한 거리는 지금 위치 기준이라 쓸 수 없다. 마지막 하차지에서 다시 구한다.
-            km, minutes = travel(plan["unload_hub"], revision.origin_hub_id)
-            deadhead_km, approach_min = _number(km), minutes
-        transfer = travel(revision.destination_hub_id, plan["next_hub"])[1] if plan["next_at"] else None
         shifts.append(
             {
                 "driver_id": a.driver_id,
@@ -153,23 +117,20 @@ def shifts_for(revision, now):
                 "available_to": _time(a.available_to),
                 "deadhead_km": deadhead_km,
                 "approach_min": approach_min,
-                "prefers_origin": preferences[a.driver_id][0],
-                "prefers_destination": preferences[a.driver_id][1],
-                "driver_state": plan["state"],
-                "current_unload_at": _time(plan["unload_at"]),
-                "next_pickup_at": _time(plan["next_at"]),
-                "transfer_min": transfer,
+                **preferences[a.driver_id],
+                "driver_state": "EMPTY",
+                "current_unload_at": None,
+                "next_pickup_at": None,
+                "transfer_min": None,
             }
         )
     # 일찍 끝난 운행도 예약 시간이 남아 있으면 겹침으로 본다. SQL의 offer_overlaps()와 같다.
     reserved = Trip.objects.filter(
         Q(driver_id__in=[a.driver_id for a in rows]) | Q(vehicle_id__in=[a.vehicle_id for a in rows]),
-        reserved_to__gt=now,
-    ).values("driver_id", "vehicle_id", "reserved_from", "reserved_to")
-    reservations = [
-        {**r, "reserved_from": _time(r["reserved_from"]), "reserved_to": _time(r["reserved_to"])} for r in reserved
-    ]
-    return shifts, reservations
+        Q(reserved_to__gt=now) | ~Q(status="COMPLETED"),
+        data_mode=revision.request.data_mode,
+    )
+    return shifts, initial_schedule.read_reservations(revision, list(reserved), now)
 
 
 def _preview(request_id, shipper):
@@ -191,13 +152,14 @@ def _slot_results(revision, now, driver_ranking, *, draft_cargo=None):
     return compare_slots(
         {
             "schema_version": SCHEMA_VERSION,
+            "score_version": REGION_VERSION,
             "preview_id": new_id("preview"),
             "match_mode": "INITIAL",
             "data_mode": settings.DATA_MODE,
             "evaluated_at": _time(now),
             "request": request_payload(revision, draft_cargo),
         },
-        snapshot_lookup(*shifts_for(revision, now)),
+        snapshot_lookup(*shifts_for(revision, now), now=now),
         route_km=revision.route_km,
         driver_ranking=driver_ranking,
     )

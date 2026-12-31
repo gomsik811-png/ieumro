@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchSlots, findMatching } from '@/features/recommendation'
+import { ApiError } from '@/shared/api/error'
 import type { ShipperRequest } from '@/shared/api/types'
 import type { components } from '@/shared/api/schema'
 import { newId } from '@/shared/state/format'
@@ -10,7 +11,8 @@ import { refetch } from '@/features/keys'
 const reason: Record<string,string> = {
   ROUTE: '같은 방향 기사 없음', TYPE: '차종이 맞지 않음',
   CAPACITY: '중량이나 부피가 적재 한도를 넘습니다. 짐을 나눌 수 있는지 확인해 주세요.',
-  CARGO_DIMENSIONS: '화물 한 개가 적재함보다 큽니다. 포장 후 가로·세로·높이를 확인해 주세요.',
+  CARGO_DIMENSIONS: '화물의 크기 또는 수량이 적재함에 맞지 않습니다. 포장 후 치수와 수량을 확인해 주세요.',
+  CARGO_PLACEMENT_REVIEW: '적층이나 복합 배치를 확인해야 합니다. 포장 치수·수량을 수정해 주세요.',
   MISSING_DATA: '기사의 운행 정보나 차량 정보가 부족합니다.',
   OFF_DUTY: '콜 받기가 꺼져 있음', DISTANCE_LIMIT: '상차지에서 너무 멂',
   TOO_EARLY: '상차 시각까지 도착 불가', TOO_LATE: '하차 완료 시각 조건 불충족', OVERLAP: '다른 운행과 일정 겹침',
@@ -89,7 +91,7 @@ export function SlotPanel({request}: {request: ShipperRequest}) {
   }
   return <section className="mt-4 grid gap-3 rounded-xl bg-white p-4">
     <h2 className="text-lg font-bold">시간대별 배차 가능 기사</h2>
-    {query.isPending ? <p>후보를 확인하는 중</p> : query.isError ? <p role="alert">후보를 확인하지 못했습니다. 다시 시도해 주세요.</p> :
+    {query.isPending ? <p>후보를 확인하는 중</p> : query.isError ? <p role="alert">{query.error instanceof ApiError && query.error.code === 'TOO_MANY_SLOTS' ? '허용 시간이 너무 깁니다. 30분 간격으로 최대 96개 시각을 비교할 수 있도록 요청 조건을 수정해 주세요.' : '후보를 확인하지 못했습니다. 다시 시도해 주세요.'}</p> :
       <><p className="text-sm text-sub">확인 시각 {clock(query.data.evaluated_at)}</p><SlotRows slots={query.data.slots} choose={matching.isPending ? undefined : choose} pausedPickup={paused ? request.pickup_at : undefined}/></>}
     {matching.isError && <p role="alert">{matching.error.message}</p>}
     <div><Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>다시 확인하기</Button>

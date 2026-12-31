@@ -44,10 +44,10 @@
       "approach_min": 10,
       "prefers_destination": false,
       "driver_state": "EMPTY",
-      "has_overlap": false,
       "current_unload_at": null,
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     },
     {
       "driver_id": "B",
@@ -67,10 +67,10 @@
       "approach_min": 20,
       "prefers_destination": true,
       "driver_state": "EMPTY",
-      "has_overlap": false,
       "current_unload_at": null,
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     },
     {
       "driver_id": "C",
@@ -90,10 +90,10 @@
       "approach_min": 10,
       "prefers_destination": true,
       "driver_state": "EMPTY",
-      "has_overlap": false,
       "current_unload_at": null,
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     },
     {
       "driver_id": "D",
@@ -113,10 +113,10 @@
       "approach_min": 12,
       "prefers_destination": true,
       "driver_state": "EMPTY",
-      "has_overlap": false,
       "current_unload_at": null,
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     },
     {
       "driver_id": "E",
@@ -136,10 +136,10 @@
       "approach_min": 8,
       "prefers_destination": true,
       "driver_state": "EMPTY",
-      "has_overlap": false,
       "current_unload_at": null,
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     },
     {
       "driver_id": "H",
@@ -159,10 +159,10 @@
       "approach_min": 35,
       "prefers_destination": null,
       "driver_state": "DRIVING",
-      "has_overlap": false,
       "current_unload_at": "2026-12-24T10:20:00+09:00",
       "next_pickup_at": null,
-      "transfer_min": null
+      "transfer_min": null,
+      "has_overlap": false
     }
   ]
 }

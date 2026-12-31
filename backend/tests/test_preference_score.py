@@ -1,4 +1,4 @@
-"""상차지 선호 저장과 score-v1.2의 선호 점수 검사(이슈 #43, #72). 추천 모델과 서버는 아직 score-v1.1을 쓴다."""
+"""상차지 선호 저장과 score-v1.2의 선호 점수 검사(이슈 #43, #72). 신규 자동 추천의 실제 score-v1.2 저장과 이전 버전도 검사한다."""
 
 import json
 from pathlib import Path
@@ -92,6 +92,7 @@ def test_distance_fallback_keeps_pair_but_not_origin_alone(save):
 
 
 def test_v11_records_and_checks_stay_the_same(save, scalar):
+    assert scalar("SELECT count(*) FROM match_candidates WHERE prefers_origin IS NOT NULL") > 0
     assert save(None, True, 10, version="score-v1.1") == [None, True, 91.5]
     refuse("SCORE_V11", save, None, True, 7.5, version="score-v1.1", run="x")
 

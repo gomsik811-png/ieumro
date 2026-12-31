@@ -207,7 +207,7 @@ class Command(BaseCommand):
                 weight_kg=int(row["weight_kg"]),
             )
 
-    def seed_add_ons(self):
+    def seed_add_ons(self, *, vehicle_type="DRY"):
         """확정된 주문 3건의 운행을 실제 수락과 같은 함수로 만들고, 함께 실을 수 있는지 볼 요청 5건을 넣는다."""
         for key, (name, region) in ADD_ON_HUBS.items():
             Hub.objects.create(
@@ -219,8 +219,8 @@ class Command(BaseCommand):
             accepting_calls=True, approval_status="APPROVED", data_mode="DEMO",
         )  # fmt: skip
         vehicle = Vehicle.objects.create(
-            vehicle_id="V-G", plate_no="시연09가0009", vehicle_type="DRY", capacity_kg=5000, capacity_volume_m3=30,
-            body_type_id="WING", tonnage_class_id="T5",
+            vehicle_id="V-G", plate_no="시연09가0009", vehicle_type=vehicle_type, capacity_kg=5000, capacity_volume_m3=30,
+            body_type_id="BOX" if vehicle_type == "COLD" else "WING", tonnage_class_id="T5",
             cargo_bay_length_m=7, cargo_bay_width_m="2.3", cargo_bay_height_m="2.3",
             door_width_m="2.2", door_height_m="2.1",
         )  # fmt: skip
@@ -229,23 +229,24 @@ class Command(BaseCommand):
             available_from=self.clock("07:00"), available_to=self.clock("18:00"),
             deadhead_km=5, approach_min=10, data_mode="DEMO",
         )  # fmt: skip
+        DriverPreferredRegion.objects.create(driver=driver, region_id="26000")
         first, *others = ADD_ON_ORDERS
         shipper = Shipper.objects.get(pk="S1")
-        self.add_on_request(shipper, *first)
+        self.add_on_request(shipper, *first, vehicle_type=vehicle_type)
         assignment, _ = services.accept_call(first[0], driver, legs=ADD_ON_LEGS)
         for row in others:
-            self.add_on_request(shipper, *row)
+            self.add_on_request(shipper, *row, vehicle_type=vehicle_type)
             add_ons.find(assignment.trip_id, driver)
             offer = Offer.objects.get(request_id=row[0], response="PENDING")
             add_ons.respond(driver, offer.offer_id, "ACCEPTED")
         other = Shipper.objects.create(shipper_id="S2", display_name="시연 화주 2", account_id=self.user("shipper2"))
         for row in ADD_ON_REQUESTS:
-            self.add_on_request(other, *row)
+            self.add_on_request(other, *row, vehicle_type=vehicle_type)
 
     def clock(self, text):
         return self.at(f"{CSV_DATE}T{text}:00+09:00")
 
-    def add_on_request(self, shipper, key, origin, destination, kg, start, latest, deadline, fare, category):
+    def add_on_request(self, shipper, key, origin, destination, kg, start, latest, deadline, fare, category, *, vehicle_type="DRY"):
         hubs = ["SE", *(hub for hub, _, _ in ADD_ON_LEGS)]
         between = ADD_ON_LEGS[hubs.index(origin) : hubs.index(destination)]
         if not between:  # 반대 방향
@@ -254,7 +255,7 @@ class Command(BaseCommand):
         boxes = kg // 100
         request = Request.objects.create(request_id=key, shipper=shipper, data_mode="DEMO")
         RequestRevision.objects.create(
-            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type="DRY",
+            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type=vehicle_type,
             volume_m3=boxes / 2, preferred_at=self.clock(start), selected_pickup_at=self.clock(start),
             latest_at=self.clock(latest), delivery_deadline_at=self.clock(deadline), step_min=30,
             load_min=15, unload_min=15, drive_min=sum(m for _, _, m in between), route_km=sum(km for _, km, _ in between),
@@ -262,5 +263,7 @@ class Command(BaseCommand):
         )  # fmt: skip
         CargoItem.objects.create(
             cargo_item_id=services.new_id("cargo"), request=request, revision=1, category_id=category,
-            quantity=boxes, volume_m3=boxes / 2, length_m=1, width_m=1, height_m="0.5", **cargo,
+            # 0.5㎥ 단품 부피는 유지한다. 기존 1×1×0.5m 박스는 최초 20개를 바닥에 놓을 수 없었다.
+            # 시연용 포장 단위는 0.5×0.5×2m로 두어 5톤 차량에서 50개도 비적층 배치가 가능하다.
+            quantity=boxes, volume_m3=boxes / 2, length_m="0.5", width_m="0.5", height_m=2, **cargo,
         )  # fmt: skip

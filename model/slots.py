@@ -5,9 +5,9 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import MISSING, model_validator
 
-from .io_types import Mode, Record, Request, RunID, Time, Version
+from .io_types import Mode, Record, Request, RunID, ScoreVersion, Time, Version
 from .service_ranking import public_ranking, rank_for_service
 from .recommendation import ContractError, expected_unload_at, recommend, validate_input
 
@@ -19,6 +19,7 @@ class Preview(Record):
     data_mode: Mode
     evaluated_at: Time
     request: Request
+    score_version: ScoreVersion | MISSING = MISSING
 
     @model_validator(mode="after")
     def check_window(self):
@@ -28,7 +29,7 @@ class Preview(Record):
 
 # 설명을 한 가지로 줄일 때만 적용한다. 근무별 모든 사유와 점수는 그대로 둔다.
 REASONS = (
-    "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS", "OFF_DUTY", "DISTANCE_LIMIT",
+    "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS", "CARGO_PLACEMENT_REVIEW", "OFF_DUTY", "DISTANCE_LIMIT",
     "MISSING_DATA", "TOO_EARLY", "TOO_LATE", "OVERLAP",
 )
 
@@ -57,13 +58,24 @@ def _summary(result, previous):
     }
 
 
+MAX_SLOTS = 96
+DEFAULT_STEP_MIN = 30
+
+
+def slot_count(preferred_at, latest_at, step_min=DEFAULT_STEP_MIN):
+    """양 끝을 포함해 실제 비교할 상차 시각 수. 간격 밖 끝 시각은 추가하지 않는다."""
+    if type(step_min) is not int or step_min < 1:
+        raise ValueError("상차 간격은 양의 정수여야 합니다.")
+    return (latest_at - preferred_at) // timedelta(minutes=step_min) + 1
+
+
 def compare_slots(payload: dict, lookup: Callable[[datetime, datetime], list[dict]],
-                  *, max_slots: int = 96, route_km=None, driver_ranking=None) -> dict:
+                  *, max_slots: int = MAX_SLOTS, route_km=None, driver_ranking=None) -> dict:
     """같은 기준 시점에서 상차·하차별 근무와 충돌을 조회한다. 조회 실패는 전파한다."""
     preview = validate_input(Preview, payload)
     r = preview.request
     step = timedelta(minutes=r.step_min)
-    count = (r.latest_at - r.preferred_at) // step + 1
+    count = slot_count(r.preferred_at, r.latest_at, r.step_min)
     if type(max_slots) is not int or max_slots < 1:
         raise ValueError("max_slots는 양의 정수여야 합니다.")
     if count > max_slots:

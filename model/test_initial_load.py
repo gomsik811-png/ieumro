@@ -6,7 +6,7 @@ from itertools import product
 import unittest
 from unittest.mock import patch
 
-from model.initial_load import load_reasons
+from model.initial_load import load_reasons, placement_state
 from model.io_examples import scenario_1042
 from model.recommendation import ContractError, recommend
 from model.slots import primary_reason
@@ -110,3 +110,77 @@ class InitialLoadTests(unittest.TestCase):
         self.assertEqual(load_reasons(**args, fill_rate=Decimal("0.8")), ["CAPACITY"])
         with self.assertRaises(ValueError):
             load_reasons(**args, fill_rate=Decimal("1.0001"))
+
+
+class CargoPlacementTests(unittest.TestCase):
+    def setUp(self):
+        self.bay = [2.5, 1.5, 1.6]
+
+    def test_single_type_boundaries_and_reviewer_counterexample(self):
+        cases = [
+            ([1.6, .9, 1], 1, "FIT"),
+            ([1.6, .9, 1], 2, "IMPOSSIBLE"),  # 면적은 충분하지만 두 포장을 분리할 축이 없다.
+            ([1, 1.5, 1.6], 2, "FIT"),  # 2.0 <= 2.5, 높이는 일치.
+            ([1.25, 1.5, 1.6], 2, "FIT"),
+            ([1.251, 1.5, 1.6], 2, "IMPOSSIBLE"),
+            ([2.5, 1, .5], 2, "REVIEW"),  # 쌓으면 가능할 수 있지만 적층 정책은 미정.
+            ([2.5, .75, .5], 2, "FIT"),
+            ([2.5, .751, .5], 2, "REVIEW"),
+            ([2.501, .75, .5], 1, "IMPOSSIBLE"),
+        ]
+        for size, count, expected in cases:
+            with self.subTest(size=size, count=count):
+                self.assertEqual(placement_state([size], [count], self.bay), expected)
+                self.assertEqual(placement_state([size[:2][::-1] + size[2:]], [count], self.bay), expected)
+
+    def test_mixed_orientation_rows_improve_uniform_grid(self):
+        # 5×5 바닥에 3×2 상자 3개: 동일 방향 격자만 쓰면 최대 2개다.
+        # 폭 2의 행에는 1개, 폭 3의 행에는 회전한 2개를 두어 높이 유지 상태로 3개를 적재한다.
+        self.assertEqual(placement_state([[3, 2, 1]], [3], [5, 5, 1]), "FIT")
+
+    def test_mixed_sizes_and_order_independence(self):
+        sizes = [[1.1, .75, 1.6], [.7, .75, 1.6]]
+        self.assertEqual(placement_state(sizes, [2, 2], self.bay), "FIT")
+        self.assertEqual(placement_state(sizes[::-1], [2, 2], self.bay), "FIT")
+        self.assertEqual(placement_state([[1.6, .9, 1], [1.65, .9, 1]], [1, 1], self.bay), "IMPOSSIBLE")
+        # 동일 규격 품목 행을 나눠 넣어도 두 개로 집계한다.
+        self.assertEqual(placement_state([[1.6, .9, 1], [.9, 1.6, 1]], [1, 1], self.bay), "IMPOSSIBLE")
+
+    def test_large_quantity_no_expansion_and_no_invented_stack(self):
+        self.assertEqual(placement_state([[.001, .001, .001]], [10_000], self.bay), "FIT")
+        self.assertEqual(placement_state([[2.5, 1.5, .001]], [10_000], self.bay), "REVIEW")
+        self.assertEqual(placement_state([[2.5, 1.5, 1.6]], [2_147_483_647], self.bay), "IMPOSSIBLE")
+
+    def test_legacy_count_omission_and_model_candidate(self):
+        batch = scenario_1042()
+        batch["candidates"] = [batch["candidates"][0]]
+        batch["candidates"][0].update(capacity_volume_m3=6, cargo_bay_m=self.bay)
+        batch["request"].update(volume_m3=2.88, cargo_sizes_m=[[1.6, .9, 1]])
+        self.assertTrue(recommend(batch)["candidates"][0]["eligible"])
+        for counts, reason in (([2], "CARGO_DIMENSIONS"), ([1], None)):
+            batch["request"]["cargo_quantities"] = counts
+            row = recommend(batch)["candidates"][0]
+            self.assertEqual(row["eligible"], reason is None)
+            self.assertEqual(row["reason_codes"], [reason] if reason else [])
+            self.assertEqual(primary_reason(row), reason)
+            if reason:
+                self.assertIsNone(row["rank"])
+        # 적층 가능성이 있으나 확인되지 않은 이전 양성도 점수와 순위를 받지 않는다.
+        batch["request"].update(volume_m3=2.5, cargo_sizes_m=[[2.5, 1, .5]], cargo_quantities=[2])
+        row = recommend(batch)["candidates"][0]
+        self.assertEqual(row["reason_codes"], ["CARGO_PLACEMENT_REVIEW"])
+        self.assertEqual(primary_reason(row), "CARGO_PLACEMENT_REVIEW")
+        self.assertIsNone(row["rank"])
+        self.assertIsNone(row["score"])
+
+    def test_invalid_quantities_fail_contract(self):
+        batch = scenario_1042()
+        batch["request"]["cargo_sizes_m"] = [[1, 1, 1]]
+        for bad in ([], [1, 2], [0], [True], [1.0], ["1"], [-1], [2_147_483_648]):
+            batch["request"]["cargo_quantities"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ContractError):
+                recommend(batch)
+
+    def test_decimal_millimeter_never_rounds_up(self):
+        self.assertEqual(placement_state([[1.25, 1.5, 1.6]], [2], [2.499, 1.5, 1.6]), "IMPOSSIBLE")
+        self.assertEqual(placement_state([[1.25, 1.5, 1.6]], [2], self.bay), "FIT")

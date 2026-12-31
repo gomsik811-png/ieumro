@@ -1,0 +1,130 @@
+"""실제 시연 DB의 확정 경로와 모델 작업 판정을 대조한다.
+
+아직 웹 API는 새 순번 가드를 호출하지 않는다. 마지막 xfail은 그 결함의 재현이다.
+"""
+import re
+from datetime import datetime
+
+import pytest
+
+from dispatch.models import Assignment, Contract, TransportEvent, Trip
+from dispatch.trip_progress import read_progress
+from model.trip_progress import ProgressError, require_action
+
+from .test_add_ons import g, offers_of, respond, scenario, search  # noqa: F401
+from .test_transport import move, sign
+
+
+def _accept(g, scenario):
+    assert search(g, scenario).status_code == 200
+    received = respond(g, offers_of(g, scenario)["1061"]["offer_id"])
+    assert received.status_code == 201, received.data
+    return {a.request_id: a for a in Assignment.objects.filter(trip=scenario)}
+
+
+def _signed(g, login, assignments):
+    shipper1, shipper2 = login("shipper"), login("shipper2")
+    bases = {}
+    for rid, assignment in assignments.items():
+        owner = shipper2 if rid == "1061" else shipper1
+        assert owner.put(f"/api/requests/{rid}/receiver/", {
+            "receiver_name": "시연 인수자", "receiver_phone": "01012349876",
+        }).status_code == 200
+        bases[rid] = (sign(g, owner, assignment.pk), owner)
+    return bases
+
+
+def _current(trip, hub, rid, kind, operation):
+    state = read_progress(trip.pk)
+    first = state["next_stop"]["actions"][0]
+    assert (state["next_stop"]["hub_id"], first["request_id"], first["action_type"], first["operation"]) == (
+        hub, rid, kind, operation,
+    )
+    return state
+
+
+def test_confirmed_route_1061_projection_uses_current_db_version(g, login, scenario, scalar):
+    original = read_progress(scenario.pk)
+    before = {c.assignment_id: c.content_sha256 for c in Contract.objects.filter(assignment__trip=scenario)}
+    assignments = _accept(g, scenario)
+    after = read_progress(scenario.pk)
+    assert after["route_revision"] == original["route_revision"] + 1
+    assert after["next_stop"]["hub_id"] == "SE"
+    assert after["next_stop"]["actions"][0]["request_id"] == "1051"
+    assert after["next_stop"]["actions"][0]["operation"] == "WAIT_SIGNATURE"
+    bases = _signed(g, login, assignments)
+    after = _current(scenario, "SE", "1051", "PICKUP", "LOAD")
+    with pytest.raises(ProgressError, match="STALE_ROUTE"):
+        require_action(after, request_id="1051", command="LOADED", expected_route_revision=original["route_revision"])
+    with pytest.raises(ProgressError, match="WRONG_ROUTE_ACTION"):
+        require_action(after, request_id="1061", command="LOADED", expected_route_revision=after["route_revision"])
+
+    expected = [
+        ("SE", "1051", "PICKUP"), ("CA", "1052", "PICKUP"), ("CA", "1061", "PICKUP"),
+        ("DJ", "1053", "PICKUP"), ("DG", "1052", "DROPOFF"), ("DG", "1061", "DROPOFF"),
+        ("BS", "1051", "DROPOFF"), ("BS", "1053", "DROPOFF"),
+    ]
+    completed = 0
+    for hub, rid, kind in expected:
+        base, owner = bases[rid]
+        if kind == "PICKUP":
+            state = _current(scenario, hub, rid, kind, "LOAD")
+            assert datetime.fromisoformat(state["next_stop"]["planned_arrival_at"]) <= datetime.fromisoformat(
+                state["next_stop"]["planned_departure_at"]
+            )
+            require_action(state, request_id=rid, command="LOADED", expected_route_revision=state["route_revision"])
+            assert move(g, base, "LOADED")["status"] == "LOADED"
+            state = _current(scenario, hub, rid, kind, "START")
+            # 응답 유실 재시도를 실제 API에서 한 번 더 보낸다.
+            assert g.post(f"{base}/status/", {"status": "LOADED"}).status_code == 200
+            require_action(state, request_id=rid, command="IN_TRANSIT", expected_route_revision=state["route_revision"])
+            assert move(g, base, "IN_TRANSIT")["status"] == "IN_TRANSIT"
+            if rid == "1051":
+                # 현재 UI가 채택한 request.pickup_at 정렬은 다음 천안 대신 1051의 부산 하차를 선택한다.
+                legacy = min(g.get("/api/assignments/").data, key=lambda a: a["request"]["pickup_at"])
+                assert legacy["request_id"] == "1051" and legacy["status"] == "IN_TRANSIT"
+                next_stop = read_progress(scenario.pk)["next_stop"]
+                assert next_stop["hub_id"] == "CA"
+                assert [a["request_id"] for a in next_stop["actions"]] == ["1052", "1061"]
+                with pytest.raises(ProgressError, match="WRONG_ROUTE_ACTION"):
+                    require_action(read_progress(scenario.pk), request_id="1051", command="ARRIVE",
+                                   expected_route_revision=after["route_revision"])
+        else:
+            state = _current(scenario, hub, rid, kind, "ARRIVE")
+            require_action(state, request_id=rid, command="ARRIVE", expected_route_revision=state["route_revision"])
+            assert g.post(f"{base}/arrive/").status_code == 200
+            state = _current(scenario, hub, rid, kind, "CONFIRM_RECEIPT")
+            require_action(state, request_id=rid, command="COMPLETED", expected_route_revision=state["route_revision"])
+            messages = owner.get(f"/api/requests/{rid}/receiver-messages/").data
+            code = "".join(re.search(r"인수 번호 (\d{3}) (\d{3})", messages[-1]["body"]).groups())
+            response = g.post(f"{base}/receipt-code/verify/", {"code": code})
+            assert response.status_code == 200, response.data
+            assert response.data["status"] == "COMPLETED"
+            assert g.post(f"{base}/receipt-code/verify/", {"code": code}).status_code == 200
+            completed += 1
+            assert scalar("SELECT count(*) FROM settlements s JOIN assignments a USING (assignment_id)"
+                          " WHERE a.trip_id=%s", scenario.pk) == completed
+            assert Trip.objects.get(pk=scenario.pk).status == ("COMPLETED" if completed == 4 else "IN_TRANSIT")
+    assert read_progress(scenario.pk)["next_stop"] is None
+    assert TransportEvent.objects.filter(assignment__trip=scenario, event_type="COMPLETED").count() == 4
+    after_contracts = {c.assignment_id: c.content_sha256 for c in Contract.objects.filter(assignment__trip=scenario)}
+    assert len(after_contracts) == 4 and before.items() <= after_contracts.items()
+
+    # 화주 API는 기사 전체 경로가 아닌 자기 배차만 조회한다.
+    assert login("shipper2").get(f"/api/assignments/{assignments['1051'].pk}/").status_code == 404
+    assert all(a["request_id"] != "1051" for a in login("shipper2").get("/api/assignments/").data)
+
+
+def test_next_stop_guard_must_be_connected_to_existing_api(g, login, scenario):
+    assignments = _accept(g, scenario)
+    bases = _signed(g, login, assignments)
+    base, _ = bases["1051"]
+    move(g, base, "LOADED", "IN_TRANSIT")
+    # 서울 출발 직후 특정 화물의 부산 하차를 먼저 누르면 서버가 거절해야 한다.
+    # 기존 서비스는 per-request IN_TRANSIT만 검사하므로 현재 이 테스트는 실패한다.
+    response = g.post(f"{base}/arrive/")
+    if response.status_code == 200:
+        assert response.data["receipt"]["arrived_at"] is not None
+        pytest.xfail("재현 확인: 천안 상차가 남아 있어도 부산 도착 API가 HTTP 200으로 도착 시각을 저장했다.")
+    assert response.status_code == 409
+    assert response.data["code"] == "WRONG_ROUTE_ACTION"

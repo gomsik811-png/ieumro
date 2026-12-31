@@ -56,6 +56,10 @@ NO_BAY = dict.fromkeys(("cargo_bay_length_m", "cargo_bay_width_m", "cargo_bay_he
         ({"volume_m3": "2"}, NO_BAY, 4, []),
         ({"volume_m3": "2"}, {"capacity_volume_m3": None}, 4, ["MISSING_DATA"]),
         (box(100, 150, 160, 2), {}, 4, []),
+        (box(160, 90, 100, 2), {}, 4, ["CARGO_DIMENSIONS"]),
+        (box(160, 90, 100, 1), {}, 4, []),
+        (box(250, 100, 50, 2), {}, 4, ["CARGO_PLACEMENT_REVIEW"]),
+        (box(250, 75, 50, 2), {}, 4, []),
         (box(100, 150, 160, 3), {}, 4, ["CAPACITY"]),
         (box(100, 150, 160.1, 2), {}, 4, ["CAPACITY", "CARGO_DIMENSIONS"]),
     ],
@@ -113,7 +117,8 @@ def test_rematch_keeps_dimensions_and_checks_each_vehicle(login, demo, scalar):
     ) == ["CARGO_DIMENSIONS"]
 
 
-@pytest.mark.parametrize("change", [{"capacity_volume_m3": "5.9999"}, {"cargo_bay_height_m": "1.599"}, NO_BAY])
+@pytest.mark.parametrize("change", [{"capacity_volume_m3": "5.9999"}, {"cargo_bay_height_m": "1.599"},
+                                    {"cargo_bay_length_m": "1.999"}, NO_BAY])
 def test_accept_rechecks_changed_vehicle_and_preserves_other_offer(login, demo, scalar, change):
     shipper, a, b = login("shipper"), login("a"), login("b")
     rid = register(shipper, order(demo, **box(100, 150, 160, 2)))["request_id"]

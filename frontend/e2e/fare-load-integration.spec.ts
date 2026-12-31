@@ -43,7 +43,7 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
   // 앞선 1042 수락 여부에 따라 남은 기사 수가 달라지므로 같은 시각의 독립 조회와 비교한다.
   async function compare(
     size: { length_cm: string; quantity: number } | { volume_m3: string },
-    reason?: 'CARGO_DIMENSIONS' | 'CAPACITY',
+    reason?: 'CARGO_DIMENSIONS' | 'CAPACITY' | 'CARGO_PLACEMENT_REVIEW',
   ) {
     await expect(apply).toHaveCount(0)
     await expect(page.getByText(/적격 기사 \d+명/)).toHaveCount(0)
@@ -86,10 +86,14 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
     await expect(amount).toHaveValue('312000')
     if (reason) {
       await expect(panel).toContainText(reason === 'CARGO_DIMENSIONS'
-        ? '화물 한 개가 적재함보다 큽니다' : '중량이나 부피가 적재 한도를 넘습니다')
+        ? '화물의 크기 또는 수량이 적재함에 맞지 않습니다' : reason === 'CARGO_PLACEMENT_REVIEW'
+          ? '적층이나 복합 배치를 확인해야 합니다' : '중량이나 부피가 적재 한도를 넘습니다')
     }
   }
 
+  await compare({ length_cm: '250', quantity: 2 }, 'CARGO_PLACEMENT_REVIEW')
+  await panel.screenshot({ path: info.outputPath('fare-load-review.png'), animations: 'disabled' })
+  await page.getByLabel('세로(cm)').fill('75')
   await compare({ length_cm: '250', quantity: 2 })
   await panel.screenshot({ path: info.outputPath('fare-load-fit.png'), animations: 'disabled' })
   await length.fill('250.1') // 총 2.501m³이지만 적재함보다 1mm 길다.
@@ -97,6 +101,7 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
   await panel.screenshot({ path: info.outputPath('fare-load-length.png'), animations: 'disabled' })
   await length.fill('250')
   await compare({ length_cm: '250', quantity: 2 })
+  await page.getByLabel('세로(cm)').fill('100')
   await quantity.fill('4') // 단품은 통과하지만 4개 합계가 5m³다.
   await compare({ length_cm: '250', quantity: 4 }, 'CAPACITY')
   await mode.selectOption('VOLUME')

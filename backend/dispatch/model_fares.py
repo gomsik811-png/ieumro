@@ -3,6 +3,7 @@
 from django.conf import settings
 
 from model import fare
+from model.cargo_vehicle import vehicle_type_matches
 from . import lanes
 
 # 실제 적재 가능한 중량은 배차 시 vehicles.capacity_kg로 다시 확인한다.
@@ -24,12 +25,13 @@ def preview(data, route=None):
         return dict(base, status=code, message=message, model_version=fare.VERSION, price_month=fare.MONTH,
                     estimate_krw=None, mae_krw=None, sample_count=0, vehicle_label=None)
 
+    if not vehicle_type_matches(vehicle, [category]):
+        # 운임 자료 부재와 실제 차종 조건 불일치는 다른 상태다.
+        return unavailable("CARGO_VEHICLE_MISMATCH", "냉장 식품은 냉장 차량을 선택해 주세요.")
     if km is None:
         return unavailable("ROUTE_PENDING", "경로 확인 대기 중입니다. 도로 거리를 확인한 뒤 조회하세요.")
     if category in ("FROZEN_FOOD", "HAZARDOUS", "CHEMICAL"):
         return unavailable("UNSUPPORTED_CARGO", "특수 운송 조건과 비용을 따로 확인해야 하는 화물입니다.")
-    if category == "CHILLED_FOOD" and vehicle != "COLD":
-        return unavailable("UNSUPPORTED_CARGO", "냉장 식품은 냉장 차량을 선택해 주세요.")
     if tonnage in NOMINAL_KG and data["weight_kg"] > NOMINAL_KG[tonnage]:
         if vehicle == "COLD":
             return unavailable("WEIGHT_OUT_OF_RANGE", "냉장 차량은 1톤 탑차까지만 운임을 비교할 수 있습니다.")
