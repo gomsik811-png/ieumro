@@ -25,6 +25,7 @@ export function ContractPaper({ contract, order }: { contract: Contract; order: 
           { label: '차량', value: `${vehicleType(terms.vehicle.vehicle_type)} ${kg(terms.vehicle.capacity_kg)}, ${terms.vehicle.plate_no ?? '번호 없음'}` },
           { label: '화주', value: <PartyLine {...terms.shipper} /> },
           { label: '기사', value: <PartyLine {...terms.driver} /> },
+          ...(terms.receiver_name ? [{ label: '받는 사람', value: terms.receiver_name }] : []),
           { label: '계약 운임', value: won(contract.contract_fare_krw), strong: true },
         ]}
       />

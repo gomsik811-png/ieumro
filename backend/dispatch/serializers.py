@@ -10,7 +10,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from . import receipts
+from . import places, receipts
 from .mock_pg import CARDS
 from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
 
@@ -121,9 +121,42 @@ class ReceiverSerializer(serializers.Serializer):
         return f"{digits[:3]}-{digits[3:-4]}-{digits[-4:]}"
 
 
-class RequestCreateSerializer(serializers.Serializer):
-    origin_hub_id = serializers.CharField()
-    destination_hub_id = serializers.CharField()
+class PlacesSerializer(serializers.Serializer):
+    """상차지와 하차지. 곳마다 거점을 고르거나 주소를 입력한다. 주소를 보내면 거점은 서버가 정한다."""
+
+    origin_hub_id = serializers.CharField(max_length=100, required=False, help_text="거점을 고를 때만 보낸다")
+    destination_hub_id = serializers.CharField(max_length=100, required=False, help_text="거점을 고를 때만 보낸다")
+    origin_address = serializers.CharField(max_length=200, required=False, help_text="상차지 주소. 위도, 경도와 함께 보낸다")
+    origin_lat = serializers.DecimalField(9, 6, required=False, min_value=33, max_value=39)
+    origin_lon = serializers.DecimalField(9, 6, required=False, min_value=124, max_value=132)
+    destination_address = serializers.CharField(max_length=200, required=False, help_text="하차지 주소. 위도, 경도와 함께 보낸다")
+    destination_lat = serializers.DecimalField(9, 6, required=False, min_value=33, max_value=39)
+    destination_lon = serializers.DecimalField(9, 6, required=False, min_value=124, max_value=132)
+
+    def validate(self, data):
+        for side in places.SIDES:
+            sent = [f"{side}_{name}" in data for name in ("address", "lat", "lon")]
+            if any(sent) and not all(sent):
+                raise serializers.ValidationError({f"{side}_address": "주소를 다시 찾아 주세요."})
+            if not any(sent) and f"{side}_hub_id" not in data:
+                raise serializers.ValidationError({f"{side}_hub_id": "이 필드는 필수 항목입니다."})
+        return data
+
+
+class RoutePreviewSerializer(serializers.Serializer):
+    """입력한 두 곳의 거리와, 콜을 보낼 거점"""
+
+    origin_area = serializers.CharField(help_text="노선 표지판에 쓸 짧은 이름")
+    destination_area = serializers.CharField()
+    origin_hub = HubSerializer(allow_null=True, help_text="연결할 거점. 가까운 거점이 없으면 null")
+    destination_hub = HubSerializer(allow_null=True)
+    route_km = serializers.FloatField()
+    drive_min = serializers.IntegerField()
+    toll_krw = serializers.IntegerField(allow_null=True, help_text="승용차·소형 화물차 기준 통행료. 거점만 골랐으면 null")
+    problem = serializers.CharField(allow_null=True, help_text="등록할 수 없는 이유. 등록할 수 있으면 null")
+
+
+class RequestCreateSerializer(PlacesSerializer):
     required_type = serializers.ChoiceField(VEHICLE_TYPES)
     cargo_category = serializers.CharField(max_length=50, help_text="자세한 품명")
     category_code = serializers.CharField(
@@ -172,6 +205,9 @@ class RequestCreateSerializer(serializers.Serializer):
     validate_receiver_phone = ReceiverSerializer.validate_receiver_phone
 
     def validate(self, data):
+        super().validate(data)
+        if places.has_address(data) and data["allow_consolidation"]:
+            raise serializers.ValidationError({"allow_consolidation": "주소를 입력한 화물은 아직 혼적할 수 없습니다."})
         if data["preferred_at"] <= timezone.now():
             raise serializers.ValidationError({"preferred_at": "지금보다 뒤의 시각을 입력해 주세요."})
         if data["latest_at"] < data["preferred_at"]:
@@ -220,8 +256,9 @@ class OrderSerializer(serializers.Serializer):
     revision = serializers.IntegerField()
     status = serializers.CharField(source="request.status")
     dispatch_mode = serializers.CharField()
-    origin = HubSerializer(source="origin_hub")
-    destination = HubSerializer(source="destination_hub")
+    origin = serializers.SerializerMethodField(help_text="화주가 주소를 입력했으면 이름, 주소, 좌표가 그 주소의 값이다")
+    destination = serializers.SerializerMethodField(help_text="상차지와 같다")
+    by_address = serializers.SerializerMethodField(help_text="상차지나 하차지를 주소로 입력했는지")
     required_type = serializers.CharField()
     cargo_category = serializers.CharField(help_text="자세한 품명")
     category_code = serializers.CharField(allow_null=True, help_text="화물 종류 코드. 고르지 않은 요청은 null")
@@ -240,6 +277,36 @@ class OrderSerializer(serializers.Serializer):
     fare_per_km = serializers.FloatField(allow_null=True, help_text="운임 ÷ 거리. 소수 첫째 자리까지")
     allow_consolidation = serializers.BooleanField()
     payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 화주가 정하지 않았으면 null")
+
+    # 배차 전의 기사에게는 동네까지만 보여 준다.
+    exact = False
+
+    def _place(self, revision, side):
+        place = HubSerializer(getattr(revision, f"{side}_hub")).data
+        address = getattr(revision, f"{side}_address")
+        if address is None:
+            return place
+        shown = address if self.exact else places.rough(address) or place["area"] or place["name"]
+        digits = Decimal("0.000001" if self.exact else "0.01")
+        lat, lon = (str(Decimal(value).quantize(digits)) for value in places.point(revision, side))
+        return {**place, "name": shown, "address": shown, "area": places.city(address), "lat": lat, "lon": lon}
+
+    @extend_schema_field(HubSerializer)
+    def get_origin(self, revision):
+        return self._place(revision, "origin")
+
+    @extend_schema_field(HubSerializer)
+    def get_destination(self, revision):
+        return self._place(revision, "destination")
+
+    def get_by_address(self, revision) -> bool:
+        return bool(revision.origin_address or revision.destination_address)
+
+
+class AssignedOrderSerializer(OrderSerializer):
+    """배차된 기사와 화주가 보는 화물. 주소를 끝까지 보여 준다."""
+
+    exact = True
 
 
 class ReceiptCodeSerializer(serializers.Serializer):
@@ -293,9 +360,7 @@ class SigningSerializer(serializers.Serializer):
         return ReceiptSerializer(receipts.summary(assignment)).data
 
 
-class FarePreviewInputSerializer(serializers.Serializer):
-    origin_hub_id = serializers.CharField(max_length=100)
-    destination_hub_id = serializers.CharField(max_length=100)
+class FarePreviewInputSerializer(PlacesSerializer):
     required_type = serializers.ChoiceField(VEHICLE_TYPES)
     weight_kg = serializers.IntegerField(min_value=1, max_value=MAX_INT)
     category_code = serializers.CharField(max_length=50, required=False, allow_null=True, allow_blank=True)
@@ -305,6 +370,7 @@ class FarePreviewInputSerializer(serializers.Serializer):
     def validate(self, data):
         if set(self.initial_data) - self.fields.keys():
             raise serializers.ValidationError("운임 조회에 필요한 항목만 보내 주세요.")
+        super().validate(data)
         if not BodyType.objects.filter(pk=data["body_type"], active=True).exists():
             raise serializers.ValidationError({"body_type": "비교할 적재함을 선택해 주세요."})
         if not TonnageClass.objects.filter(pk=data["tonnage_class"], active=True).exists():
@@ -329,7 +395,7 @@ class FareCompareInputSerializer(serializers.Serializer):
             raise serializers.ValidationError("자동 추천만 비교할 수 있습니다.")
         draft = data["request"]
         quote = FarePreviewInputSerializer(data={
-            **{key: draft[key] for key in ("origin_hub_id", "destination_hub_id", "required_type", "weight_kg")},
+            **{key: draft[key] for key in (*PlacesSerializer().fields, "required_type", "weight_kg") if key in draft},
             "category_code": draft["cargo"]["category_id"],
             "body_type": data["body_type"],
             "tonnage_class": data["tonnage_class"],
@@ -348,7 +414,7 @@ class FarePreviewSerializer(serializers.Serializer):
     price_month = serializers.CharField()
     message = serializers.CharField()
     route_km = serializers.FloatField(allow_null=True)
-    distance_source = serializers.CharField(help_text="DEMO는 시연 구간 거리, PENDING은 경로 확인 대기")
+    distance_source = serializers.CharField(help_text="DEMO는 시연 구간 거리, KAKAO는 입력한 주소의 도로 거리, PENDING은 경로 확인 대기")
 
 
 class DriverRankingSerializer(serializers.Serializer):
@@ -438,7 +504,9 @@ class CargoInputSerializer(serializers.Serializer):
     quantity = serializers.IntegerField()
 
 
-class RequestSerializer(OrderSerializer):
+class RequestSerializer(AssignedOrderSerializer):
+    origin_address = serializers.CharField(allow_null=True, help_text="입력한 상차지 주소. 거점을 골랐으면 null")
+    destination_address = serializers.CharField(allow_null=True, help_text="입력한 하차지 주소. 거점을 골랐으면 null")
     receiver_name = serializers.CharField(source="request.receiver_name", allow_null=True)
     receiver_phone = serializers.CharField(source="request.receiver_phone", allow_null=True)
     cargo_input = CargoInputSerializer(allow_null=True, help_text="단일 품목의 입력값. 원본을 특정하지 못하면 null")
@@ -741,7 +809,7 @@ class AssignmentSerializer(SigningSerializer):
     depart_at = serializers.DateTimeField(source="reserved_from", help_text="상차지로 출발해야 하는 시각")
     expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="예상 하차 완료 시각")
     proofs = serializers.SerializerMethodField()
-    request = OrderSerializer(source="revision")
+    request = AssignedOrderSerializer(source="revision")
 
     @extend_schema_field(ProofSerializer(many=True))
     def get_proofs(self, assignment):
@@ -875,6 +943,9 @@ class ContractTermsSerializer(serializers.Serializer):
     allow_consolidation = serializers.BooleanField()
     fare_krw = serializers.IntegerField()
     extra_cost_rule = serializers.CharField()
+    receiver_name = serializers.CharField(
+        required=False, allow_null=True, help_text="수락할 때 등록되어 있던 받는 사람. 0026 전에 만든 계약서에는 없다"
+    )
 
 
 @extend_schema_field(ContractTermsSerializer)

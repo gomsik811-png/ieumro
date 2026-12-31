@@ -8,8 +8,11 @@ export type UsernameCheck = Schemas['UsernameCheck']
 export type Role = Schemas['RoleEnum']
 export type Hub = Schemas['Hub']
 export type HubPath = Schemas['HubPath']
+/** 상차지와 하차지. 곳마다 거점이나 주소 중 하나를 보낸다. */
+export type PlacesInput = Schemas['Places']
+export type RoutePreview = Schemas['RoutePreview']
 /** 화주의 요청, 기사의 콜, 배차가 함께 쓰는 화물 정보 */
-export type Order = Schemas['Order']
+export type Order = Schemas['AssignedOrder']
 export type ShipperRequest = Schemas['Request']
 /** 배차마다 하나인 하차 확인. 인수 번호 자체는 기사와 화주 누구에게도 오지 않는다. */
 export type Receipt = Schemas['Receipt']

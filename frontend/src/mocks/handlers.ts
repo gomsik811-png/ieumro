@@ -1,7 +1,8 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
+import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PlacesInput, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
 import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
+import { routeOf, withPlaces } from './places'
 import { orderOf, receiptHandlers, receiptOf } from './receipt'
 
 type Reason = components['schemas']['Reason']
@@ -263,6 +264,7 @@ export const handlers = [
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
+  http.post('*/api/routes/preview/', as('SHIPPER', ({ body }) => HttpResponse.json(routeOf(body as PlacesInput)))),
   http.get('*/api/hubs/path/', as(null, ({ query }) => {
     const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))
     return HttpResponse.json({ path: ends.every((hub) => hub) ? ends.map((hub) => [Number(hub!.lat), Number(hub!.lon)]) : [] })
@@ -332,11 +334,13 @@ export const handlers = [
 
   http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),
   http.post('*/api/requests/', as('SHIPPER', ({ db, body }) => {
-    const input = body as RequestCreate
+    const route = routeOf(body as RequestCreate)
+    const input = { ...(body as RequestCreate), origin_hub_id: route.origin_hub?.hub_id, destination_hub_id: route.destination_hub?.hub_id }
     const { submission_id = '' } = input
     const first = find(db, db.submissions[submission_id])
     if (first) return HttpResponse.json(withAssignment(db, first))
     const lane = `${input.origin_hub_id}-${input.destination_hub_id}`
+    if (route.problem) return reject(400, 'PLACE_NOT_SERVED', route.problem)
     if (!LANES[lane]) return reject(400, 'LANE_NOT_SUPPORTED', '아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
     const id = String(2001 + db.requests.length - 3)
     if (input.category_code && !CATEGORIES.some((category) => category.code === input.category_code))
@@ -344,6 +348,7 @@ export const handlers = [
     const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
     const category_code = input.category_code ?? null
     const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at, receiver_name: input.receiver_name ?? null, receiver_phone: input.receiver_phone ?? null })
+    withPlaces(created, input, route)
     db.requests.unshift(created)
     db.submissions[submission_id] = id
     return HttpResponse.json(withAssignment(db, created), { status: 201 })
