@@ -20,7 +20,7 @@ def _stamp(conn, mode, demo_at):
 def _request(conn, rid, revision):
     # 최소 입력만 읽는다. 연락처·결제 정보는 추천 모듈에 넘기지 않는다.
     # 단품 치수는 요청 본문 대신 해당 차수의 품목에 있다. 발송과 수락 직전에 같은 자료를 읽는다.
-    columns = ",".join(k for k in Request.model_fields if k not in ("cargo_sizes_m", "cargo_category_codes"))
+    columns = ",".join(k for k in Request.model_fields if k not in ("cargo_sizes_m", "cargo_quantities", "cargo_category_codes"))
     record = conn.execute(
         f"""SELECT row_to_json(r),r.route_km FROM (SELECT {columns},route_km,
             ARRAY(SELECT ARRAY[i.length_m, i.width_m, i.height_m] FROM freight.cargo_items i
@@ -28,7 +28,10 @@ def _request(conn, rid, revision):
                   ORDER BY i.cargo_item_id) AS cargo_sizes_m,
             ARRAY(SELECT i.category_code FROM freight.cargo_items i
                   WHERE i.request_id=rev.request_id AND i.revision=rev.revision
-                  ORDER BY i.cargo_item_id) AS cargo_category_codes
+                  ORDER BY i.cargo_item_id) AS cargo_category_codes,
+            ARRAY(SELECT i.quantity FROM freight.cargo_items i
+                  WHERE i.request_id=rev.request_id AND i.revision=rev.revision AND i.length_m IS NOT NULL
+                  ORDER BY i.cargo_item_id) AS cargo_quantities
             FROM freight.request_revisions rev """
         "WHERE request_id=%s AND revision=%s) r", (rid, revision)
     ).fetchone()

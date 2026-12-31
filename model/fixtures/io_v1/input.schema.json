@@ -205,6 +205,11 @@
             }
           ],
           "title": "Transfer Min"
+        },
+        "schedule_resolved": {
+          "default": false,
+          "title": "Schedule Resolved",
+          "type": "boolean"
         }
       },
       "required": [
@@ -319,6 +324,23 @@
           },
           "title": "Cargo Category Codes",
           "type": "array"
+        },
+        "cargo_quantities": {
+          "anyOf": [
+            {
+              "items": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cargo Quantities"
         },
         "preferred_at": {
           "format": "date-time",

@@ -185,7 +185,7 @@ it('개별 치수와 수량은 후보 확인과 등록에 동일하게 보내고
   change('높이(cm)', '80')
   change('수량(개)', '2')
   await userEvent.click(screen.getByRole('button', { name: '등록 전 후보 수 확인' }))
-  expect(await screen.findByText(/화물 한 개가 적재함보다 큽니다/)).toBeTruthy()
+  expect(await screen.findByText(/화물의 크기 또는 수량이 적재함에 맞지 않습니다/)).toBeTruthy()
   expect(screen.getByText(/중량이나 부피가 적재 한도를 넘습니다/)).toBeTruthy()
   expect(screen.getByText(/운행 정보나 차량 정보가 부족합니다/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: '이 시각으로 찾기' })).toBeNull()
@@ -196,7 +196,7 @@ it('개별 치수와 수량은 후보 확인과 등록에 동일하게 보내고
   expect(sent[1]).toEqual({ ...sent[0], submission_id: expect.any(String) })
   change('수량(개)', '3')
   change('수량(개)', '2')
-  expect(screen.queryByText(/화물 한 개가 적재함보다 큽니다/)).toBeNull()
+  expect(screen.queryByText(/화물의 크기 또는 수량이 적재함에 맞지 않습니다/)).toBeNull()
 })
 
 it('세 변의 누락·0·잘못된 정밀도와 허용 범위 밖의 수량은 조회와 등록 모두 막는다', async () => {

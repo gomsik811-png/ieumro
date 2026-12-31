@@ -52,7 +52,7 @@ State = Literal["EMPTY", "RESERVED", "DRIVING"]
 Vehicle = Literal["COLD", "DRY"]
 Reason = Literal[
     "OFF_DUTY", "DISTANCE_LIMIT", "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS",
-    "TOO_EARLY", "TOO_LATE", "OVERLAP", "MISSING_DATA",
+    "CARGO_PLACEMENT_REVIEW", "TOO_EARLY", "TOO_LATE", "OVERLAP", "MISSING_DATA",
 ]
 
 
@@ -72,6 +72,8 @@ class Request(Record):
     cargo_sizes_m: list[Size] = Field(default_factory=list)
     # 실제 해당 차수의 품목 코드. 미등록 코드는 None으로 보존한다.
     cargo_category_codes: list[ID | None] = Field(default_factory=list)
+    # 기존 v1 입력에는 수량이 없었다. DB와 신규 임시 입력은 치수별 실제 수량을 전달한다.
+    cargo_quantities: list[Positive] | None = None
     preferred_at: Time
     latest_at: Time
     selected_pickup_at: Time
@@ -81,6 +83,12 @@ class Request(Record):
     unload_min: Minutes
     delivery_deadline_at: Time | None
     fare_krw: Annotated[int, Field(ge=0, le=9_223_372_036_854_775_807)] | None
+
+    @model_validator(mode="after")
+    def check_cargo_quantities(self):
+        if self.cargo_quantities is not None and len(self.cargo_quantities) != len(self.cargo_sizes_m):
+            raise RuleViolation("화물 치수와 수량의 품목 수가 다름")
+        return self
 
     def check_selection(self):
         if not self.preferred_at <= self.selected_pickup_at <= self.latest_at:

@@ -23,7 +23,8 @@ REASONS = {
     "ROUTE": "운행 구간이 맞지 않습니다.",
     "TYPE": "차종이 맞지 않습니다.",
     "CAPACITY": "적재 한도를 넘습니다.",
-    "CARGO_DIMENSIONS": "화물 크기가 적재함보다 큽니다.",
+    "CARGO_DIMENSIONS": "화물의 크기 또는 수량이 적재함에 맞지 않습니다.",
+    "CARGO_PLACEMENT_REVIEW": "여러 포장의 적층·배치 가능 여부를 확인해야 합니다.",
     "MISSING_DATA": "운행 정보가 부족합니다.",
     "DISTANCE_LIMIT": "상차지에서 너무 멉니다.",
     "TOO_EARLY": "상차 시각까지 도착할 수 없습니다.",
@@ -71,10 +72,12 @@ def reserved_trips(driver):
 
 
 def cargo_sizes(revisions):
-    """요청 차수마다 크기를 적은 화물의 (길이, 너비, 높이) 목록. 부피만 적은 화물은 빠진다."""
+    """요청 차수마다 치수가 있는 화물의 (길이, 너비, 높이, 수량) 목록. 부피 입력은 별도 처리한다."""
     sizes = {}
     items = CargoItem.objects.filter(request_id__in=[r.request_id for r in revisions], length_m__isnull=False)
-    for request_id, revision, *size in items.values_list("request_id", "revision", "length_m", "width_m", "height_m"):
+    for request_id, revision, *size in items.order_by("cargo_item_id").values_list(
+        "request_id", "revision", "length_m", "width_m", "height_m", "quantity"
+    ):
         sizes.setdefault((request_id, revision), []).append(size)
     return sizes
 
@@ -145,7 +148,8 @@ def _check_one(revision, driver, a, now, records, cargo, codes=()):
     if not vehicle_type_matches(revision.required_type, codes, vehicle_type=vehicle.vehicle_type):
         reasons.append("TYPE")
     reasons.extend(load_reasons(
-        weight_kg=revision.weight_kg, volume_m3=revision.volume_m3, cargo_sizes_m=cargo,
+        weight_kg=revision.weight_kg, volume_m3=revision.volume_m3,
+        cargo_sizes_m=[row[:3] for row in cargo], cargo_quantities=[row[3] for row in cargo],
         capacity_kg=vehicle.capacity_kg, capacity_volume_m3=vehicle.capacity_volume_m3,
         cargo_bay_m=bay_size(vehicle), fill_rate=settings.VOLUME_FILL_RATE,
     ))

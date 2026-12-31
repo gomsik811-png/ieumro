@@ -138,7 +138,8 @@
 - 개별 치수가 있으면 높이를 유지한 채 바닥에서 돌려 적재함에 들어가는지 확인합니다.
   들어가지 않으면 `CARGO_DIMENSIONS`, 차량 적재함 치수가 부족하면 `MISSING_DATA`입니다.
   총부피만 보내면 단품 치수를 추정하지 않습니다.
-  최초 배차에서는 문 크기와 여러 개의 실제 배치를 검증하지 않습니다.
+  치수와 수량이 있으면 겹치지 않는 바닥 배치가 확인된 경우만 자동 통과합니다. 두 포장이 적층을 가정해도 들어갈 수 없으면 `CARGO_DIMENSIONS`, 배치를 확인하지 못하면 `CARGO_PLACEMENT_REVIEW`입니다.
+  적층 허용 여부·문 크기·고정 공간·하중 분포는 최초 배차에서 보장하지 않습니다.
 
 화주 요청의 목록, 상세, 등록, 취소 응답에는 다시 등록할 수 있도록 현재 차수의 `cargo_input`이 붙습니다.
 기사의 콜 목록에는 이 필드를 추가하지 않습니다.
@@ -393,7 +394,7 @@
 | 409 | `NOT_DIRECT` | 자동 추천 요청이라 콜 목록에서 받을 수 없음 |
 | 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
 
-`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `CARGO_DIMENSIONS`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
+`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `CARGO_DIMENSIONS`, `CARGO_PLACEMENT_REVIEW`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
 
 운행 일정이 여러 개면 운송 시간과 겹치는 일정의 사유를 먼저 보냅니다. 이미 끝난 일정은 비교하지 않으며, 남은 일정이 없으면 `MISSING_DATA`입니다.
 

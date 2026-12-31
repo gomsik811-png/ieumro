@@ -49,8 +49,8 @@ def request_payload(revision, draft_cargo=None):
         sizes = cargo_sizes([revision]).get(key, [])
         codes = cargo_category_codes([revision]).get(key, [])
     else:
-        # 등록 전 미리보기와 운임 비교에는 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
-        sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m")]] if "length_m" in draft_cargo else []
+        # 검증된 단품 크기와 실제 수량을 읽는다. 총부피에 수량을 다시 곱하지 않는다.
+        sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m", "quantity")]] if "length_m" in draft_cargo else []
         codes = [draft_cargo.get("category_id")]
     return {
         "request_id": revision.request_id,
@@ -61,7 +61,8 @@ def request_payload(revision, draft_cargo=None):
         "required_type": revision.required_type,
         "weight_kg": revision.weight_kg,
         "volume_m3": _number(revision.volume_m3),
-        "cargo_sizes_m": [list(map(float, size)) for size in sizes],
+        "cargo_sizes_m": [list(map(float, size[:3])) for size in sizes],
+        "cargo_quantities": [size[3] for size in sizes],
         "cargo_category_codes": codes,
         "preferred_at": _time(revision.preferred_at),
         "latest_at": _time(revision.latest_at),

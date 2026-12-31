@@ -42,6 +42,7 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         reasons.append("TYPE")
     reasons.extend(load_reasons(
         weight_kg=r.weight_kg, volume_m3=r.volume_m3, cargo_sizes_m=r.cargo_sizes_m,
+        cargo_quantities=r.cargo_quantities,
         capacity_kg=c.capacity_kg, capacity_volume_m3=c.capacity_volume_m3,
         cargo_bay_m=c.cargo_bay_m, fill_rate=c.volume_fill_rate,
     ))

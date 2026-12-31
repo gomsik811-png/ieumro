@@ -28,7 +28,7 @@ class Preview(Record):
 
 # 설명을 한 가지로 줄일 때만 적용한다. 근무별 모든 사유와 점수는 그대로 둔다.
 REASONS = (
-    "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS", "OFF_DUTY", "DISTANCE_LIMIT",
+    "ROUTE", "TYPE", "CAPACITY", "CARGO_DIMENSIONS", "CARGO_PLACEMENT_REVIEW", "OFF_DUTY", "DISTANCE_LIMIT",
     "MISSING_DATA", "TOO_EARLY", "TOO_LATE", "OVERLAP",
 )
 
