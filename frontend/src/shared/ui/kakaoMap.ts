@@ -19,6 +19,7 @@ export type KakaoMaps = {
   CustomOverlay: new (options: { position: LatLng; content: HTMLElement; xAnchor: number; yAnchor: number; zIndex?: number }) => Overlay
   ZoomControl: new () => object
   ControlPosition: { RIGHT: unknown }
+  services: { Geocoder: new () => { addressSearch(address: string, done: (found: { x: string; y: string }[], status: string) => void): void } }
 }
 
 declare global {
@@ -38,7 +39,7 @@ export function loadKakaoMaps(): Promise<KakaoMaps> {
       return
     }
     const script = document.createElement('script')
-    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&autoload=false`
+    script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`
     script.onload = () => {
       const maps = window.kakao?.maps
       if (maps) maps.load(() => resolve(maps))
@@ -55,4 +56,17 @@ export function loadKakaoMaps(): Promise<KakaoMaps> {
     throw error
   })
   return loading
+}
+
+/** 주소의 좌표. 카카오가 모르는 주소면 null이다. 서버에 저장하는 자릿수(소수 6자리)에 맞춘다. */
+export async function geocode(address: string) {
+  const maps = await loadKakaoMaps()
+  return new Promise<{ lat: string; lon: string } | null>((resolve, reject) => {
+    new maps.services.Geocoder().addressSearch(address, (found, status) => {
+      const [first] = found
+      if (status === 'OK' && first) resolve({ lat: Number(first.y).toFixed(6), lon: Number(first.x).toFixed(6) })
+      else if (status === 'ZERO_RESULT') resolve(null)
+      else reject(new Error('주소의 위치를 확인하지 못했습니다. 잠시 뒤 다시 시도해 주세요.'))
+    })
+  })
 }

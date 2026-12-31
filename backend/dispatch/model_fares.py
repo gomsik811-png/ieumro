@@ -9,15 +9,16 @@ from . import lanes
 NOMINAL_KG = {"T1": 1000, "T1_4": 1400, "T2_5": 2500, "T3_5": 3500, "T5": 5000, "T11": 11000}
 
 
-def preview(data):
+def preview(data, route=None):
+    """route는 화주가 입력한 주소 사이의 도로 경로다. 없으면 시연 구간 거리를 쓴다."""
     lane = None
-    if settings.DATA_MODE == "DEMO":
+    if route is None and settings.DATA_MODE == "DEMO":
         lane = lanes.LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
-    km = lane[0] if lane else None
+    km = route.km if route else lane[0] if lane else None
     category = data.get("category_code")
     vehicle = data["required_type"]
     tonnage = data["tonnage_class"]
-    base = dict(route_km=km, distance_source="DEMO" if km is not None else "PENDING")
+    base = dict(route_km=km, distance_source="KAKAO" if route else "DEMO" if lane else "PENDING")
 
     def unavailable(code, message):
         return dict(base, status=code, message=message, model_version=fare.VERSION, price_month=fare.MONTH,

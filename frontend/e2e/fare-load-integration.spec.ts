@@ -10,8 +10,8 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
   await page.getByLabel('비밀번호').fill(process.env.DEMO_PASSWORD ?? 'mock')
   await page.getByRole('button', { name: '로그인' }).click()
   await page.getByRole('link', { name: '새 화물 등록' }).click()
-  await page.getByLabel('상차지').selectOption('DJ')
-  await page.getByLabel('하차지').selectOption('BS')
+  await page.getByRole('combobox', { name: '상차지' }).selectOption('DJ')
+  await page.getByRole('combobox', { name: '하차지' }).selectOption('BS')
   const pickup = page.getByLabel('희망 상차 시각')
   const at = (await pickup.inputValue()).slice(0, 10) + 'T11:00'
   await pickup.fill(at)

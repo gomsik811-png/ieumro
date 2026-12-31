@@ -99,6 +99,7 @@ def test_every_term_comes_from_the_request(login, demo):
         "destination": {"name": destination.name, "address": destination.address},
         "allow_consolidation": True, "fare_krw": 123000,
         "extra_cost_rule": "화주가 승인한 추가 비용만 정산액에 더한다.",
+        "receiver_name": None,
     }  # fmt: skip
     assert contract["contract_fare_krw"] == 123000 and contract["payment_due_on"] == due.isoformat()
 

@@ -93,6 +93,10 @@ DATA_MODE = env("DATA_MODE")
 # 합성 응답으로 학습한 순위는 시연에서만 허용한다. 변경 시 서버와 콜 작업자를 함께 재시작한다.
 DRIVER_MODEL_ENABLED = env.bool("DRIVER_MODEL_ENABLED", default=True)
 DEMO_PASSWORD = env("DEMO_PASSWORD")
+# 카카오 길찾기(도로 거리와 시간). 비어 있으면 주소로 등록할 수 없고 거점만 고를 수 있다.
+KAKAO_REST_KEY = env("KAKAO_REST_KEY", default="")
+# 입력한 주소에서 이보다 먼 거점에는 연결하지 않는다.
+HUB_RADIUS_KM = 20
 # 기획서 7장의 제안 거리와 17장의 만료 시간(10분은 제안 값)
 MAX_DEADHEAD_KM = 30
 # 차량 적재 부피 중 실제로 쓸 수 있는 비율(#31). DB는 100%를 최종 한도로 지킨다.

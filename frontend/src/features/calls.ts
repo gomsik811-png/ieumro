@@ -10,9 +10,10 @@ export const useCalls = () =>
   useQuery({ queryKey: keys.calls, queryFn: () => call<Call[]>(api.GET('/api/calls/')), refetchInterval: 5_000 })
 
 /** A51 두 거점 사이의 도로 경로. 바뀌지 않으므로 구간마다 한 번만 받는다. */
-export const useHubPath = (origin_hub_id: string, destination_hub_id: string) =>
+export const useHubPath = (origin_hub_id: string, destination_hub_id: string, enabled = true) =>
   useQuery({
     queryKey: keys.hubPath(origin_hub_id, destination_hub_id),
+    enabled,
     queryFn: () => call<HubPath>(api.GET('/api/hubs/path/', { params: { query: { origin_hub_id, destination_hub_id } } })),
     staleTime: Infinity,
   })

@@ -29,8 +29,9 @@ export function FareField({ conditions, value, onChange, error, comparison, disa
   const selection = conditions.required_type === 'COLD' && vehicle?.body_type !== 'BOX' ? undefined : vehicle
   const input = selection && { ...conditions, ...selection }
   const key = JSON.stringify(input)
-  const validRoute = conditions.origin_hub_id && conditions.destination_hub_id
-    && conditions.origin_hub_id !== conditions.destination_hub_id
+  const from = conditions.origin_address ?? conditions.origin_hub_id
+  const to = conditions.destination_address ?? conditions.destination_hub_id
+  const validRoute = from && to && from !== to
   const validWeight = Number.isSafeInteger(conditions.weight_kg) && conditions.weight_kg > 0
 
   return (
