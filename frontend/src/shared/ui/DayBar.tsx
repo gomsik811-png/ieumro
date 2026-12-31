@@ -4,7 +4,7 @@ import { dayBar } from '@/shared/state/dayBar'
 import { clock, duration } from '@/shared/state/format'
 
 /** 빗금은 상차지까지 이동, 먹색은 상하차, 초록은 운전, 흰 부분은 근무가 끝날 때까지 남는 시간. */
-export function DayBar({ call }: { call: Call }) {
+export function DayBar({ call }: { call: Pick<Call, 'fit' | 'pickup_at' | 'load_min' | 'drive_min' | 'unload_min'> }) {
   const bar = dayBar(call)
   const { fit } = call
   if (!bar || !fit?.depart_at) return null

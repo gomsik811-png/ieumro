@@ -15,7 +15,7 @@ from model.schedule import slot_fields
 from model.timeline import constraints
 
 from . import initial_schedule
-from .models import Availability, CargoItem, Trip
+from .models import Availability, CargoItem, DriverPreferredRegion, Hub, Trip
 
 REASONS = {
     "NOT_APPROVED": "승인된 기사만 콜을 받을 수 있습니다.",
@@ -91,6 +91,28 @@ def cargo_category_codes(revisions):
         if (rid, rev) in wanted:
             codes.setdefault((rid, rev), []).append(code)
     return codes
+
+
+def region_preferences(driver_ids, revision, *, with_source=False):
+    """기사별 상·하차지 선호를 함께 조회한다. 선호 출처를 선택적으로 남긴다."""
+    driver_ids = set(driver_ids)
+    hubs = dict(Hub.objects.filter(
+        pk__in=(revision.origin_hub_id, revision.destination_hub_id)
+    ).values_list("hub_id", "region_id"))
+    ends = hubs.get(revision.origin_hub_id), hubs.get(revision.destination_hub_id)
+    chosen = {}
+    for driver_id, region_id in DriverPreferredRegion.objects.filter(driver_id__in=driver_ids).values_list("driver_id", "region_id"):
+        chosen.setdefault(driver_id, set()).add(region_id)
+    result = {}
+    for key in driver_ids:
+        if key not in chosen:
+            pair = (None, None, "UNREGISTERED")
+        elif None in ends:
+            pair = (None, None, "MISSING_REGION")
+        else:
+            pair = (*tuple(end in chosen[key] for end in ends), "REGISTERED_REGIONS")
+        result[key] = pair if with_source else pair[:2]
+    return result
 
 
 def bay_size(vehicle):

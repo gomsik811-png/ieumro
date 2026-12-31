@@ -55,3 +55,13 @@ function settlementView(settlement: ShipperRequest['settlement']): ShipperView {
 }
 
 export const canCancel = (request: ShipperRequest) => ['OPEN', 'OFFERING', 'ON_HOLD'].includes(request.status)
+
+export type ShipperGroup = 'todo' | 'finding' | 'moving' | 'done' | 'cancelled'
+
+/** 목록의 순서와 색. 화주가 할 일을 맨 위에, 끝난 요청을 아래에 둔다. */
+export function shipperGroup({ screen, todo, step }: ShipperView): ShipperGroup {
+  if (screen === 'closed') return 'cancelled'
+  if (step === 5) return 'done'
+  if (todo) return 'todo'
+  return step <= 1 ? 'finding' : 'moving'
+}

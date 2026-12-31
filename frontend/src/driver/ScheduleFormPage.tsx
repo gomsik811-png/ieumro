@@ -32,7 +32,6 @@ type Form = {
   to: string
   deadhead: string
   approach: string
-  preference: string
 }
 
 function initial(vehicles: Vehicle[], copy: AvailabilityInput | null): Form {
@@ -46,7 +45,6 @@ function initial(vehicles: Vehicle[], copy: AvailabilityInput | null): Form {
     to: copy ? local(copy.available_to) : `${tomorrow}T18:00`,
     deadhead: copy ? String(Number(copy.deadhead_km)) : '',
     approach: copy ? String(copy.approach_min) : '',
-    preference: String(copy?.prefers_destination ?? null),
   }
 }
 
@@ -58,7 +56,6 @@ const toInput = (form: Form): AvailabilityInput => ({
   available_to: fromLocalInput(form.to),
   deadhead_km: form.deadhead,
   approach_min: Number(form.approach),
-  prefers_destination: form.preference === 'null' ? null : form.preference === 'true',
 })
 
 /** 처음 연 값과 달라진 칸만 보낸다. 거리 6과 6.000처럼 모양만 다른 값은 바뀐 것으로 보지 않는다. */
@@ -71,7 +68,6 @@ function toChange(form: Form, before: Form): AvailabilityChange {
     available_to: form.to !== before.to,
     deadhead_km: form.deadhead !== before.deadhead,
     approach_min: form.approach !== before.approach,
-    prefers_destination: form.preference !== before.preference,
   }
   return Object.fromEntries(Object.entries(input).filter(([name]) => changed[name as keyof typeof changed]))
 }
@@ -245,13 +241,6 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
         </Field>
         <Field label="상차지까지 이동 시간(분)" error={errorOf('approach_min')}>
           <Input type="number" inputMode="numeric" required min={0} max={1440} step={1} {...field('approach')} />
-        </Field>
-        <Field label="도착지 선호" hint={{ id: 'legacy-preference-hint', text: '기존 운행 정보용입니다. 새 자동 추천은 내 정보의 선호 지역을 사용합니다.' }} error={errorOf('prefers_destination')}>
-          <NativeSelect {...field('preference')}>
-            <option value="true">선호</option>
-            <option value="null">상관없음</option>
-            <option value="false">선호하지 않음</option>
-          </NativeSelect>
         </Field>
         {general && <p role="alert" className="text-[15px] font-medium text-brake">{general}</p>}
       </form>

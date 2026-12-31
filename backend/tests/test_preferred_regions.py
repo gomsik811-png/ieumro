@@ -10,7 +10,7 @@ from dispatch.management.commands import seed_demo
 from dispatch.models import DriverPreferredRegion, Hub, Region
 
 from .test_cargo_volume_db import execute
-from .test_dispatch import race
+from .test_dispatch import at, race
 
 SQL = Path(seed_demo.__file__).resolve().parents[2] / "sql" / "0019_preferred_regions.sql"
 CODES = ["11000", "41460", "41590", "51150", "30000", "44130", "12300", "27000", "26000"]
@@ -129,3 +129,28 @@ def test_two_saves_at_once_do_not_mix(login, demo):
         login("a").put(MINE, {"region_codes": []})
         assert [r.status_code for r in race([(Save(codes), MINE) for codes in lists])] == [200, 200]
         assert set(chosen(login("a").get(MINE))) in [set(codes) for codes in lists]
+
+
+@pytest.mark.parametrize(("regions", "expected"), [
+    (["30000", "26000"], [True, True, "10", 77.3, "A"]),
+    (["30000"], [True, False, "7.5", 74.8, "A"]),
+    (["26000"], [False, True, "7.5", 74.8, "A"]),
+    ([], [None, None, "5", 72.3, "A"]),
+    (["11000"], [False, False, "0", 67.3, "B"]),
+])
+def test_chosen_regions_change_the_score_but_never_block(login, demo, scalar, regions, expected):
+    """1042(대전 → 부산, 11시)에서 기사 A의 점수. 명현 님이 확인한 값과 같아야 한다(#43)."""
+    assert login("a").put(MINE, {"region_codes": regions}).status_code == 200
+    found = login("shipper").post("/api/requests/1042/matchings/", {
+        "expected_revision": 1, "submission_id": "region", "pickup_at": at(demo, 11).isoformat()})
+    assert found.status_code == 200, found.data
+    row = scalar("""SELECT json_build_array(prefers_origin,prefers_destination,score_parts->>'preference',model_score,grade,eligible)
+                    FROM match_candidates JOIN match_runs USING(run_id) WHERE request_id='1042' AND driver_id='A'""")
+    assert (row[:2], float(row[2]), row[3:]) == (expected[:2], float(expected[2]), [*expected[3:], True])
+    assert scalar("SELECT model_version FROM match_runs WHERE request_id='1042'") == "score-v1.2"
+
+
+def test_unknown_hub_region_is_treated_as_not_chosen(login, demo, scalar):
+    execute("UPDATE hubs SET region_code=NULL WHERE hub_id='DJ'")
+    assert login("shipper").post("/api/requests/1042/matchings/", {"expected_revision": 1, "submission_id": "r"}).status_code == 200
+    assert scalar("SELECT count(*) FROM match_candidates WHERE prefers_origin IS NOT NULL OR prefers_destination IS NOT NULL") == 0

@@ -5,7 +5,6 @@
 """
 
 import logging
-from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
 
@@ -20,10 +19,10 @@ from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
 from . import initial_schedule, model_fares
-from .eligibility import bay_size, cargo_category_codes, cargo_sizes
+from .eligibility import bay_size, cargo_category_codes, cargo_sizes, region_preferences
 from .errors import Conflict
 from .lanes import LANES
-from .models import Availability, DriverPreferredRegion, Hub, Request, RequestRevision, Trip
+from .models import Availability, Request, RequestRevision, Trip
 from .services import db_now, new_id
 
 log = logging.getLogger(__name__)
@@ -79,27 +78,11 @@ def request_payload(revision, draft_cargo=None):
 
 
 def _regional_preferences(revision, driver_ids):
-    """한 번의 지역/기사-지역 목록 조회로 같은 요청의 모든 근무에 동일한 근거를 적용한다."""
-    hubs = dict(Hub.objects.filter(
-        pk__in=(revision.origin_hub_id, revision.destination_hub_id)
-    ).values_list("hub_id", "region_id"))
-    origin, destination = hubs.get(revision.origin_hub_id), hubs.get(revision.destination_hub_id)
-    choices = defaultdict(set)
-    for driver_id, region in DriverPreferredRegion.objects.filter(driver_id__in=driver_ids).values_list(
-        "driver_id", "region_id"
-    ):
-        choices[driver_id].add(region)
-    results = {}
-    for driver_id in driver_ids:
-        preferred = choices[driver_id]
-        if not preferred:
-            pair = (None, None, "UNREGISTERED")
-        elif origin is None or destination is None:
-            pair = (None, None, "MISSING_REGION")
-        else:
-            pair = (origin in preferred, destination in preferred, "REGISTERED_REGIONS")
-        results[driver_id] = dict(zip(("prefers_origin", "prefers_destination", "preference_source"), pair))
-    return results
+    """같은 선호 판정을 직접·자동 배차에서 공유하고 자동 평가에 입력 출처를 기록한다."""
+    return {
+        key: dict(zip(("prefers_origin", "prefers_destination", "preference_source"), pair))
+        for key, pair in region_preferences(driver_ids, revision, with_source=True).items()
+    }
 
 
 def shifts_for(revision, now):
