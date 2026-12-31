@@ -67,7 +67,7 @@ it('5번 틀리면 잠기고, 다시 보내면 이전 번호는 쓸 수 없다',
   await enter('000000')
   expect((await screen.findByText(/1번 더 입력할 수 있습니다/)).textContent).toContain('인수 번호가 맞지 않습니다.')
   await enter('000000')
-  expect(await screen.findByText(/5번 틀려 잠겼습니다/)).toBeTruthy()
+  expect(await screen.findByText(/5회 잘못 입력해 잠겼습니다/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: '확인하고 하차 완료' })).toBeNull()
   await userEvent.click(screen.getByRole('button', { name: '번호 다시 보내기' }))
   expect(await screen.findByRole('button', { name: '확인하고 하차 완료' })).toBeTruthy()

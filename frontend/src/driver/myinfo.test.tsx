@@ -330,7 +330,7 @@ it('승인을 기다리는 기사에게 콜을 받을 수 없다고 알린다', 
   server.use(http.get('*/api/me/', () => HttpResponse.json({ username: 'd3', role: 'DRIVER', display_name: '기사 D3', approval_status: 'PENDING' })))
   open('d3', '/driver/me')
   expect(await screen.findByText('승인 대기')).toBeTruthy()
-  expect(screen.getByText(/승인이 끝나야 콜을 받을 수 있습니다/)).toBeTruthy()
+  expect(screen.getByText(/가입이 승인되면 콜을 받을 수 있습니다/)).toBeTruthy()
 })
 
 it('이름에 공백만 넣으면 보내지 않고 알린다', async () => {
