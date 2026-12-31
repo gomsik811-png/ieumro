@@ -16,7 +16,7 @@ from django.db.models import F, Q
 
 from model.consolidation import evaluate_add_ons, recheck_add_on
 
-from .lanes import ADD_ON_COST_KRW
+from .lanes import ADD_ON_COST_KRW, ADD_ON_COST_PARTS
 from .models import (
     Assignment,
     Availability,
@@ -227,10 +227,14 @@ def _orders(keys):
 def _batch(route, keys, batch_id, at):
     requests = _orders(keys)
     for row in requests:
-        cost = ADD_ON_COST_KRW.get((row["origin_hub_id"], row["destination_hub_id"]))
+        lane = row["origin_hub_id"], row["destination_hub_id"]
+        if route.trip.data_mode != "DEMO" or settings.DATA_MODE != "DEMO":
+            continue
+        cost = ADD_ON_COST_KRW.get(lane)
         # 비용을 모르는 구간은 0원으로 보지 않는다. 계산 함수가 검토 대상으로 빼 준다.
         if cost is not None:
-            row.update(additional_cost_krw=cost, cost_source="DEMO", cost_calculated_at=_time(at))
+            row.update(additional_cost_krw=cost, cost_source="DEMO", cost_calculated_at=_time(at),
+                       operating_costs=ADD_ON_COST_PARTS.get(lane))
     version = settings.CARGO_RULE_VERSION
     return {
         "batch_id": batch_id,
@@ -370,7 +374,10 @@ def _save_evaluation(route, row):
             "availability_id": route.availability.pk,
             "rank": 1 if ok else None,
             "route_candidate_id": row["route_candidate_id"] if ok else None,
-            "feature_snapshot": json.dumps({"mode": "ADD_ON", "issues": row["issues"]}, ensure_ascii=False),
+            "feature_snapshot": json.dumps({
+                "mode": "ADD_ON", "issues": row["issues"],
+                "operating_costs": row["operating_costs"], "empty_delta_min": row["empty_delta_min"],
+            }, ensure_ascii=False),
         },
     )
     _insert(
@@ -389,10 +396,13 @@ def _waiting(trip, at):
         return []
     return _rows(
         "SELECT o.offer_id, r.proposed_stops::text AS stops, r.proposed_segments::text AS segments,"
-        " r.additional_profit_krw, r.additional_cost_krw, r.detour_min, r.delivery_slack_min"
+        " r.additional_profit_krw, r.additional_cost_krw, r.detour_min, r.delivery_slack_min,"
+        " r.cost_source, r.cost_calculated_at,"
+        " (c.feature_snapshot->>'empty_delta_min')::integer AS empty_delta_min"
         " FROM offers o JOIN route_candidates r USING (route_candidate_id)"
+        " JOIN match_candidates c ON c.run_id=o.run_id AND c.driver_id=o.driver_id"
         " WHERE o.trip_id=%s AND o.base_route_revision=%s AND o.response='PENDING' AND o.expires_at>%s"
-        " ORDER BY r.additional_profit_krw DESC, r.detour_min, o.request_id",
+        " ORDER BY r.additional_profit_krw DESC, empty_delta_min ASC NULLS LAST, r.detour_min, o.request_id",
         [trip.trip_id, trip.current_route_revision, at],
     )
 
@@ -407,7 +417,7 @@ def trip_offers(trip_id, driver):
         for r in RequestRevision.objects.with_order().filter(request_id__in=[o.request_id for o in offers.values()])
     }
     works = {
-        c.run_id: c.availability
+        c.run_id: c
         for c in MatchCandidate.objects.select_related("availability").filter(
             driver=driver, run_id__in=[o.run_id for o in offers.values()]
         )
@@ -420,7 +430,8 @@ def trip_offers(trip_id, driver):
         stops, segments = json.loads(row["stops"]), json.loads(row["segments"])
         pickup, dropoff = _visits(stops, offer.request_id)
         ends_at = datetime.fromisoformat(stops[-1]["planned_departure_at"])
-        work_ends_at = works[offer.run_id].available_to
+        candidate = works[offer.run_id]
+        work_ends_at = candidate.availability.available_to
         offer.fit = {
             "depart_at": None,
             "expected_unload_at": datetime.fromisoformat(dropoff["finished_at"]),
@@ -431,6 +442,10 @@ def trip_offers(trip_id, driver):
         }
         offer.add_on = {
             "trip_id": trip_id,
+            "operating_costs": candidate.feature_snapshot.get("operating_costs"),
+            "empty_delta_min": row["empty_delta_min"],
+            "cost_source": row["cost_source"] or "UNKNOWN",
+            "cost_calculated_at": row["cost_calculated_at"],
             **{k: row[k] for k in ("additional_profit_krw", "additional_cost_krw", "detour_min", "delivery_slack_min")},
             "load_at": datetime.fromisoformat(pickup["started_at"]),
             "trip_ends_at": ends_at,
@@ -464,6 +479,28 @@ def respond(driver, offer_id, response):
     return outcome(_respond(driver, offer_id, response), response)
 
 
+def _matches_offer(offer, row):
+    """확인 화면에 보인 제안과 잠금 후 다시 계산한 비용을 대조한다. 산정 시각은 매번 바뀐다."""
+    saved = _rows(
+        "SELECT o.offered_krw, r.additional_fare_krw, r.additional_cost_krw, r.additional_profit_krw,"
+        " r.cost_source, c.feature_snapshot::text AS snapshot"
+        " FROM offers o JOIN route_candidates r USING (route_candidate_id)"
+        " JOIN match_candidates c ON c.run_id=o.run_id AND c.driver_id=o.driver_id"
+        " WHERE o.offer_id=%s", [offer.offer_id],
+    )
+    if not saved:
+        return False
+    old = saved[0]
+    snapshot = json.loads(old["snapshot"])
+    return (
+        old["offered_krw"] == row["additional_fare_krw"]
+        and all(old[key] == row[key] for key in (
+            "additional_fare_krw", "additional_cost_krw", "additional_profit_krw", "cost_source",
+        ))
+        and all(key not in snapshot or snapshot[key] == row[key] for key in ("operating_costs", "empty_delta_min"))
+    )
+
+
 @translated
 @transaction.atomic
 def _respond(driver, offer_id, response):
@@ -489,7 +526,7 @@ def _respond(driver, offer_id, response):
                 request_id=offer.request_id,
                 revision=offer.revision,
             )
-            if not row["eligible"]:
+            if not row["eligible"] or not _matches_offer(offer, row):
                 code = "INELIGIBLE"
         if code:
             _close(Offer.objects.filter(pk=offer_id), code, at)

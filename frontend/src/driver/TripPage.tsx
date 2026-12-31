@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useOutletContext } from 'react-router'
 import { useAssignments, useChangeStatus } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
+import { loadingPlace, type DriveTracker } from '@/features/location'
 import { useLocationConsent } from '@/features/locationConsent'
 import type { Assignment } from '@/shared/api/types'
 import { clock, dayClock, kg, vehicleType, won } from '@/shared/state/format'
@@ -14,6 +15,7 @@ import { Loading, LoadFailed, StatePanel } from '@/shared/ui/StatePanel'
 import { Steps } from '@/shared/ui/Steps'
 import { DriverPage } from './DriverLayout'
 import { LocationConsentDialog } from './LocationConsentDialog'
+import { TripAddOns } from './TripAddOns'
 import { TripMapCard } from './TripMapCard'
 
 /** DR06 내 운송. 상차가 빠른 운송을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
@@ -36,14 +38,14 @@ export function TripPage() {
           콜을 수락하면 여기에서 상차부터 하차까지 처리합니다.
         </StatePanel>
       )}
-      {current && <CurrentTrip assignment={current} />}
+      {current && <CurrentTrip assignment={current} active={active} />}
       <TripList title="다음 운송" rows={later} />
       <TripList title="끝난 운송" rows={done} />
     </DriverPage>
   )
 }
 
-function CurrentTrip({ assignment }: { assignment: Assignment }) {
+function CurrentTrip({ assignment, active }: { assignment: Assignment; active: Assignment[] }) {
   const { request } = assignment
   const view = tripView(assignment)
   return (
@@ -52,14 +54,16 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
         <RouteSign order={request} />
         <p className="px-2 pt-3.5 text-[21px] leading-snug font-bold tracking-tight" aria-live="polite">{view.message}</p>
       </section>
+      {active.some((a) => a.trip_id && a.status === 'ASSIGNED' && !a.loaded_at) && (
+        <TripAddOns assignments={active} />
+      )}
       <TripMapCard assignment={assignment} />
       <section className="rounded-xl bg-white p-4">
         <Steps
           current={view.step}
           steps={[
             { name: '계약서 서명' },
-            { name: '상차 완료', note: `${clock(request.pickup_at)} 상차` },
-            { name: '운송 시작' },
+            { name: '상차하고 출발', note: `${clock(request.pickup_at)} 상차` },
             { name: '하차 완료', note: `${clock(assignment.expected_unload_at)} 예정` },
           ]}
         />
@@ -83,6 +87,7 @@ function CurrentTrip({ assignment }: { assignment: Assignment }) {
 function NextAction({ assignment }: { assignment: Assignment }) {
   const change = useChangeStatus(assignment.assignment_id)
   const { online } = useConnection()
+  const { demo } = useOutletContext<DriveTracker>()
   const consent = useLocationConsent()
   const [asking, setAsking] = useState(false)
   const { action } = tripView(assignment)
@@ -98,22 +103,22 @@ function NextAction({ assignment }: { assignment: Assignment }) {
       </Button>
     </>
   )
-  if (action.to === 'IN_TRANSIT') {
-    const start = () => change.mutate('IN_TRANSIT')
+  if (action.to !== 'COMPLETED') {
+    // 시연 주행은 가상 위치라 상차한 곳을 보내지 않는다.
+    const start = (agreed: boolean) => change.mutate({ status: action.to, here: agreed && !demo ? loadingPlace : undefined })
     return (
       <>
-        {button(consent.data?.agreed_at ? start : () => setAsking(true))}
-        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={start} onDecline={start} />}
+        {button(() => (consent.data?.agreed_at ? start(true) : setAsking(true)))}
+        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={() => start(true)} onDecline={() => start(false)} />}
       </>
     )
   }
-  if (action.to !== 'COMPLETED') return button(() => change.mutate(action.to))
   return (
     <ConfirmDialog
       title="하차를 모두 마쳤나요?"
       description="하차를 완료하면 운송이 끝나고 되돌릴 수 없습니다."
       confirm="하차 완료"
-      onConfirm={() => change.mutate(action.to)}
+      onConfirm={() => change.mutate({ status: action.to })}
       trigger={button}
     />
   )

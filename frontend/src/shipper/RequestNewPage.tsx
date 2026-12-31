@@ -17,6 +17,7 @@ import { HubSelect } from '@/shared/ui/HubSelect'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { TwoColumns } from './Frame'
+import { FareField } from './FareField'
 
 /** SH02 화물 등록 */
 export function RequestNewPage() {
@@ -195,9 +196,26 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="품명 (선택)" hint={{ id: 'item-hint', text: '비워 두면 화물 종류 이름으로 저장합니다.' }} error={errorOf('cargo_category')}>
           <Input maxLength={50} placeholder="예: 사과 10kg 박스" aria-describedby="item-hint" {...field('item')} />
         </Field>
-        <Field label="운임(원)" error={errorOf('fare_krw')}>
-          <Input type="number" inputMode="numeric" required min={0} step={1} {...field('fare')} />
-        </Field>
+        <div className="sm:col-span-2">
+          <Field label="배차 방식">
+            <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
+          </Field>
+          {form.mode === 'AUTO' && <p className="mt-1.5 text-sm text-sub">추천 운임 보기에서 운임별로 기사 추천 결과를 비교할 수 있습니다.</p>}
+        </div>
+        <FareField
+          conditions={{
+            origin_hub_id: form.origin,
+            destination_hub_id: form.destination,
+            required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
+            weight_kg: Number(form.weight),
+            ...(form.kind && { category_code: form.kind }),
+          }}
+          value={form.fare}
+          comparison={form.mode === 'AUTO' ? { request: toBody(form, categories), formKey } : undefined}
+          onChange={(fare) => setForm((before) => ({ ...before, fare }))}
+          error={errorOf('fare_krw')}
+          disabled={!online || create.isPending}
+        />
         <Field label="상차 작업 시간(분)" error={errorOf('load_min')}>
           <Input type="number" inputMode="numeric" required min={0} max={600} {...field('load')} />
         </Field>
@@ -259,9 +277,6 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
           </Field>
         )}
-        <Field label="배차 방식">
-          <NativeSelect {...field('mode')}><option value="DIRECT">직접 배차</option><option value="AUTO">자동 추천</option></NativeSelect>
-        </Field>
         {form.mode === 'AUTO' && <CandidatePreview
           key={formKey}
           request={toBody(form, categories)}

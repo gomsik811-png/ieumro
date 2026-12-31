@@ -9,6 +9,12 @@ export const fetchSlots = (id: string) =>
 export const previewSlots = (body: Omit<RequestCreate,'submission_id'>) =>
   call<components['schemas']['UnregisteredSlots']>(api.POST('/api/requests/slots/preview/', {body}))
 
+export const previewFare = (body: components['schemas']['FarePreviewInput']) =>
+  call<components['schemas']['FarePreview']>(api.POST('/api/requests/fare/preview/', { body }))
+
+export const compareFares = (body: components['schemas']['FareCompareInput']) =>
+  call<components['schemas']['FareCompare']>(api.POST('/api/requests/fare/compare/', { body }))
+
 export const findMatching = (id: string, body: components['schemas']['Matching']) =>
   call<ShipperRequest>(api.POST('/api/requests/{request_id}/matchings/', {params:{path:{request_id:id}},body}))
 

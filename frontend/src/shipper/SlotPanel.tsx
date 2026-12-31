@@ -18,15 +18,56 @@ const reason: Record<string,string> = {
 const clock = (iso: string) => new Intl.DateTimeFormat('ko-KR', {
   timeZone: 'Asia/Seoul', month:'numeric', day:'numeric', hour: '2-digit', minute:'2-digit', hour12:false,
 }).format(new Date(iso))
-export function SlotRows({ slots, choose, pausedPickup }: { slots: components['schemas']['Slot'][]; choose?: (pickup: string) => void; pausedPickup?: string }) {
-  return <ul className="grid gap-2">
-    {slots.map(slot => <li key={slot.pickup_at} className="rounded-lg border border-road-line p-3">
-      <p>상차 {clock(slot.pickup_at)} · 하차 {clock(slot.expected_unload_at)}</p>
-      <p className="font-bold">적격 기사 {slot.eligible_count}명</p>
-      {slot.eligible_count === 0 && <p className="text-sm text-sub">{slot.reason_codes[0] ? reason[slot.reason_codes[0]] ?? '조건 확인 필요' : '조회된 기사 없음'}</p>}
-      {choose && slot.eligible_count > 0 && (!pausedPickup || Date.parse(pausedPickup) !== Date.parse(slot.pickup_at)) && <Button type="button" size="sm" onClick={() => choose(slot.pickup_at)}>이 시각으로 찾기</Button>}
-    </li>)}
-  </ul>
+type Slot = components['schemas']['Slot']
+export function noCandidateReason(slot: Slot) {
+  return slot.reason_codes[0] ? reason[slot.reason_codes[0]] ?? '조건 확인 필요' : '조회된 기사 없음'
+}
+type DriverRanking = components['schemas']['DriverRanking']
+const rankingMethod: Record<DriverRanking['source'], string> = { MODEL: '추천 모델', SCORE: '기본 점수식', DISTANCE: '거리순' }
+
+function Ranking({ ranking }: { ranking: DriverRanking }) {
+  const { source, score, reasons, fallback_reason } = ranking
+  const method = rankingMethod[source]
+  if (!method) return null
+  return (
+    <div className="grid gap-1 rounded-lg bg-road/60 px-3 py-2 text-sm sm:col-span-2">
+      <p className="flex flex-wrap items-baseline gap-x-3 font-semibold text-sign-deep">
+        <span>1순위 기준 · {method}</span>
+        {score !== null && Number.isFinite(score) && <span>
+          {source === 'MODEL' ? '추천 지수' : '점수'} {score.toLocaleString('ko-KR', { maximumFractionDigits: 2 })}점
+        </span>}
+      </p>
+      {fallback_reason && <p>{fallback_reason}</p>}
+      {reasons.length > 0 && <p className="text-sub">{reasons.join(' · ')}</p>}
+    </div>
+  )
+}
+
+export function SlotRows({ slots, choose, pausedPickup }: { slots: Slot[]; choose?: (pickup: string) => void; pausedPickup?: string }) {
+  const modelUsed = slots.some((slot) => slot.eligible_count > 0 && slot.ranking?.source === 'MODEL')
+  return (
+    <>
+      {modelUsed && <p className="text-sm text-sub">
+        추천 지수는 가상 기사 응답으로 학습한 모델이 매긴 점수입니다.
+        이 화면에서는 조건을 통과한 기사끼리 같은 공개 등급 안에서 비교합니다.
+      </p>}
+      <ul className="grid gap-2">
+        {slots.map((slot) => (
+          <li key={slot.pickup_at} className="grid gap-2 rounded-xl border border-road-line p-3 sm:grid-cols-[1fr_auto]">
+            <p>상차 {clock(slot.pickup_at)} · 하차 {clock(slot.expected_unload_at)}</p>
+            <p className="font-bold sm:col-start-1">적격 기사 {slot.eligible_count}명</p>
+            {choose && slot.eligible_count > 0 && (!pausedPickup || Date.parse(pausedPickup) !== Date.parse(slot.pickup_at)) &&
+              <Button type="button" size="sm" className="self-center sm:col-start-2 sm:row-span-2 sm:row-start-1"
+                onClick={() => choose(slot.pickup_at)}>이 시각으로 찾기</Button>}
+            {slot.eligible_count === 0 && <p className="text-sm text-sub sm:col-span-2">
+              {noCandidateReason(slot)}
+            </p>}
+            {slot.eligible_count > 0 && slot.ranking && <Ranking ranking={slot.ranking} />}
+          </li>
+        ))}
+      </ul>
+    </>
+  )
 }
 export function SlotPanel({request}: {request: ShipperRequest}) {
   const client = useQueryClient()

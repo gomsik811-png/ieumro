@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import model_validator
 
 from .io_types import Mode, Record, Request, RunID, Time, Version
+from .service_ranking import public_ranking, rank_for_service
 from .recommendation import ContractError, expected_unload_at, recommend, validate_input
 
 
@@ -57,7 +58,7 @@ def _summary(result, previous):
 
 
 def compare_slots(payload: dict, lookup: Callable[[datetime, datetime], list[dict]],
-                  *, max_slots: int = 96) -> dict:
+                  *, max_slots: int = 96, route_km=None, driver_ranking=None) -> dict:
     """같은 기준 시점에서 상차·하차별 근무와 충돌을 조회한다. 조회 실패는 전파한다."""
     preview = validate_input(Preview, payload)
     r = preview.request
@@ -86,6 +87,8 @@ def compare_slots(payload: dict, lookup: Callable[[datetime, datetime], list[dic
             **base, "purpose": "PREVIEW", "run_id": f"{preview.preview_id}-{index + 1}",
             "pickup_at": pickup.isoformat(), "candidates": candidates,
         })
+        if driver_ranking is not None:
+            rank_for_service(result, route_km=route_km, fare_krw=r.fare_krw, enabled=driver_ranking)
         previous, summary = _summary(result, previous)
         slots.append(summary)
     return {
@@ -117,6 +120,9 @@ def shipper_preview(comparison: dict) -> dict:
             "eligible_count": result["run"]["eligible_count"],
             "reason_codes": _leading_reasons(slot),
         })
+        ranking = public_ranking(result)
+        if ranking is not None:
+            rows[-1]["ranking"] = ranking
     return {
         "request_id": comparison["request_id"], "revision": comparison["revision"],
         "evaluated_at": comparison["evaluated_at"],

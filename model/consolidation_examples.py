@@ -76,8 +76,8 @@ def scenario_after(payload):
     order = next(r for r in updated["requests"] if r["request_id"] == chosen["request_id"])
     updated["requests"].remove(order)
     order["status"] = "ASSIGNED"
-    for key in ("additional_cost_krw", "cost_source", "cost_calculated_at"):
-        del order[key]
+    for key in ("additional_cost_krw", "operating_costs", "cost_source", "cost_calculated_at"):
+        order.pop(key, None)
     trip["orders"].append(order)
     return updated
 

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="588" viewBox="0 0 1080 588"
+role="img" aria-labelledby="title desc">
+<title id="title">합성 1순위 수락 비율의 차이</title>
+<desc id="desc">같은 등급 내 기사 순위에 모델을 적용한 경우와 기존 점수식을 비교한다.
+각 가정에서 같은 요청과 같은 가상 응답을 사용한다.</desc>
+<style>
+text{font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+fill:#132e3b;font-size:21px;font-variant-numeric:tabular-nums}
+.caption{font-size:18px;fill:#465d6e}.strong{font-weight:700}
+.gain{fill:#006a61}.loss{fill:#ad391d}
+</style>
+<rect width="1080" height="588" fill="#ffffff"/>
+<text x="36" y="52" style="font-size:31px" class="strong">기사 응답 가정에 따른 1순위 수락 비율 변화</text>
+<text x="36" y="90" class="caption">같은 등급 안에서 모델로 다시 정렬한 결과를 기존 점수식과 비교했습니다.</text>
+<rect x="22" y="116" width="1036" height="48" fill="#eaf1f5" rx="7"/>
+<text x="36" y="148" class="caption strong">합성 실험</text>
+<text x="376" y="148" class="caption strong" text-anchor="end">요청 수</text>
+<text x="502" y="148" class="caption strong" text-anchor="end">점수식</text>
+<text x="627" y="148" class="caption strong" text-anchor="end">등급 내 모델</text>
+<text x="850" y="148" class="caption strong" text-anchor="middle">변화폭 (%p)</text>
+<path d="M850 173V516" stroke="#677e8e" stroke-width="1.5"/>
+<g transform="translate(0 198)">
+<text x="36" y="7">기존 평가 요청</text>
+<text x="376" y="7" text-anchor="end">4,716</text>
+<text x="502" y="7" text-anchor="end">49.873%</text>
+<text x="627" y="7" text-anchor="end" class="strong">53.181%</text>
+<rect x="850" y="-10" width="112.47" height="20" rx="3" class="gain"/>
+<text x="972.47" y="7" text-anchor="start" class="strong gain">+3.308</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<g transform="translate(0 256)">
+<text x="36" y="7">새 시드로 만든 요청</text>
+<text x="376" y="7" text-anchor="end">2,356</text>
+<text x="502" y="7" text-anchor="end">50.552%</text>
+<text x="627" y="7" text-anchor="end" class="strong">53.905%</text>
+<rect x="850" y="-10" width="114.0" height="20" rx="3" class="gain"/>
+<text x="974.0" y="7" text-anchor="start" class="strong gain">+3.353</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<g transform="translate(0 314)">
+<text x="36" y="7">예약 마감에 민감</text>
+<text x="376" y="7" text-anchor="end">4,716</text>
+<text x="502" y="7" text-anchor="end">48.791%</text>
+<text x="627" y="7" text-anchor="end" class="strong">51.421%</text>
+<rect x="850" y="-10" width="89.39" height="20" rx="3" class="gain"/>
+<text x="949.39" y="7" text-anchor="start" class="strong gain">+2.629</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<g transform="translate(0 372)">
+<text x="36" y="7">근무 종료에만 반응</text>
+<text x="376" y="7" text-anchor="end">4,716</text>
+<text x="502" y="7" text-anchor="end">49.237%</text>
+<text x="627" y="7" text-anchor="end" class="strong">51.760%</text>
+<rect x="850" y="-10" width="85.78" height="20" rx="3" class="gain"/>
+<text x="945.78" y="7" text-anchor="start" class="strong gain">+2.523</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<g transform="translate(0 430)">
+<text x="36" y="7">선호 정보 10% 누락</text>
+<text x="376" y="7" text-anchor="end">4,716</text>
+<text x="502" y="7" text-anchor="end">49.427%</text>
+<text x="627" y="7" text-anchor="end" class="strong">51.442%</text>
+<rect x="850" y="-10" width="68.48" height="20" rx="3" class="gain"/>
+<text x="928.48" y="7" text-anchor="start" class="strong gain">+2.014</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<g transform="translate(0 488)">
+<text x="36" y="7">빈 차의 수락 의지가 높음</text>
+<text x="376" y="7" text-anchor="end">4,716</text>
+<text x="502" y="7" text-anchor="end">64.631%</text>
+<text x="627" y="7" text-anchor="end" class="strong">62.044%</text>
+<rect x="762.04" y="-10" width="87.96" height="20" rx="3" class="loss"/>
+<text x="752.04" y="7" text-anchor="end" class="strong loss">-2.587</text>
+<path d="M25 29H1055" stroke="#dfe7eb"/>
+</g>
+<text x="36" y="559" class="caption">가상 응답 실험입니다. 변화폭은 반올림 전 건수로 계산했습니다. 실제 배차 성공률은 별도 검증이 필요합니다.</text>
+</svg>

@@ -6,6 +6,7 @@
 
 import logging
 from collections import defaultdict
+from copy import deepcopy
 from datetime import datetime
 
 from django.conf import settings
@@ -14,8 +15,10 @@ from django.db.models import F, Q
 
 from model.recommendation import ContractError
 from model.schedule import snapshot_lookup
+from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
+from . import model_fares
 from .eligibility import bay_size, cargo_sizes
 from .errors import Conflict
 from .lanes import LANES
@@ -45,7 +48,7 @@ def request_payload(revision, draft_cargo=None):
     if draft_cargo is None:
         sizes = cargo_sizes([revision]).get((revision.request_id, revision.revision), [])
     else:
-        # A33은 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
+        # 등록 전 미리보기와 운임 비교에는 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
         sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m")]] if "length_m" in draft_cargo else []
     return {
         "request_id": revision.request_id,
@@ -182,9 +185,8 @@ def _preview(request_id, shipper):
     return _compare(revision)
 
 
-def _compare(revision, draft_cargo=None):
-    now = db_now()
-    comparison = compare_slots(
+def _slot_results(revision, now, driver_ranking, *, draft_cargo=None):
+    return compare_slots(
         {
             "schema_version": SCHEMA_VERSION,
             "preview_id": new_id("preview"),
@@ -194,8 +196,15 @@ def _compare(revision, draft_cargo=None):
             "request": request_payload(revision, draft_cargo),
         },
         snapshot_lookup(*shifts_for(revision, now)),
+        route_km=revision.route_km,
+        driver_ranking=driver_ranking,
     )
-    return shipper_preview(comparison)
+
+
+def _compare(revision, draft_cargo=None):
+    enabled = settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO"
+    baseline = _slot_results(revision, db_now(), enabled, draft_cargo=draft_cargo)
+    return _slot_times(shipper_preview(baseline))
 
 
 def _read_preview(operation):
@@ -207,13 +216,16 @@ def _read_preview(operation):
         with transaction.atomic(durable=True):
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            result = operation()
+            return operation()
     except (ContractError, DatabaseError) as exc:
         if getattr(exc, "code", None) == "TOO_MANY_SLOTS":
             raise Conflict("TOO_MANY_SLOTS", "비교할 시각이 너무 많습니다. 허용 시간을 줄여 주세요.", status=400) from exc
         # 후보 0명과 구분되어야 한다. 원인은 서버 기록에만 남긴다.
         log.exception("시간대 비교 실패")
         raise Conflict("LOOKUP_UNAVAILABLE", "후보를 확인하지 못했습니다. 다시 시도해 주세요.", status=503) from exc
+
+
+def _slot_times(result):
     for slot in result["slots"]:
         slot["pickup_at"] = datetime.fromisoformat(slot["pickup_at"])
         slot["expected_unload_at"] = datetime.fromisoformat(slot["expected_unload_at"])
@@ -226,7 +238,7 @@ def preview_slots(request_id, shipper):
     return _read_preview(lambda: _preview(request_id, shipper))
 
 
-def preview_unregistered(data):
+def _draft_revision(data):
     """A33: 임시 입력 객체는 DB에 저장하지 않는다. 실제 등록 때 새로 계산한다."""
     if data["dispatch_mode"] != "AUTO":
         raise Conflict("NOT_AUTO", "자동 추천만 미리 볼 수 있습니다.", status=400)
@@ -239,5 +251,39 @@ def preview_unregistered(data):
     draft = Request(request_id=new_id("draft"), data_mode=settings.DATA_MODE)
     revision = RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
                                route_km=lane[0], drive_min=lane[1], **data)
-    result = _read_preview(lambda: _compare(revision, cargo))
-    return {k:v for k,v in result.items() if k not in ("request_id", "revision")}
+    return revision, cargo
+
+
+def preview_unregistered(data):
+    result = _read_preview(lambda: _compare(*_draft_revision(data)))
+    return {k: v for k, v in result.items() if k not in ("request_id", "revision")}
+
+
+def compare_fares(data):
+    """거리·운행·근무·안전 조건은 한 번만 읽고 독립된 복사본에서 운임만 바꾼다."""
+    def evaluate():
+        quote = model_fares.preview(data["quote"])
+        if quote["status"] == "ROUTE_PENDING":
+            raise Conflict("LANE_NOT_SUPPORTED", quote["message"], status=400)
+        draft, cargo = _draft_revision(data["request"])
+        now = db_now()
+        baseline = _slot_results(draft, now, driver_ranking=None, draft_cargo=cargo)
+        scenarios = []
+        seen = set()
+        for source, amount in (
+            ("CURRENT", draft.fare_krw),
+            ("MODEL", quote["estimate_krw"]),
+            ("CUSTOM", data.get("custom_fare_krw")),
+        ):
+            if amount is None or amount in seen:
+                continue
+            seen.add(amount)
+            scenario = deepcopy(baseline)
+            for slot in scenario["slots"]:
+                rank_for_service(slot["result"], route_km=draft.route_km, fare_krw=amount,
+                                 enabled=settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO")
+            slots = _slot_times(shipper_preview(scenario))["slots"]
+            scenarios.append({"source": source, "fare_krw": amount, "slots": slots})
+        return {"evaluated_at": now, "fare_preview": quote, "scenarios": scenarios}
+
+    return _read_preview(evaluate)

@@ -90,6 +90,8 @@ SPECTACULAR_SETTINGS = {
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 
 DATA_MODE = env("DATA_MODE")
+# 합성 응답으로 학습한 순위는 시연에서만 허용한다. 변경 시 서버와 콜 작업자를 함께 재시작한다.
+DRIVER_MODEL_ENABLED = env.bool("DRIVER_MODEL_ENABLED", default=True)
 DEMO_PASSWORD = env("DEMO_PASSWORD")
 # 기획서 7장의 제안 거리와 17장의 만료 시간(10분은 제안 값)
 MAX_DEADHEAD_KM = 30
