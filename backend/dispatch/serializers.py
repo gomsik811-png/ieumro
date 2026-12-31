@@ -362,6 +362,7 @@ class SigningSerializer(serializers.Serializer):
     assignment_id = serializers.CharField()
     contract_status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
     signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
+    expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다")
     receipt = serializers.SerializerMethodField()
 
     @extend_schema_field(ReceiptSerializer)
@@ -821,7 +822,9 @@ class AssignmentSerializer(SigningSerializer):
     in_transit_at = serializers.DateTimeField(allow_null=True, help_text="운송을 시작한 시각")
     completed_at = serializers.DateTimeField(allow_null=True, help_text="하차를 완료한 시각")
     depart_at = serializers.DateTimeField(source="reserved_from", help_text="상차지로 출발해야 하는 시각")
-    expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="예상 하차 완료 시각")
+    is_next = serializers.BooleanField(
+        default=True, help_text="같은 운행에서 지금 처리할 화물인지. 순서가 아니면 상태를 바꿀 수 없다. 화주에게는 늘 true"
+    )
     proofs = serializers.SerializerMethodField()
     request = AssignedOrderSerializer(source="revision")
 

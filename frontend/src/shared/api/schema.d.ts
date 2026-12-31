@@ -1123,6 +1123,11 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            /**
+             * Format: date-time
+             * @description 지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다
+             */
+            expected_unload_at: string;
             readonly receipt: components["schemas"]["Receipt"];
             trip_id: string;
             request_id: string;
@@ -1152,10 +1157,10 @@ export interface components {
              */
             depart_at: string;
             /**
-             * Format: date-time
-             * @description 예상 하차 완료 시각
+             * @description 같은 운행에서 지금 처리할 화물인지. 순서가 아니면 상태를 바꿀 수 없다. 화주에게는 늘 true
+             * @default true
              */
-            expected_unload_at: string;
+            is_next: boolean;
             readonly proofs: components["schemas"]["Proof"][];
             request: components["schemas"]["AssignedOrder"];
         };
@@ -2189,6 +2194,11 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            /**
+             * Format: date-time
+             * @description 지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다
+             */
+            expected_unload_at: string;
             readonly receipt: components["schemas"]["Receipt"];
         };
         /** @description 가입과 중복 확인이 같은 형식 검사를 쓰게 한다. */
@@ -2425,7 +2435,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_IN_TRANSIT */
+            /** @description NOT_IN_TRANSIT, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2719,6 +2729,15 @@ export interface operations {
             };
             /** @description NOT_COMPLETED, FARE_ITEM_PENDING, AMOUNT_CHANGED, PAYMENT_IN_PROGRESS, SETTLED */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description PAYMENT_UNAVAILABLE: 시연이 아닌 요청 */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3103,7 +3122,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED */
+            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4141,6 +4160,15 @@ export interface operations {
             };
             /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SUBMISSION_CONFLICT */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import DatabaseError, connection, transaction
 from django.db.models import F
 
@@ -27,6 +28,7 @@ from .services import current_revision, db_now
 
 log = logging.getLogger(__name__)
 CLOSED_NOTICE = timedelta(minutes=10)
+HOLD_SECONDS = 30
 
 
 def demo_clock():
@@ -402,8 +404,23 @@ def offering_summary(rows):
     return result
 
 
-def hold_summary(row, shipper):
-    """보류된 요청에서 다른 시각에 가능한 기사가 있는지. 확인하지 못했으면 개수가 None이다."""
+def hold_summary(row, shipper, fresh=True):
+    """보류된 요청에서 다른 시각에 가능한 기사가 있는지. 확인하지 못했으면 개수가 None이다.
+
+    모든 기사를 다시 평가하는 조회라, fresh가 아니면 같은 차수의 최근 결과를 HOLD_SECONDS 동안 다시 쓴다.
+    """
+    key = f"hold:{row.request_id}:{row.revision}"
+    if not fresh and (kept := cache.get(key)):
+        return kept
+    found = _hold_summary(row, shipper)
+    if found is None or found["available_slot_count"] is None:
+        cache.delete(key)
+    else:
+        cache.set(key, found, HOLD_SECONDS)
+    return found
+
+
+def _hold_summary(row, shipper):
     paused_until = (pending_requests().filter(request_id=row.request_id, expires_at__gt=now())
                     .order_by("expires_at").values_list("expires_at", flat=True).first())
     try:

@@ -7,6 +7,7 @@ import { Route, Routes } from 'react-router'
 import { readDb, writeDb, type Db } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { renderAs, signedTrip } from '@/mocks/testing'
+import { clock, dayClock } from '@/shared/state/format'
 import ShipperRoutes from './routes'
 
 vi.stubGlobal('matchMedia', () => ({ matches: true }))
@@ -90,4 +91,14 @@ it('번호가 잠기면 화주도 다시 보낼 수 있다', async () => {
   await userEvent.click(await screen.findByRole('button', { name: '번호 다시 보내기' }))
   expect(await screen.findByText(/받는 사람이 기사에게 인수 번호를 알려 주면/)).toBeTruthy()
   expect(receipt().messages).toHaveLength(1)
+})
+
+it('혼적으로 하차가 늦어지면 지금 예정과 계약서의 시각을 함께 보여 준다', async () => {
+  open({ arrived_at: null, sent: null })
+  const db = readDb()
+  const agreed = db.assignments[0]!.terms.expected_dropoff_at
+  db.assignments[0]!.expected_unload_at = new Date(Date.parse(agreed) + 45 * 60_000).toISOString()
+  writeDb(db)
+  expect(await screen.findByText(`계약서에는 ${dayClock(agreed)}`)).toBeTruthy()
+  expect(screen.getByText(`${clock(db.assignments[0]!.expected_unload_at)} 예정`)).toBeTruthy()
 })

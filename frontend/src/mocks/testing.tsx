@@ -28,7 +28,7 @@ export function signedTrip(status: string) {
   db.assignments = [{
     assignment_id: 'asg-1041', trip_id: 'trip-1041', request_id: '1041', driver: 'd3', driver_name: '기사 D3', plate_no: '시연02가0002',
     contract_status: 'SIGNED', signed_roles: ['DRIVER', 'SHIPPER'], assigned_at: request.pickup_at, depart_at: request.pickup_at,
-    expected_unload_at: request.pickup_at, loaded_at: null, in_transit_at: null, completed_at: null, proofs: [],
+    expected_unload_at: request.pickup_at, loaded_at: null, in_transit_at: null, completed_at: null, proofs: [], is_next: true,
     terms: {
       fare_krw: request.fare_krw, expected_dropoff_at: request.pickup_at, driver: { name: '기사 D3', phone: null },
       vehicle: { plate_no: '시연02가0002', vehicle_type: 'DRY', capacity_kg: 3000 },

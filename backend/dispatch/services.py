@@ -9,7 +9,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from . import eligibility, initial_schedule, places
+from . import eligibility, initial_schedule, places, trip_progress
 from .errors import Conflict
 from .lanes import LANES, PATHS
 from .models import (
@@ -82,6 +82,25 @@ def current_revision(request):
     return RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").get(
         request_id=request.request_id, revision=request.current_revision
     )
+
+
+def registered_before(shipper, body):
+    """같은 submission_id로 이미 등록한 요청. 길찾기 장애나 지난 시각 때문에 첫 접수 결과를 못 알려 주는 일이 없게 먼저 본다."""
+    submission_id = body.get("submission_id") if hasattr(body, "get") else None
+    if not isinstance(submission_id, str) or not submission_id:
+        return None
+    first = (
+        RequestRevision.objects.select_related("request")
+        .filter(request__shipper=shipper, revision=1, submission_id=submission_id)
+        .first()
+    )
+    if first is None:
+        return None
+    # 화면은 내용이 바뀌면 새 번호를 만든다. 번호가 같은데 화물이나 운임이 다르면 처음 등록을 결과로 돌려줄 수 없다.
+    same = ("weight_kg", "fare_krw", "required_type", "cargo_category", "dispatch_mode")
+    if any(name in body and str(body[name]).strip() != str(getattr(first, name)) for name in same):
+        raise Conflict("SUBMISSION_CONFLICT", "이미 다른 내용으로 등록한 번호입니다. 등록 화면을 다시 열어 주세요.")
+    return first.request
 
 
 @transaction.atomic
@@ -402,6 +421,7 @@ def change_status(assignment, status, lat=None, lon=None):
     if status == "COMPLETED" and not DeliveryConfirmation.objects.filter(assignment=assignment).exists():
         raise Conflict("RECEIPT_REQUIRED", "받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.")
     if status == "LOADED":
+        # 위치 동의를 확인할 때 기사를 잠그므로, 운행을 잠그는 순서 검사보다 먼저 한다.
         if lat is not None:
             # 동의를 거두는 처리와 겹치지 않게 record_location과 같은 순서로 잠근다.
             Driver.objects.select_for_update(no_key=True).get(pk=assignment.driver_id)
@@ -409,6 +429,7 @@ def change_status(assignment, status, lat=None, lon=None):
                 lat = lon = None
         # 혼적 수락도 운행을 잠그므로, 상차를 시작한 운행에 화물이 추가되지 않는다.
         Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+    trip_progress.guard(assignment, status)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
     steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
     before = [assignment.assigned_at, assignment.arrived_at, *steps.values_list("occurred_at", flat=True)]

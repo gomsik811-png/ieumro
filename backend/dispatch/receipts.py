@@ -11,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
-from . import places
+from . import places, trip_progress
 from .errors import Conflict
 from .models import (
     Assignment,
@@ -100,6 +100,7 @@ def arrive(assignment):
         return
     if request.status != "IN_TRANSIT":
         raise Conflict("NOT_IN_TRANSIT", "운송 중일 때만 도착을 알릴 수 있습니다.")
+    trip_progress.guard(assignment, "ARRIVE")
     started = assignment.events.filter(event_type="IN_TRANSIT").values_list("occurred_at", flat=True)
     now = max(db_now(), assignment.assigned_at, *started)
     Assignment.objects.filter(pk=assignment.pk).update(arrived_at=now)

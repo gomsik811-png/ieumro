@@ -82,7 +82,7 @@ cp .env.example .env
 .venv/bin/python manage.py seed_demo --reset --add-ons --date 2027-01-07
 ```
 
-**`--reset`은 요청, 배차, 계약, 인수증 사진, 화주·기사 계정을 모두 지웁니다.** `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
+**`--reset`은 요청, 배차, 계약, 인수증 사진, 화주·기사 계정을 모두 지웁니다.** 따로 넣은 거점과 자료 출처도 지워지므로 시연 전용 DB와 사진 폴더에서만 씁니다. `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
 
 ## 구조
 

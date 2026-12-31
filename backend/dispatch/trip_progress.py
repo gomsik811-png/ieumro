@@ -1,12 +1,17 @@
-"""확정 경로의 기사 작업 순서 검토용 읽기 전용 어댑터.
+"""혼적 운행의 작업 순서. 확정 경로를 읽어 다음 작업을 구하고, 순서를 건너뛴 상태 변경을 막는다."""
 
-아직 공개 API 및 수락/운송 상태 변경에 연결되지 않았다.
-변경 요청용 호출자는 기존 잠금 순서를 유지하면서 운행 행을 잠근 뒤 호출해야 한다.
-"""
+import logging
 
 from django.db import connection
+from django.db.models import Count
 
-from model.trip_progress import OrderProgress, ProgressError, project_progress
+from model.trip_progress import OrderProgress, ProgressError, project_progress, require_action
+
+from .errors import Conflict
+from .models import Assignment, Hub, Trip
+
+log = logging.getLogger(__name__)
+TASK = {"PICKUP": "상차", "DROPOFF": "하차"}
 
 
 def read_progress(trip_id):
@@ -49,3 +54,46 @@ def read_progress(trip_id):
     if not rows or len(orders) != rows[0][-1]:
         raise ProgressError("ROUTE_INCONSISTENT")
     return project_progress(trip_id=trip_id, route_revision=rows[0][0], stops=list(stops.values()), orders=orders)
+
+
+def shared_trips(trip_ids):
+    """화물을 두 건 이상 실은, 아직 끝나지 않은 운행"""
+    rows = Trip.objects.filter(pk__in=set(trip_ids)).exclude(status="COMPLETED")
+    return list(rows.annotate(orders=Count("assignment")).filter(orders__gt=1).values_list("pk", flat=True))
+
+
+def next_request(trip_id):
+    """이 운행에서 지금 처리할 요청 번호. 모두 끝났거나 순서를 알 수 없으면 None이다."""
+    try:
+        stop = read_progress(trip_id)["next_stop"]
+    except ProgressError:
+        return None
+    return stop and stop["actions"][0]["request_id"]
+
+
+def guard(assignment, command):
+    """함께 실은 화물을 확정 경로의 순서대로만 처리하게 한다. 요청 행을 잠근 뒤에 부른다.
+
+    화물이 한 건인 운행은 요청의 상태만으로 순서가 정해져 검사하지 않는다.
+    이 검사가 생기기 전에 순서를 건너뛴 운행은 다음 작업을 알 수 없다. 기사가 하차를 끝내지 못하는 일이 없게 막지 않고 기록만 남긴다.
+    """
+    if Assignment.objects.filter(trip_id=assignment.trip_id).count() < 2:
+        return
+    # 요청 → 기사 → 차량 → 운행 순서. 같은 운행의 두 작업이 동시에 와도 차례로 판정한다.
+    Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+    try:
+        progress = read_progress(assignment.trip_id)
+        require_action(progress, request_id=assignment.request_id, command=command,
+                       expected_route_revision=progress["route_revision"])
+    except ProgressError as exc:
+        if exc.code != "WRONG_ROUTE_ACTION":
+            log.warning("혼적 작업 순서를 확인하지 못했습니다: 운행 %s, %s", assignment.trip_id, exc.code)
+            return
+        stop = progress["next_stop"]
+        first = stop["actions"][0]
+        hub = Hub.objects.get(pk=stop["hub_id"])
+        raise Conflict(
+            "WRONG_ROUTE_ACTION",
+            f"먼저 {hub.area or hub.name}에서 요청 {first['request_id']}의 {TASK[first['action_type']]}를 처리해 주세요.",
+            next_request_id=first["request_id"],
+        ) from exc

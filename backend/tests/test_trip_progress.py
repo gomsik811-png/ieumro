@@ -1,17 +1,19 @@
 """실제 시연 DB의 확정 경로와 모델 작업 판정을 대조한다.
 
-아직 웹 API는 새 순번 가드를 호출하지 않는다. 마지막 xfail은 그 결함의 재현이다.
+웹 API도 같은 판정으로 순서를 건너뛴 작업을 막는다.
 """
 import re
 from datetime import datetime
 
 import pytest
 
-from dispatch.models import Assignment, Contract, TransportEvent, Trip
+from dispatch.models import Assignment, Contract, Request, TransportEvent, Trip
 from dispatch.trip_progress import read_progress
 from model.trip_progress import ProgressError, require_action
 
 from .test_add_ons import g, offers_of, respond, scenario, search  # noqa: F401
+from .test_dispatch import race
+from .test_schedule_api import Send
 from .test_transport import move, sign
 
 
@@ -121,10 +123,32 @@ def test_next_stop_guard_must_be_connected_to_existing_api(g, login, scenario):
     base, _ = bases["1051"]
     move(g, base, "LOADED", "IN_TRANSIT")
     # 서울 출발 직후 특정 화물의 부산 하차를 먼저 누르면 서버가 거절해야 한다.
-    # 기존 서비스는 per-request IN_TRANSIT만 검사하므로 현재 이 테스트는 실패한다.
     response = g.post(f"{base}/arrive/")
-    if response.status_code == 200:
-        assert response.data["receipt"]["arrived_at"] is not None
-        pytest.xfail("재현 확인: 천안 상차가 남아 있어도 부산 도착 API가 HTTP 200으로 도착 시각을 저장했다.")
     assert response.status_code == 409
     assert response.data["code"] == "WRONG_ROUTE_ACTION"
+    assert (response.data["next_request_id"], response.data["message"]) == ("1052", "먼저 천안에서 요청 1052의 상차를 처리해 주세요.")
+    assert Assignment.objects.get(pk=assignments["1051"].pk).arrived_at is None
+    # 같은 천안에서도 확정한 순서(1052 → 1061)를 지킨다. 이미 처리한 단계의 재전송은 그대로 성공한다.
+    assert g.post(f"{bases['1061'][0]}/status/", {"status": "LOADED"}).data["code"] == "WRONG_ROUTE_ACTION"
+    assert g.post(f"{base}/status/", {"status": "IN_TRANSIT"}).status_code == 200
+    # 기사에게만 다음 화물을 알리고, 화주에게는 다른 화주의 화물이 있는지 드러내지 않는다.
+    mine = {a["request_id"]: a["is_next"] for a in g.get("/api/assignments/").data}
+    assert mine == {"1051": False, "1052": True, "1053": False, "1061": False}
+    assert [a["is_next"] for a in login("shipper2").get("/api/assignments/").data] == [True]
+
+
+def test_two_orders_of_one_trip_cannot_pass_together(g, login, scenario):
+    """천안의 두 상차를 동시에 눌러도 순서인 1052만 처리된다."""
+    bases = _signed(g, login, _accept(g, scenario))
+    move(g, bases["1051"][0], "LOADED", "IN_TRANSIT")
+    first, second = race([(Send(g.post, {"status": "LOADED"}), f"{bases[key][0]}/status/") for key in ("1052", "1061")])
+    assert first.status_code == 200
+    assert (second.status_code, second.data["code"]) == (409, "WRONG_ROUTE_ACTION")
+
+
+def test_trip_already_out_of_order_can_still_finish(g, login, scenario):
+    """순서 검사가 없던 때에 1061부터 상차한 운행. 다음 작업을 알 수 없으므로 막지 않는다."""
+    bases = _signed(g, login, _accept(g, scenario))
+    Request.objects.filter(pk="1061").update(status="LOADED")
+    assert g.post(f"{bases['1061'][0]}/status/", {"status": "IN_TRANSIT"}).status_code == 200
+    assert g.post(f"{bases['1051'][0]}/status/", {"status": "LOADED"}).status_code == 200

@@ -65,6 +65,9 @@ def pay(assignment, payment_key, total_krw, card):
     접수를 먼저 확정하고 PG를 부른다. PG의 답을 못 받거나 서버가 멈춰도 REQUESTED 기록이 남아
     같은 결제 번호로 결과를 확인할 수 있다. PG를 기다리는 동안 DB를 잠그지 않는다.
     """
+    if assignment.request.data_mode != "DEMO":
+        # 모의 결제의 승인으로 실제 정산이 끝나면 안 된다.
+        raise Conflict("PAYMENT_UNAVAILABLE", "실제 결제는 아직 연결되지 않았습니다.", status=503)
     payment, created = _request(assignment, payment_key, total_krw, card)
     if payment.status != "REQUESTED":
         return payment, created
