@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from 'cn'
-import { Link, Navigate, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import { useConnection } from '@/features/connection'
 import { useRequests } from '@/features/requests'
 import { useLogout, useMe } from '@/features/session'
@@ -118,7 +118,14 @@ function RequestList() {
 /** 넓은 화면의 첫 화면은 최근 요청이다. 요청이 없으면 등록 화면을 연다. */
 export function ShipperHome() {
   const requests = useRequests()
-  if (!requests.data || !matchMedia('(min-width: 1024px)').matches) return null
-  const latest = requests.data[0]
-  return <Navigate to={latest ? `/shipper/requests/${latest.request_id}` : '/shipper/requests/new'} replace />
+  const navigate = useNavigate()
+  const { pathname } = useLocation()
+  const latest = requests.data?.[0]
+  const first = latest ? `/shipper/requests/${latest.request_id}` : '/shipper/requests/new'
+  const ready = !!requests.data && matchMedia('(min-width: 1024px)').matches
+  useEffect(() => {
+    // 링크를 누르면 주소가 먼저 바뀌고 화면은 조금 뒤에 바뀐다. 그 사이에 이동하면 방금 누른 화면을 덮어쓴다.
+    if (ready && window.location.pathname === pathname) void navigate(first, { replace: true })
+  }, [ready, first, pathname, navigate])
+  return null
 }
