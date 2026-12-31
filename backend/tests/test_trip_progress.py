@@ -146,9 +146,26 @@ def test_two_orders_of_one_trip_cannot_pass_together(g, login, scenario):
     assert (second.status_code, second.data["code"]) == (409, "WRONG_ROUTE_ACTION")
 
 
-def test_trip_already_out_of_order_can_still_finish(g, login, scenario):
-    """순서 검사가 없던 때에 1061부터 상차한 운행. 다음 작업을 알 수 없으므로 막지 않는다."""
+def test_history_recovery_needs_exact_scope_and_preserves_order(g, login, scenario, settings):
+    """이전 버전에서 1061부터 상차한 운행. 앞의 미완료 작업만 이어서 처리한다."""
     bases = _signed(g, login, _accept(g, scenario))
     Request.objects.filter(pk="1061").update(status="LOADED")
-    assert g.post(f"{bases['1061'][0]}/status/", {"status": "IN_TRANSIT"}).status_code == 200
-    assert g.post(f"{bases['1051'][0]}/status/", {"status": "LOADED"}).status_code == 200
+    scenario.refresh_from_db()
+    revision = scenario.current_route_revision
+    url = f"{bases['1051'][0]}/status/"
+    for entry in ("", "*", f"REAL:{scenario.pk}:{revision}", f"DEMO:other:{revision}",
+                  f"DEMO:{scenario.pk}:{revision - 1}"):
+        settings.TRIP_HISTORY_RECOVERY = [entry]
+        denied = g.post(url, {"status": "LOADED"})
+        assert (denied.status_code, denied.data["code"]) == (409, "ROUTE_REVIEW_REQUIRED")
+        assert not any(a["is_next"] for a in g.get("/api/assignments/").data)
+    settings.TRIP_HISTORY_RECOVERY = [f"DEMO:{scenario.pk}:{revision}"]
+    skipped = g.post(f"{bases['1061'][0]}/status/", {"status": "IN_TRANSIT"})
+    assert (skipped.status_code, skipped.data["next_request_id"]) == (409, "1051")
+    assert [a["request_id"] for a in g.get("/api/assignments/").data if a["is_next"]] == ["1051"]
+    for rid in ("1051", "1052"):
+        move(g, bases[rid][0], "LOADED", "IN_TRANSIT")
+    settings.TRIP_HISTORY_RECOVERY = []
+    _current(scenario, "CA", "1061", "PICKUP", "START")
+    move(g, bases["1061"][0], "IN_TRANSIT")
+    _current(scenario, "DJ", "1053", "PICKUP", "LOAD")

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 780" width="1160" height="780" role="img">
+<title>혼적 운송 순서 검증 · 경로 판정 실패 시 변경된 기록 수와 복구 결과</title>
+<g font-family="Malgun Gothic, Apple SD Gothic Neo, Noto Sans CJK KR, sans-serif">
+<rect x="0" y="0" width="1160" height="780" fill="#f1f5f8" rx="0"/>
+<rect x="0" y="0" width="1160" height="151" fill="#102f43" rx="0"/>
+<text x="44" y="43" font-size="18" fill="#84e8d2" font-weight="700">이음로   /   혼적 1061     •     2026.12.31</text>
+<text x="42" y="93" font-size="34" fill="#ffffff" font-weight="700">경로를 확인할 수 없을 때도 운송 기록이 바뀌었나?</text>
+<text x="44" y="129" font-size="19" fill="#d2e5ec" font-weight="500">격리된 시연 DB에서 같은 판정 오류를 6가지 요청에 주입했습니다.</text>
+<rect x="32" y="174" width="1096" height="366" fill="#ffffff" rx="12"/>
+<text x="58" y="213" font-size="19" fill="#466577" font-weight="700">요청</text>
+<text x="310" y="213" font-size="19" fill="#466577" font-weight="700">#91 기존 동작</text>
+<text x="551" y="213" font-size="19" fill="#466577" font-weight="700">수정 후</text>
+<text x="822" y="213" font-size="19" fill="#466577" font-weight="700">정상 조회 복구 후</text>
+<rect x="56" y="229" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="260" font-size="20" fill="#17324a" font-weight="700">1061 먼저 상차</text>
+<text x="310" y="260" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="260" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="260" font-size="19" fill="#17324a" font-weight="500">1052 우선 안내</text>
+<rect x="56" y="277" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="308" font-size="20" fill="#17324a" font-weight="700">1052 상차</text>
+<text x="310" y="308" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="308" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="308" font-size="19" fill="#17324a" font-weight="500">1회 처리 · 중복 없음</text>
+<rect x="56" y="325" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="356" font-size="20" fill="#17324a" font-weight="700">1052 출발</text>
+<text x="310" y="356" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="356" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="356" font-size="19" fill="#17324a" font-weight="500">1회 처리 · 중복 없음</text>
+<rect x="56" y="373" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="404" font-size="20" fill="#17324a" font-weight="700">하차지 도착</text>
+<text x="310" y="404" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="404" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="404" font-size="19" fill="#17324a" font-weight="500">1회 처리 · 중복 없음</text>
+<rect x="56" y="421" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="452" font-size="20" fill="#17324a" font-weight="700">인수 번호 확인</text>
+<text x="310" y="452" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="452" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="452" font-size="19" fill="#17324a" font-weight="500">1회 처리 · 중복 없음</text>
+<rect x="56" y="469" width="1045" height="1" fill="#e5ecf1" rx="0"/>
+<text x="58" y="500" font-size="20" fill="#17324a" font-weight="700">화주 승인</text>
+<text x="310" y="500" font-size="20" fill="#ad3924" font-weight="700">200    기록 변경</text>
+<text x="551" y="500" font-size="20" fill="#04715f" font-weight="700">409    변경 없음</text>
+<text x="822" y="500" font-size="19" fill="#17324a" font-weight="500">1회 처리 · 중복 없음</text>
+<rect x="32" y="560" width="356" height="124" fill="#ffffff" rx="12"/>
+<text x="58" y="601" font-size="19" fill="#466577" font-weight="700">기존  /  기록 변경</text>
+<text x="58" y="655" font-size="36" fill="#ad3924" font-weight="700">6 / 6건</text>
+<rect x="402" y="560" width="356" height="124" fill="#ffffff" rx="12"/>
+<text x="428" y="601" font-size="19" fill="#466577" font-weight="700">수정 후  /  기록 변경</text>
+<text x="428" y="655" font-size="36" fill="#04715f" font-weight="700">0 / 6건</text>
+<rect x="772" y="560" width="356" height="124" fill="#ffffff" rx="12"/>
+<text x="798" y="601" font-size="19" fill="#466577" font-weight="700">모델  /  기대 순서 일치</text>
+<text x="798" y="655" font-size="36" fill="#17324a" font-weight="700">625 / 625개</text>
+<text x="44" y="726" font-size="17" fill="#17324a" font-weight="500">625개는 서명된 화물 4건의 진행 상태 조합입니다.  17개는 정상 이력이고 608개는 순서가 어긋난 이력입니다.</text>
+<text x="44" y="757" font-size="17" fill="#466577" font-weight="500">인위적으로 주입한 오류 시험입니다. 실제 운송 중 발생 빈도를 나타내지 않습니다.</text>
+</g></svg>

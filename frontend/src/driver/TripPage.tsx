@@ -28,7 +28,8 @@ export function TripPage() {
     .toSorted((a, b) => Number(b.is_next) - Number(a.is_next) || nextStopAt(a) - nextStopAt(b))
   const done = (assignments.data ?? []).filter((assignment) => assignment.status === 'COMPLETED')
   // 다른 운행의 화물은 기사가 골라 먼저 처리할 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
-  const current = active.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? active[0]
+  const ready = active.filter((assignment) => assignment.is_next)
+  const current = ready.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? ready[0]
   const later = active.filter((assignment) => assignment !== current)
 
   return (
@@ -37,7 +38,15 @@ export function TripPage() {
       {assignments.isError && !assignments.data && (
         <LoadFailed message={assignments.error.message} onRetry={() => void assignments.refetch()} />
       )}
-      {assignments.data && !current && (
+      {active.length > 0 && !current && (
+        <StatePanel
+          title="운송 순서를 확인할 수 없습니다"
+          action={<Button onClick={() => void assignments.refetch()} disabled={assignments.isFetching}>순서 다시 확인</Button>}
+        >
+          운송 순서를 다시 확인해 주세요. 계속되면 담당자에게 문의해 주세요.
+        </StatePanel>
+      )}
+      {assignments.data && active.length === 0 && (
         <StatePanel title="진행 중인 운송이 없습니다" action={<Button asChild className="w-full"><Link to="/driver/calls">콜 목록 보기</Link></Button>}>
           콜을 수락하면 여기에서 상차부터 하차까지 처리합니다.
         </StatePanel>

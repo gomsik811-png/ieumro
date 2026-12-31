@@ -98,7 +98,8 @@ def test_preexisting_out_of_order_is_not_silently_recovered(route, orders, state
 
 
 @pytest.mark.parametrize("mutation", ["duplicate", "missing_pickup", "unknown_order", "reversed", "stop_seq", "action_seq"])
-def test_malformed_route_fails_closed(route, orders, mutation):
+@pytest.mark.parametrize("recover", [False, True])
+def test_malformed_route_fails_closed(route, orders, mutation, recover):
     copy = deepcopy(route)
     if mutation == "duplicate":
         copy[1]["actions"].append({**copy[1]["actions"][0], "action_seq": 3})
@@ -113,7 +114,7 @@ def test_malformed_route_fails_closed(route, orders, mutation):
     elif mutation == "action_seq":
         copy[0]["actions"][0]["action_seq"] = 2
     with pytest.raises(ProgressError, match="ROUTE_INCONSISTENT"):
-        progress(copy, orders)
+        project_progress(trip_id="T6", route_revision=4, stops=copy, orders=orders, recover_history=recover)
 
 
 def test_single_trip_and_empty_pass_through_stop():
@@ -159,3 +160,44 @@ def test_same_stop_dropoff_precedes_another_pickup():
     change(route, orders, "a", "ARRIVE")
     change(route, orders, "a", "COMPLETED")
     assert progress(route, orders)["next_stop"]["actions"][0]["request_id"] == "b"
+
+
+@pytest.mark.parametrize("state", [
+    OrderProgress("LOADED", True), OrderProgress("IN_TRANSIT", True),
+    OrderProgress("IN_TRANSIT", True, True), OrderProgress("COMPLETED", True, True),
+])
+def test_reviewed_history_can_finish_without_repeating_work(route, orders, state):
+    orders["1061"] = state
+    consumed = {
+        "LOADED": 1, "IN_TRANSIT": 3 if state.arrived else 2, "COMPLETED": 4,
+    }[state.status]
+    seen = []
+    for _ in range(16):
+        result = project_progress(trip_id="T6", route_revision=4, stops=route, orders=orders, recover_history=True)
+        if not result["next_stop"]:
+            break
+        first = result["next_stop"]["actions"][0]
+        rid, operation = first["request_id"], first["operation"]
+        command, new = {
+            "LOAD": ("LOADED", OrderProgress("LOADED", True)),
+            "START": ("IN_TRANSIT", OrderProgress("IN_TRANSIT", True)),
+            "ARRIVE": ("ARRIVE", OrderProgress("IN_TRANSIT", True, True)),
+            "CONFIRM_RECEIPT": ("COMPLETED", OrderProgress("COMPLETED", True, True)),
+        }[operation]
+        require_action(result, request_id=rid, command=command, expected_route_revision=4)
+        seen.append((rid, command))
+        orders[rid] = new
+    assert seen[0] == ("1051", "LOADED")
+    assert len(set(seen)) == len(seen) == 16 - consumed
+    assert [cmd for rid, cmd in seen if rid == "1061"] == ["LOADED", "IN_TRANSIT", "ARRIVE", "COMPLETED"][consumed:]
+    assert progress(route, orders)["next_stop"] is None
+
+
+@pytest.mark.parametrize("state", [
+    OrderProgress("COMPLETED", True, False), OrderProgress("IN_TRANSIT", False),
+    OrderProgress("ASSIGNED", True, True), OrderProgress("LOADED", True, True), OrderProgress("UNKNOWN", True),
+])
+def test_recovery_never_overrides_invalid_state(route, orders, state):
+    orders["1061"] = state
+    with pytest.raises(ProgressError, match="ROUTE_INCONSISTENT"):
+        project_progress(trip_id="T6", route_revision=4, stops=route, orders=orders, recover_history=True)

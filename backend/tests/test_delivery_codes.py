@@ -264,13 +264,12 @@ def test_driver_cannot_complete_without_arrival(moving):
 
 def test_each_cargo_needs_its_own_confirmation(shared_trip):  # noqa: F811
     """혼적은 한 화물을 확인해도 함께 실은 다른 화물을 완료할 수 없다."""
-    d3, _, (first, second) = shared_trip
-    for base in (first, second):
-        move(d3, base, "LOADED", "IN_TRANSIT")
+    driver, _, (first, second) = shared_trip
     confirm_receipt(first)
-    blocked = d3.post(f"{second}/status/", {"status": "COMPLETED"})
+    blocked = driver.post(f"{second}/status/", {"status": "COMPLETED"})
     assert (blocked.status_code, blocked.data["code"]) == (409, "RECEIPT_REQUIRED")
-    move(d3, first, "COMPLETED")
+    move(driver, first, "COMPLETED")
+    assert driver.post(f"{second}/status/", {"status": "COMPLETED"}).data["code"] == "RECEIPT_REQUIRED"
 
 
 def test_old_completed_delivery_is_kept_and_sql_can_run_again(moving):

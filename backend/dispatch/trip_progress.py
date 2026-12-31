@@ -2,6 +2,7 @@
 
 import logging
 
+from django.conf import settings
 from django.db import connection
 from django.db.models import Count
 
@@ -19,7 +20,7 @@ def read_progress(trip_id):
     # 사용하는 DB 객체는 기존 스키마 그대로이며 새 컬럼이나 마이그레이션을 만들지 않는다.
     with connection.cursor() as cursor:
         cursor.execute(
-            """SELECT t.current_route_revision, s.stop_seq, s.hub_id,
+            """SELECT t.current_route_revision, t.data_mode, s.stop_seq, s.hub_id,
                       s.planned_arrival_at, s.planned_departure_at,
                       a.action_seq, a.request_id, a.action_type,
                       r.status, x.arrived_at,
@@ -39,7 +40,7 @@ def read_progress(trip_id):
         )
         rows = cursor.fetchall()
     stops, orders = {}, {}
-    for version, seq, hub, arrival, departure, action, rid, kind, state, arrived, signed, expected in rows:
+    for version, mode, seq, hub, arrival, departure, action, rid, kind, state, arrived, signed, expected in rows:
         stop = stops.setdefault(seq, {
             "stop_seq": seq, "hub_id": hub,
             "planned_arrival_at": arrival.isoformat(), "planned_departure_at": departure.isoformat(),
@@ -53,7 +54,11 @@ def read_progress(trip_id):
 
     if not rows or len(orders) != rows[0][-1]:
         raise ProgressError("ROUTE_INCONSISTENT")
-    return project_progress(trip_id=trip_id, route_revision=rows[0][0], stops=list(stops.values()), orders=orders)
+    revision, mode = rows[0][:2]
+    return project_progress(
+        trip_id=trip_id, route_revision=revision, stops=list(stops.values()), orders=orders,
+        recover_history=f"{mode}:{trip_id}:{revision}" in settings.TRIP_HISTORY_RECOVERY,
+    )
 
 
 def shared_trips(trip_ids):
@@ -72,28 +77,31 @@ def next_request(trip_id):
 
 
 def guard(assignment, command):
-    """함께 실은 화물을 확정 경로의 순서대로만 처리하게 한다. 요청 행을 잠근 뒤에 부른다.
-
-    화물이 한 건인 운행은 요청의 상태만으로 순서가 정해져 검사하지 않는다.
-    이 검사가 생기기 전에 순서를 건너뛴 운행은 다음 작업을 알 수 없다. 기사가 하차를 끝내지 못하는 일이 없게 막지 않고 기록만 남긴다.
-    """
-    if Assignment.objects.filter(trip_id=assignment.trip_id).count() < 2:
+    """요청 잠금 후 호출한다. 확정 경로를 판정할 수 없으면 쓰지 않는다."""
+    # 혼적 수락과 같은 운행 잠금을 먼저 잡아 배차 수와 확정 차수를 함께 고정한다.
+    trip = Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+    if Assignment.objects.filter(trip=trip).count() < 2:
         return
-    # 요청 → 기사 → 차량 → 운행 순서. 같은 운행의 두 작업이 동시에 와도 차례로 판정한다.
-    Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+    stop = None
     try:
-        progress = read_progress(assignment.trip_id)
-        require_action(progress, request_id=assignment.request_id, command=command,
-                       expected_route_revision=progress["route_revision"])
-    except ProgressError as exc:
-        if exc.code != "WRONG_ROUTE_ACTION":
-            log.warning("혼적 작업 순서를 확인하지 못했습니다: 운행 %s, %s", assignment.trip_id, exc.code)
-            return
+        progress = read_progress(trip.pk)
         stop = progress["next_stop"]
-        first = stop["actions"][0]
-        hub = Hub.objects.get(pk=stop["hub_id"])
+        require_action(progress, request_id=assignment.request_id, command=command,
+                       expected_route_revision=trip.current_route_revision)
+    except ProgressError as exc:
+        if exc.code == "STALE_ROUTE":
+            raise Conflict("STALE_ROUTE", "운행 경로가 바뀌었습니다. 새로고침 후 다시 확인해 주세요.") from exc
+        # 하차 완료는 화주 승인으로도 호출된다. 다른 화주의 요청 번호나 거점을 내보내지 않는다.
+        if exc.code == "WRONG_ROUTE_ACTION" and stop and command != "COMPLETED":
+            first = stop["actions"][0]
+            hub = Hub.objects.get(pk=stop["hub_id"])
+            raise Conflict(
+                "WRONG_ROUTE_ACTION",
+                f"먼저 {hub.area or hub.name}에서 요청 {first['request_id']}의 {TASK[first['action_type']]}를 처리해 주세요.",
+                next_request_id=first["request_id"],
+            ) from exc
+        log.warning("운행 순서 확인 필요: 운행 %s, 차수 %s, %s", trip.pk, trip.current_route_revision, exc.code)
         raise Conflict(
-            "WRONG_ROUTE_ACTION",
-            f"먼저 {hub.area or hub.name}에서 요청 {first['request_id']}의 {TASK[first['action_type']]}를 처리해 주세요.",
-            next_request_id=first["request_id"],
+            "ROUTE_REVIEW_REQUIRED",
+            "운송 순서를 확인할 수 없습니다. 새로고침 후에도 계속되면 담당자에게 문의해 주세요.",
         ) from exc

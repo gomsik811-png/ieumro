@@ -968,7 +968,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 입력한 주소의 거리와 연결할 거점
+         * 고른 거점이나 입력한 주소 사이의 거리와 연결할 거점
          * @description 화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다.
          */
         post: operations["routes_preview_create"];
@@ -2435,7 +2435,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_IN_TRANSIT, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물 */
+            /** @description NOT_IN_TRANSIT, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2927,7 +2927,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED */
+            /** @description NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3040,7 +3040,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED */
+            /** @description NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3122,7 +3122,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물 */
+            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
