@@ -1,6 +1,6 @@
 import unittest
 
-from .publication_evidence import Outcome, Response, ordering, replay, with_regional_grades
+from model.publication_evidence import Outcome, Response, ordering, replay, with_regional_grades
 
 
 class PublicationTests(unittest.TestCase):
