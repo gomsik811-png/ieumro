@@ -169,9 +169,9 @@ function TimeComparison({ current, scenarios }: { current: Slot; scenarios: Scen
       </dl>
       {reasons.map((reason) => {
         const affected = cells.filter((cell) => cell.reason === reason)
-        return <p key={reason} className="text-sm text-sub">
+        return <p key={reason} className="text-sm text-sub whitespace-pre-line">
           {affected.length !== cells.length && <strong>{affected.map((cell) => label[cell.source]).join('·')} </strong>}
-          {reason}
+          {sentenceLines(reason)}
         </p>
       })}
     </li>

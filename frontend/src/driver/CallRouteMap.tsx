@@ -17,7 +17,7 @@ export function CallRouteMap({ call }: { call: Call }) {
         path={path}
         truck={null}
         name="가는 길 지도"
-        failure="지도를 불러오지 못했습니다. 콜은 그대로 수락할 수 있습니다."
+        failure="지도를 불러오지 못했습니다. 콜 수락 가능 여부는 배차 조건에 따라 결정됩니다."
       />
       {call.by_address && <p className="text-[15px] text-sub whitespace-pre-line">배차 전에는 대략적인 위치만 표시합니다.{'\n'}배차가 확정되면 정확한 주소와 도로 경로를 확인할 수 있습니다.</p>}
       {!route.isPending && path.length === 0 && (
