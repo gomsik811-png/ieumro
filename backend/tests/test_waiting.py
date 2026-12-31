@@ -52,6 +52,12 @@ def test_refused_driver_is_not_asked_again(held, login, demo):
     assert status(held) == "ON_HOLD"
     assert offers.search_waiting() == 0
     assert Offer.objects.filter(request_id="1043").count() == 1
+    # 다른 기사가 새로 생기면 그 기사에게만 보낸다. 거절한 D에게는 다시 가지 않는다.
+    Availability.objects.filter(pk="AV-F").update(origin_hub_id="GJ", destination_hub_id="GN", available_to=at(demo, 23))
+    assert offers.search_waiting() == 1
+    assert list(Offer.objects.filter(request_id="1043", response="PENDING").values_list("driver_id", flat=True)) == ["F"]
+    assert cards(login("d")) == []
+    assert Offer.objects.filter(request_id="1043", driver_id="D").count() == 1
 
 
 def test_nothing_happens_without_a_driver_or_after_turning_off(held, demo):

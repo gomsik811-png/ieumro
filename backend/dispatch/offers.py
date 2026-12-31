@@ -113,12 +113,20 @@ def translated(func):
     return wrapper
 
 
-def lookup_for(request_id):
-    """잠금을 잡은 뒤 불릴 때마다 최신 근무와 운행을 읽는다."""
+def lookup_for(request_id, only_new=False):
+    """잠금을 잡은 뒤 불릴 때마다 최신 근무와 운행을 읽는다. only_new면 이 차수에서 콜을 받았던 기사를 뺀다."""
 
     def lookup(pickup, finish):
         revision = current_revision(Request.objects.get(pk=request_id))
-        return snapshot_lookup(*shifts_for(revision, now()))(pickup, finish)
+        rows = snapshot_lookup(*shifts_for(revision, now()))(pickup, finish)
+        if not only_new:
+            return rows
+        asked = set(
+            Offer.objects.filter(
+                request_id=request_id, revision=revision.revision, match_mode="INITIAL"
+            ).values_list("driver_id", flat=True)
+        )
+        return [row for row in rows if row["driver_id"] not in asked]
 
     return lookup
 
@@ -128,7 +136,7 @@ def _run_id(*parts):
 
 
 @translated
-def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_at=None):
+def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_at=None, only_new=False):
     """기사 찾기. 새 시각을 주면 차수를 올리고, 없으면 같은 시각으로 다시 찾는다.
 
     같은 submission_id로 다시 보내면 콜을 또 보내지 않는다. 후보 조회가 실패하면 차수와
@@ -151,7 +159,7 @@ def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_a
             request_id=request_id,
             expected_revision=expected_revision,
             run_id=_run_id(request_id, submission_id),
-            lookup=lookup_for(request_id),
+            lookup=lookup_for(request_id, only_new),
             pickup_at=pickup_at,
             demo_at=demo_clock(),
             ttl_seconds=settings.OFFER_EXPIRES_MIN * 60,
@@ -222,21 +230,15 @@ def set_waiting(shipper, request_id, waiting):
         request.save(update_fields=["wait_for_driver"])
 
 
-def _new_drivers(revision):
-    """지금 조건을 통과하고 이 차수에서 아직 콜을 받지 않은 기사. 거절하거나 놓친 기사만 있으면 다시 보내지 않는다."""
-    result, _ = rules._evaluate(
-        request_payload(revision), revision.request.data_mode, "waiting", now(), lookup_for(revision.request_id)
-    )
-    asked = set(
-        Offer.objects.filter(
-            request_id=revision.request_id, revision=revision.revision, match_mode="INITIAL"
-        ).values_list("driver_id", flat=True)
-    )
-    return {row["driver_id"] for row in result["candidates"] if row["eligible"]} - asked
+def _has_new_driver(revision):
+    """지금 조건을 통과하고 이 차수에서 아직 콜을 받지 않은 기사가 있는지."""
+    lookup = lookup_for(revision.request_id, only_new=True)
+    result, _ = rules._evaluate(request_payload(revision), revision.request.data_mode, "waiting", now(), lookup)
+    return any(row["eligible"] for row in result["candidates"])
 
 
 def search_waiting():
-    """기다리는 요청마다 새 기사가 생겼는지 보고, 있으면 화주 대신 같은 시각으로 다시 찾는다. 콜을 보낸 수를 돌려준다."""
+    """기다리는 요청마다 새 기사가 생겼는지 보고, 있으면 그 기사에게만 같은 시각으로 콜을 보낸다. 보낸 요청 수를 돌려준다."""
     sent = 0
     rows = Request.objects.select_related("shipper").filter(
         wait_for_driver=True, status="ON_HOLD", data_mode=settings.DATA_MODE
@@ -247,11 +249,11 @@ def search_waiting():
             # 콜 받기를 끈 기사의 콜이 남아 있으면 그 콜이 끝날 때까지 기다린다.
             if revision.selected_pickup_at <= now() or pending_requests().filter(request=request).exists():
                 continue
-            if not _new_drivers(revision):
+            if not _has_new_driver(revision):
                 continue
             # 정리 작업이 둘이어도 같은 번호라 콜은 한 번만 나간다.
             tries = MatchRun.objects.filter(request=request).count()
-            find_drivers(request.pk, request.shipper, revision.revision, f"waiting-{tries}")
+            find_drivers(request.pk, request.shipper, revision.revision, f"waiting-{tries}", only_new=True)
             sent += 1
         except (Conflict, ContractError):
             log.warning("기다리는 요청의 기사 찾기 실패, 다음에 다시 시도: 요청 %s", request.pk)
