@@ -65,7 +65,7 @@ it('반려하려면 사유가 필요하고, 하차는 끝나지 않는다', asyn
 it('도착한 뒤 연락처를 고치면 새 번호를 보낸다', async () => {
   open()
   await userEvent.click(await screen.findByRole('button', { name: '받는 사람 정보 수정' }))
-  expect(screen.getByText(/이전에 보낸 번호는 쓸 수 없습니다/)).toBeTruthy()
+  expect(screen.getByText(/이전 번호는 사용할 수 없습니다/)).toBeTruthy()
   const phone = screen.getByLabelText('받는 사람 휴대폰')
   await userEvent.clear(phone)
   await userEvent.type(phone, '010-1111-2222')

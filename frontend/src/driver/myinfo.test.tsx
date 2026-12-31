@@ -59,7 +59,7 @@ it('아래쪽 메뉴의 내 정보에서 이름, 차량, 운행 일정을 본다
 it('운행 정보가 없으면 콜 목록에서 일정 등록으로 안내하고, 등록하면 안내가 사라진다', async () => {
   addDriver('/driver/calls')
   expect(await screen.findByRole('link', { name: '내 차량과 일정 확인' })).toHaveProperty('pathname', '/driver/me')
-  expect(screen.getByText(/차량의 적재 부피와 적재함 안쪽 크기/)).toBeTruthy()
+  expect(screen.getByText(/차량의 적재 부피와 적재함 내부 치수/)).toBeTruthy()
   await userEvent.click(await screen.findByRole('link', { name: '운행 일정 등록' }))
   await userEvent.click(await screen.findByRole('link', { name: '차량 등록' }))
   await fillVehicle()
@@ -258,7 +258,7 @@ it('일정을 수정하면 바꾼 값만 보내고 목록에 반영한다', asyn
   const end = screen.getByLabelText<HTMLInputElement>('근무 종료')
   fireEvent.change(end, { target: { value: end.value.replace('12:00', '15:00') } })
   await save()
-  expect(await screen.findByText('운행 일정을 고쳤습니다.')).toBeTruthy()
+  expect(await screen.findByText('운행 일정을 수정했습니다.')).toBeTruthy()
   expect(await (await schedule()).findByText(/08:00~15:00$/)).toBeTruthy()
   expect(sent).toEqual([{ available_to: fromLocalInput(end.value) }])
   server.events.removeAllListeners()
@@ -356,7 +356,7 @@ it('선호 지역을 여러 곳 고르고, 모두 지울 수도 있다', async (
   await userEvent.click(screen.getByRole('link', { name: '선호 지역 수정' }))
   for (const name of ['용인', '화성', '부산']) await userEvent.click(await screen.findByRole('checkbox', { name }))
   await save()
-  expect(await (await card()).findByText(/고른 지역이 없습니다/)).toBeTruthy()
+  expect(await (await card()).findByText(/등록한 선호 지역이 없습니다/)).toBeTruthy()
 })
 
 it('선호 지역을 저장하지 못하면 이유를 알리고 고른 값을 남긴다', async () => {
