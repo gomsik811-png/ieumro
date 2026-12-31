@@ -5,11 +5,11 @@ export type ShipperView = {
   label: string
   /** 화주가 직접 해야 할 일이 있는가 */
   todo: boolean
-  /** 진행 단계에서 지금 하는 일: 0 등록, 1 기사 찾기, 2 계약 서명, 3 운송, 4 끝 */
+  /** 진행 단계에서 지금 하는 일: 0 등록, 1 기사 찾기, 2 계약 서명, 3 운송, 4 정산, 5 끝 */
   step: number
 }
 
-/** 화주의 가운데 화면과 상태 문구. 기능 명세서 2장의 P6 표를 따르며 정산과 시간대 비교는 API가 생기면 추가한다. */
+/** 화주의 가운데 화면과 상태 문구. 기능 명세서 2장의 P6 표를 따른다. */
 export function shipperView(request: ShipperRequest, now: Date): ShipperView {
   const { status, assignment } = request
   switch (status) {
@@ -38,10 +38,20 @@ export function shipperView(request: ShipperRequest, now: Date): ShipperView {
       if (assignment?.receipt?.exception?.status === 'PENDING') return { screen: 'transit', label: '하차 승인 필요', todo: true, step: 3 }
       return { screen: 'transit', label: assignment?.receipt?.arrived_at ? '인수 확인 중' : '운송 중', todo: false, step: 3 }
     case 'COMPLETED':
-      return { screen: 'transit', label: '운송 완료', todo: false, step: 4 }
+      return settlementView(request.settlement)
     default:
       throw new Error(`알 수 없는 요청 상태입니다: ${status}`)
   }
+}
+
+/** 하차 뒤의 정산(P6의 2번, 15~18번). 순서는 SettlementPanel의 제목과 같다. */
+function settlementView(settlement: ShipperRequest['settlement']): ShipperView {
+  const left = (label: string, todo: boolean): ShipperView => ({ screen: 'transit', label, todo, step: 4 })
+  if (!settlement) return { ...left('운송 완료', false), step: 5 }
+  if (settlement.status === 'COMPLETED') return { ...left('정산 완료', false), step: 5 }
+  if (settlement.last_payment_status === 'REQUESTED') return left('결제 확인 중', false)
+  if (settlement.pending_fare_item_count > 0) return left('승인 필요', true)
+  return left(settlement.last_payment_status === 'DECLINED' ? '결제 실패' : '결제 필요', true)
 }
 
 export const canCancel = (request: ShipperRequest) => ['OPEN', 'OFFERING', 'ON_HOLD'].includes(request.status)

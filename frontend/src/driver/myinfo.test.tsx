@@ -58,6 +58,8 @@ it('아래쪽 메뉴의 내 정보에서 이름, 차량, 운행 일정을 본다
 
 it('운행 정보가 없으면 콜 목록에서 일정 등록으로 안내하고, 등록하면 안내가 사라진다', async () => {
   addDriver('/driver/calls')
+  expect(await screen.findByRole('link', { name: '내 차량과 일정 확인' })).toHaveProperty('pathname', '/driver/me')
+  expect(screen.getByText(/차량의 적재 부피와 적재함 안쪽 크기/)).toBeTruthy()
   await userEvent.click(await screen.findByRole('link', { name: '운행 일정 등록' }))
   await userEvent.click(await screen.findByRole('link', { name: '차량 등록' }))
   await fillVehicle()

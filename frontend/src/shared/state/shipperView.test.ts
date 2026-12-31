@@ -9,6 +9,7 @@ const base = order('1041', 'YI-HS', PICKUP, { required_type: 'DRY', weight_kg: 2
 const signing = (contract_status: string, signed_roles: ('SHIPPER' | 'DRIVER')[]) => ({ assignment_id: 'asg', contract_status, signed_roles })
 const hold = (available_slot_count: number | null) => ({ checked_at: PICKUP, available_slot_count, reason_codes: [], paused_until: null })
 const arrived = (exception: string | null) => ({ ...signing('SIGNED', ['DRIVER', 'SHIPPER']), receipt: { arrived_at: PICKUP, exception: exception && { status: exception } } })
+const settlement = (status: string, pending_fare_item_count: number, last_payment_status: string | null) => ({ status, pending_fare_item_count, last_payment_status })
 const view = (more: Partial<ShipperRequest>, now = NOW) => shipperView({ ...base, assignment: null, ...more }, now)
 
 describe('화주 화면 고르기 (명세서 P6)', () => {
@@ -31,6 +32,11 @@ describe('화주 화면 고르기 (명세서 P6)', () => {
     [{ status: 'IN_TRANSIT', assignment: arrived('PENDING') }, 'transit', '하차 승인 필요', true],
     [{ status: 'IN_TRANSIT', assignment: arrived('REJECTED') }, 'transit', '인수 확인 중', false],
     [{ status: 'COMPLETED' }, 'transit', '운송 완료', false],
+    [{ status: 'COMPLETED', settlement: settlement('PENDING', 0, null) }, 'transit', '결제 필요', true],
+    [{ status: 'COMPLETED', settlement: settlement('PENDING', 0, 'DECLINED') }, 'transit', '결제 실패', true],
+    [{ status: 'COMPLETED', settlement: settlement('PENDING', 1, 'DECLINED') }, 'transit', '승인 필요', true],
+    [{ status: 'COMPLETED', settlement: settlement('PENDING', 1, 'REQUESTED') }, 'transit', '결제 확인 중', false],
+    [{ status: 'COMPLETED', settlement: settlement('COMPLETED', 0, 'APPROVED') }, 'transit', '정산 완료', false],
   ] as const)('%o', (more, screen, label, todo) => {
     expect(view(more as unknown as Partial<ShipperRequest>)).toMatchObject({ screen, label, todo })
   })

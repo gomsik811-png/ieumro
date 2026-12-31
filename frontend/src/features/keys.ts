@@ -20,6 +20,7 @@ export const keys = {
   locationConsent: ['location-consent'],
   location: (assignmentId: string) => ['location', assignmentId],
   contract: (assignmentId: string) => ['assignments', assignmentId, 'contract'],
+  settlement: (assignmentId: string) => ['assignments', assignmentId, 'settlement'],
 } as const
 
 export const refetch = (

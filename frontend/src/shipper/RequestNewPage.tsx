@@ -38,14 +38,27 @@ type Copy = Omit<ShipperRequest, 'assignment'>
 
 type Form = Record<
   | 'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'kind' | 'item' | 'weight' | 'fare' | 'load' | 'unload' | 'volume'
-  | 'deadline' | 'mode' | 'receiver' | 'receiverPhone',
+  | 'deadline' | 'mode' | 'receiver' | 'receiverPhone' | 'sizeMode' | 'length' | 'width' | 'height' | 'quantity',
   string
-> & { consolidation: boolean }
+> & { consolidation: boolean; isCopy: boolean }
+
+/** 총부피만으로는 원래 치수를 입력했는지 알 수 없다. 불명확한 요청은 화주가 다시 선택한다. */
+function initialSizeMode(copy?: Copy) {
+  if (!copy) return 'NONE'
+  const cargo = copy.cargo_input
+  if (!cargo || !Number.isInteger(cargo.quantity) || cargo.quantity < 1 || cargo.quantity > 10000) return ''
+  const sides = [cargo.length_cm, cargo.width_cm, cargo.height_cm]
+  if (sides.every((side) => side === null)) return copy.volume_m3 || copy.allow_consolidation ? 'VOLUME' : 'NONE'
+  return sides.every((side) => Number(side) > 0) ? 'DIMENSIONS' : ''
+}
 
 function initial(copy?: Copy): Form {
   const tomorrow = `${toLocalInput(new Date(serverNow().getTime() + 86_400_000)).slice(0, 10)}T09:00`
   const time = (iso: string) => (new Date(iso) > serverNow() ? toLocalInput(new Date(iso)) : tomorrow)
+  const cargo = copy?.cargo_input
+  const sizeMode = initialSizeMode(copy)
   return {
+    isCopy: Boolean(copy),
     origin: copy?.origin.hub_id ?? '',
     destination: copy?.destination.hub_id ?? '',
     preferred: copy ? time(copy.preferred_at) : tomorrow,
@@ -58,7 +71,12 @@ function initial(copy?: Copy): Form {
     fare: copy ? String(copy.fare_krw) : '',
     load: String(copy?.load_min ?? 15),
     unload: String(copy?.unload_min ?? 15),
-    volume: copy?.volume_m3 ?? '',
+    sizeMode,
+    volume: sizeMode === 'DIMENSIONS' ? '' : copy?.volume_m3 ?? '',
+    length: cargo?.length_cm ?? '',
+    width: cargo?.width_cm ?? '',
+    height: cargo?.height_cm ?? '',
+    quantity: copy ? String(cargo?.quantity ?? '') : '1',
     deadline: copy?.delivery_deadline_at ? time(copy.delivery_deadline_at) : '',
     consolidation: copy?.allow_consolidation ?? false,
     mode: copy?.dispatch_mode ?? 'DIRECT',
@@ -79,8 +97,10 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
     // 품명은 서버에서 필수다. 비워 두면 고른 종류의 이름을 보낸다.
     cargo_category: form.item.trim() || (kind?.name ?? ''),
     weight_kg: Number(form.weight),
-    // 화면에서 수량을 아직 받지 않는다. 서버 기본값과 같은 1을 보낸다(크기 입력은 #31).
-    quantity: 1,
+    // 한 방식의 값만 전송한다. 개별 치수를 입력한 경우 총부피 계산과 올림은 서버에서 한다.
+    quantity: form.isCopy || form.sizeMode === 'DIMENSIONS' ? Number(form.quantity) : 1,
+    ...(form.sizeMode === 'DIMENSIONS' && { length_cm: form.length, width_cm: form.width, height_cm: form.height }),
+    ...(form.sizeMode === 'VOLUME' && { volume_m3: form.volume }),
     fare_krw: Number(form.fare),
     load_min: Number(form.load),
     unload_min: Number(form.unload),
@@ -88,7 +108,7 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
     dispatch_mode: form.mode === 'AUTO' ? 'AUTO' : 'DIRECT',
     receiver_name: form.receiver.trim(),
     receiver_phone: phone(form.receiverPhone),
-    ...(form.consolidation && { volume_m3: form.volume, delivery_deadline_at: fromLocalInput(form.deadline) }),
+    ...(form.consolidation && { delivery_deadline_at: fromLocalInput(form.deadline) }),
   }
 }
 
@@ -102,7 +122,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
   const sent = useRef<{ id: string; body: string } | null>(null)
   const failure = create.error instanceof ApiError ? create.error : null
 
-  const field = (name: Exclude<keyof Form, 'consolidation'>) => ({
+  const field = (name: Exclude<keyof Form, 'consolidation' | 'isCopy'>) => ({
     value: form[name],
     onChange: (event: { target: { value: string } }) =>
       setForm((before) => {
@@ -112,6 +132,11 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
       }),
   })
   const errorOf = (name: keyof RequestCreate) => failure?.fields[name]?.join(' ')
+  const quantityField = (
+    <Field label="수량(개)" error={errorOf('quantity')}>
+      <Input type="number" inputMode="numeric" required min={1} max={10000} step={1} {...field('quantity')} />
+    </Field>
+  )
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -209,22 +234,55 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             type="checkbox"
             className="mt-0.5 size-5.5 accent-sign"
             checked={form.consolidation}
-            onChange={(event) => setForm((before) => ({ ...before, consolidation: event.target.checked }))}
+            onChange={(event) => {
+              const consolidation = event.target.checked
+              setForm((before) => ({
+                ...before, consolidation,
+                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'VOLUME' : before.sizeMode,
+              }))
+            }}
           />
           <span>
             다른 화물과 함께 실어도 됩니다
             <span className="block text-sm font-normal text-sub">선택하지 않으면 혼적하지 않습니다.</span>
           </span>
         </label>
+        <Field label="화물 크기 입력" hint={form.sizeMode ? undefined : {
+          id: 'copy-size-help', text: '이전 요청의 크기와 수량을 모두 확인할 수 없습니다. 입력 방식을 직접 선택하고 수량을 확인해 주세요.',
+        }}>
+          <NativeSelect required aria-describedby={form.sizeMode ? undefined : 'copy-size-help'} {...field('sizeMode')}>
+            {!form.sizeMode && <option value="" disabled>입력 방식 선택</option>}
+            {!form.consolidation && <option value="NONE">입력하지 않음</option>}
+            <option value="VOLUME">전체 부피 입력</option>
+            <option value="DIMENSIONS">한 개의 크기와 수량 입력</option>
+          </NativeSelect>
+        </Field>
+        {form.isCopy && form.sizeMode !== 'DIMENSIONS' && quantityField}
+        {form.sizeMode === 'VOLUME' && (
+          <Field label="부피(m³)" error={errorOf('volume_m3')}
+            hint={{ id: 'volume-help', text: '전체 부피만 확인합니다. 개별 화물이 들어가는지 확인하려면 크기와 수량을 입력해 주세요.' }}>
+            <Input type="number" inputMode="decimal" required min={0.0001} max={99999999.9999} step={0.0001}
+              aria-describedby="volume-help" {...field('volume')} />
+          </Field>
+        )}
+        {form.sizeMode === 'DIMENSIONS' && (
+          <fieldset className="min-w-0 sm:col-span-2">
+            <legend className="font-semibold">포장한 화물 한 개의 크기</legend>
+            <p className="mb-2 text-sm text-sub">같은 크기의 화물만 묶어 입력해 주세요. 중량은 전체 기준입니다.</p>
+            <div className="grid grid-cols-2 gap-3">
+              {([['length', '가로'], ['width', '세로'], ['height', '높이']] as const).map(([name, label]) => (
+                <Field key={name} label={`${label}(cm)`} error={errorOf(`${name}_cm`)}>
+                  <Input type="number" inputMode="decimal" required min={0.1} max={99999.9} step={0.1} {...field(name)} />
+                </Field>
+              ))}
+              {quantityField}
+            </div>
+          </fieldset>
+        )}
         {form.consolidation && (
-          <>
-            <Field label="부피(m³)" error={errorOf('volume_m3')}>
-              <Input type="number" inputMode="decimal" required min={0.0001} step={0.0001} {...field('volume')} />
-            </Field>
-            <Field label="배송 마감" error={errorOf('delivery_deadline_at')}>
-              <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
-            </Field>
-          </>
+          <Field label="배송 마감" error={errorOf('delivery_deadline_at')}>
+            <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
+          </Field>
         )}
         <Field label="받는 사람" error={errorOf('receiver_name')}>
           <Input required pattern=".*\S.*" title="이름을 입력해 주세요." maxLength={50} autoComplete="off" {...field('receiver')} />

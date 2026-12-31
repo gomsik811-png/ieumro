@@ -19,6 +19,7 @@ from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
 from . import model_fares
+from .eligibility import bay_size, cargo_sizes
 from .errors import Conflict
 from .lanes import LANES
 from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
@@ -43,7 +44,12 @@ def travel(origin_hub_id, destination_hub_id):
     return LANES.get((origin_hub_id, destination_hub_id), (None, None))
 
 
-def request_payload(revision):
+def request_payload(revision, draft_cargo=None):
+    if draft_cargo is None:
+        sizes = cargo_sizes([revision]).get((revision.request_id, revision.revision), [])
+    else:
+        # 등록 전 미리보기와 운임 비교에는 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
+        sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m")]] if "length_m" in draft_cargo else []
     return {
         "request_id": revision.request_id,
         "revision": revision.revision,
@@ -53,6 +59,7 @@ def request_payload(revision):
         "required_type": revision.required_type,
         "weight_kg": revision.weight_kg,
         "volume_m3": _number(revision.volume_m3),
+        "cargo_sizes_m": [list(map(float, size)) for size in sizes],
         "preferred_at": _time(revision.preferred_at),
         "latest_at": _time(revision.latest_at),
         "selected_pickup_at": _time(revision.selected_pickup_at),
@@ -119,6 +126,7 @@ def shifts_for(revision, now):
     shifts = []
     for a in rows:
         plan = plans[a.driver_id]
+        bay = bay_size(a.vehicle)
         deadhead_km, approach_min = _number(a.deadhead_km), a.approach_min
         if plan["state"] == "DRIVING":
             # 등록한 거리는 지금 위치 기준이라 쓸 수 없다. 마지막 하차지에서 다시 구한다.
@@ -138,6 +146,8 @@ def shifts_for(revision, now):
                 "vehicle_type": a.vehicle.vehicle_type,
                 "capacity_kg": a.vehicle.capacity_kg,
                 "capacity_volume_m3": _number(a.vehicle.capacity_volume_m3),
+                "cargo_bay_m": list(map(float, bay)) if bay else None,
+                "volume_fill_rate": float(settings.VOLUME_FILL_RATE),
                 "available_from": _time(a.available_from),
                 "available_to": _time(a.available_to),
                 "deadhead_km": deadhead_km,
@@ -175,7 +185,7 @@ def _preview(request_id, shipper):
     return _compare(revision)
 
 
-def _slot_results(revision, now, driver_ranking):
+def _slot_results(revision, now, driver_ranking, *, draft_cargo=None):
     return compare_slots(
         {
             "schema_version": SCHEMA_VERSION,
@@ -183,7 +193,7 @@ def _slot_results(revision, now, driver_ranking):
             "match_mode": "INITIAL",
             "data_mode": settings.DATA_MODE,
             "evaluated_at": _time(now),
-            "request": request_payload(revision),
+            "request": request_payload(revision, draft_cargo),
         },
         snapshot_lookup(*shifts_for(revision, now)),
         route_km=revision.route_km,
@@ -191,9 +201,10 @@ def _slot_results(revision, now, driver_ranking):
     )
 
 
-def _compare(revision):
+def _compare(revision, draft_cargo=None):
     enabled = settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO"
-    return _slot_times(shipper_preview(_slot_results(revision, db_now(), enabled)))
+    baseline = _slot_results(revision, db_now(), enabled, draft_cargo=draft_cargo)
+    return _slot_times(shipper_preview(baseline))
 
 
 def _read_preview(operation):
@@ -234,15 +245,17 @@ def _draft_revision(data):
     lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
+    cargo = data.get("cargo", {})
     data = {k: v for k, v in data.items() if k not in ("cargo", "submission_id", "receiver_name", "receiver_phone")}
     # API가 받는 식별자는 사용하지 않고, 모델 내부의 조회 키만 생성한다.
     draft = Request(request_id=new_id("draft"), data_mode=settings.DATA_MODE)
-    return RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
-                           route_km=lane[0], drive_min=lane[1], **data)
+    revision = RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
+                               route_km=lane[0], drive_min=lane[1], **data)
+    return revision, cargo
 
 
 def preview_unregistered(data):
-    result = _read_preview(lambda: _compare(_draft_revision(data)))
+    result = _read_preview(lambda: _compare(*_draft_revision(data)))
     return {k: v for k, v in result.items() if k not in ("request_id", "revision")}
 
 
@@ -252,9 +265,9 @@ def compare_fares(data):
         quote = model_fares.preview(data["quote"])
         if quote["status"] == "ROUTE_PENDING":
             raise Conflict("LANE_NOT_SUPPORTED", quote["message"], status=400)
-        draft = _draft_revision(data["request"])
+        draft, cargo = _draft_revision(data["request"])
         now = db_now()
-        baseline = _slot_results(draft, now, driver_ranking=None)
+        baseline = _slot_results(draft, now, driver_ranking=None, draft_cargo=cargo)
         scenarios = []
         seen = set()
         for source, amount in (

@@ -74,6 +74,33 @@
           ],
           "title": "Capacity Volume M3"
         },
+        "cargo_bay_m": {
+          "anyOf": [
+            {
+              "items": {
+                "exclusiveMaximum": 100000,
+                "exclusiveMinimum": 0,
+                "multipleOf": 0.001,
+                "type": "number"
+              },
+              "maxItems": 3,
+              "minItems": 3,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cargo Bay M"
+        },
+        "volume_fill_rate": {
+          "default": 0.8,
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "title": "Volume Fill Rate",
+          "type": "number"
+        },
         "available_from": {
           "format": "date-time",
           "title": "Available From",
@@ -262,6 +289,21 @@
             }
           ],
           "title": "Volume M3"
+        },
+        "cargo_sizes_m": {
+          "items": {
+            "items": {
+              "exclusiveMaximum": 100000,
+              "exclusiveMinimum": 0,
+              "multipleOf": 0.001,
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "title": "Cargo Sizes M",
+          "type": "array"
         },
         "preferred_at": {
           "format": "date-time",
