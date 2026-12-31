@@ -50,7 +50,7 @@ export function RequestFrame({ request, step, title, children, side }: {
 export function TwoColumns({ children, side }: { children: ReactNode; side: ReactNode }) {
   return (
     <div className="grid h-full xl:grid-cols-[1fr_360px]">
-      <main className="grid content-start gap-4 p-4 lg:p-6">{children}</main>
+      <main className="ui-page-body grid content-start gap-4 p-4 lg:p-6">{children}</main>
       <aside className="grid content-start gap-6 border-road-line bg-white px-5 py-6 max-xl:border-t xl:border-l">{side}</aside>
     </div>
   )

@@ -26,7 +26,7 @@ export function Loading({ rows = 3 }: { rows?: number }) {
   return (
     <div role="status" aria-label="불러오는 중" className="grid gap-2.5">
       {Array.from({ length: rows }, (_, row) => (
-        <div key={row} className="h-28 rounded-xl bg-white/70 motion-safe:animate-pulse" />
+        <div key={row} className="ui-loading-row h-28 rounded-xl bg-white/70" />
       ))}
     </div>
   )

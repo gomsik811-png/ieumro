@@ -26,7 +26,7 @@ export function RouteSign({ order, size = 'm', tone = 'solid' }: Props) {
   const s = SIZE[size]
   const name = cn('leading-tight font-bold tracking-tight', s.name)
   return (
-    <div className={cn(t.box, s.box, tone === 'plain' && 'p-0')}>
+    <div className={cn('ui-route', `ui-route-${tone}`, t.box, s.box, tone === 'plain' && 'p-0')}>
       <div className={cn('grid grid-cols-[auto_1fr_auto] items-center gap-x-3', t.line, s.inner)}>
         <b className={name}>{order.origin.area}</b>
         <span className="relative flex h-7 items-center justify-center" aria-hidden>

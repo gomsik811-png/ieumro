@@ -10,13 +10,13 @@ export function Steps({ steps, current }: { steps: Step[]; current: number }) {
         const done = index < current
         const now = index === current
         return (
-          <li key={name} aria-current={now ? 'step' : undefined} className="relative grid grid-cols-[22px_1fr_auto] gap-2.5 pb-4 text-sub last:pb-0">
+          <li key={name} aria-current={now ? 'step' : undefined} className="ui-step relative grid grid-cols-[22px_1fr_auto] gap-2.5 pb-4 text-sub last:pb-0">
             {index < steps.length - 1 && (
               <span aria-hidden className={cn('absolute top-3 -bottom-1.5 left-[9px] border-l-2', done ? 'border-sign' : 'border-[#a5b2ad]')} />
             )}
             <span
               aria-hidden
-              className={cn('z-10 mt-[5px] ml-[3px] size-3.5 rounded-full border-[3px] border-[#a5b2ad] bg-white', done && 'border-sign bg-sign', now && 'border-ink bg-plate')}
+              className={cn('ui-step-dot z-10 mt-[5px] ml-[3px] size-3.5 rounded-full border-[3px] border-[#a5b2ad] bg-white', done && 'border-sign bg-sign', now && 'border-ink bg-plate')}
             />
             <span className={cn(now && 'font-bold text-ink')}>
               {name}

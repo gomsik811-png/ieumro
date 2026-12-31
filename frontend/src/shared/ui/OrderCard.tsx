@@ -28,7 +28,7 @@ export function OrderCard({ call, to }: { call: Call; to: string }) {
       </span>
     </>
   )
-  const box = 'block w-full rounded-xl bg-white p-1.5'
+  const box = 'ui-order-card block w-full rounded-xl bg-white p-1.5'
   return call.can_accept
     ? <Link to={to} aria-label={`요청 ${call.request_id} 자세히 보기`} className={cn(box, 'hover:outline-2 hover:outline-sign')}>{body}</Link>
     : <article aria-label={`요청 ${call.request_id}, 받을 수 없음`} className={box}>{body}</article>
