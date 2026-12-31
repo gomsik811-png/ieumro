@@ -12,11 +12,11 @@ def at(hms):
     return datetime.fromisoformat(f"2026-12-24T{hms}+09:00")
 
 
-def trip(start, end, *, driver="A", vehicle="v1", pickup=None, before=20, after=20, running=False):
+def trip(start, end, *, driver="A", vehicle="v1", pickup=None, before=20, after=20, running=False, completed=False):
     return Reservation.model_validate({
         "driver_id": driver, "vehicle_id": vehicle,
         "reserved_from": at(start).isoformat(), "reserved_to": at(end).isoformat(),
-        "pickup_at": at(pickup or start).isoformat(), "running": running,
+        "pickup_at": at(pickup or start).isoformat(), "running": running, "completed": completed,
         "before_km": 10.0 if before is not None else None, "before_min": before, "after_min": after,
     })
 
@@ -84,3 +84,18 @@ def test_unrelated_trip_never_blocks():
     fields, timing = evaluate([orphan])
     assert timing.reasons == ()
     assert fields["driver_state"] == "EMPTY"
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_overdue_incomplete_trip_fails_closed(running):
+    overdue = trip("05:00:00", "06:00:00", running=running)
+    fields, timing = evaluate([overdue])
+    assert "MISSING_DATA" in timing.reasons
+
+
+def test_completed_trip_retains_reservation_not_future_pickup_obligation():
+    completed = trip("15:00:00", "16:00:00", pickup="15:20:00", after=None, completed=True)
+    fields, timing = evaluate([completed])
+    assert timing.reasons == ()
+    assert fields["next_pickup_at"] is None
+    assert evaluate([completed], finish="15:00:01")[1].reasons == ("OVERLAP",)

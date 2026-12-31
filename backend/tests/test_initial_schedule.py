@@ -4,9 +4,9 @@ import pytest
 from django.db import connection
 
 from dispatch import initial_schedule, services
-from dispatch.models import Assignment, Driver, MatchCandidate, RequestRevision
+from dispatch.models import Assignment, MatchCandidate, RequestRevision
 from model.schedule import snapshot_lookup
-from .test_dispatch import at, codes, new_request
+from .test_dispatch import at, codes
 from .test_slots import cold
 
 
@@ -96,8 +96,6 @@ def test_address_endpoints_use_existing_road_adapter(login, demo, monkeypatch):
     shipper, driver = login("shipper"), login("b")
     first = request_at(shipper, demo, 11)
     assert accept(driver, first).status_code == 201
-    late = at(demo, 15, 21)
-    row = RequestRevision.objects.get(request_id=first, revision=1)
     target = RequestRevision.objects.get(request_id="1042", revision=1)
     # Set test-only draft coordinates without changing stored contract or network.
     target.origin_address, target.origin_lat, target.origin_lon = "test address", 36.4, 127.4
