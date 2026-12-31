@@ -47,7 +47,7 @@ function RegionForm({ regions, chosen }: { regions: Region[]; chosen: Region[] }
         <fieldset aria-describedby="regions-hint">
           <legend className="text-[17px] font-bold">선호하는 운행 지역을 선택해 주세요</legend>
           <p id="regions-hint" className="mt-1 text-[15px] text-sub whitespace-pre-line">
-            선호 지역은 상차지와 하차지의 일치 여부에 따라 추천 점수에 반영됩니다.{'\n'}선택하지 않은 지역의 콜도 받을 수 있습니다.
+            상차지와 하차지의 선호 지역 일치 여부는 새 자동 추천 점수에 반영됩니다.{'\n'}선택하지 않은 지역의 콜도 받을 수 있습니다.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {options.map((region) => (

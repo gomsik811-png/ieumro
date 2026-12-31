@@ -27,7 +27,7 @@ afterAll(() => server.close())
 function open(status: string, agreed = true) {
   const db = readDb()
   const request = { ...db.requests.find((item) => item.request_id === '1041')!, status }
-  const assignment = { assignment_id: 'as-1', request_id: '1041', status, request, contract_status: 'SIGNED', signed_roles: ['DRIVER', 'SHIPPER'], expected_unload_at: request.pickup_at, depart_at: request.pickup_at } as unknown as Assignment
+  const assignment = { assignment_id: 'as-1', request_id: '1041', is_next: true, status, request, contract_status: 'SIGNED', signed_roles: ['DRIVER', 'SHIPPER'], expected_unload_at: request.pickup_at, depart_at: request.pickup_at } as unknown as Assignment
   const tracking = (position: object | null) => ({ status, path: [[37.19, 127.32], [37.15, 126.9]], position, sharing: agreed, loading_gap_km: null })
   server.use(
     http.get('*/api/assignments/', () => HttpResponse.json([assignment])),

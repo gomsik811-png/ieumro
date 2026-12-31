@@ -56,3 +56,14 @@ export function useCancelRequest() {
     onSettled: () => refetch(client, 'requests'),
   })
 }
+
+/** A60 기사 기다리기. 켜 두면 화면을 닫아도 서버가 새 기사를 찾아 추천 콜을 보낸다. */
+export function useWaitForDriver(id: string) {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: (waiting: boolean) =>
+      call<ShipperRequest>(api.PUT('/api/requests/{request_id}/waiting/', { params: { path: { request_id: id } }, body: { waiting } })),
+    onError: (error) => toast.error(error.message),
+    onSettled: () => refetch(client, 'requests'),
+  })
+}

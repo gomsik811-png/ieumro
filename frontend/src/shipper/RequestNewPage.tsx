@@ -32,7 +32,7 @@ export function RequestNewPage() {
     const retry = () => void Promise.all([hubs.refetch(), categories.refetch()])
     return <div className="p-4 lg:p-6"><LoadFailed message={(hubs.error ?? categories.error)?.message ?? ''} onRetry={retry} /></div>
   }
-  return <RequestForm key={location.key} hubs={hubs.data} categories={categories.data} copy={copy} />
+  return <RequestForm key={location.key} hubs={hubs.data.filter((hub) => hub.lat && hub.lon)} categories={categories.data} copy={copy} />
 }
 
 /** 다시 등록할 때 채울 조건. 받는 사람은 화주의 요청에만 있다. */
@@ -138,14 +138,25 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
 }
 
 function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Copy }) {
-  const [form, setForm] = useState(() => initial(copy))
+  const [form, setForm] = useState(() => {
+    const first = initial(copy)
+    // 위치가 없는 거점은 거리를 구할 수 없어 목록에 없다. 복사한 요청이 그런 거점이면 다시 고르게 한다.
+    const known = (id: string) => (hubs.some((hub) => hub.hub_id === id) ? id : '')
+    return { ...first, origin: known(first.origin), destination: known(first.destination) }
+  })
   const create = useCreateRequest()
   // 숫자로 바꾸기 전의 입력을 구분한다. 빈칸과 0원은 서버 본문으로 변환하면 둘 다 0이 된다.
   const formKey = JSON.stringify(form)
   const { online } = useConnection()
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
-  const failure = create.error instanceof ApiError ? create.error : null
+  // 이전 등록 오류는 그때 제출한 본문에만 적용한다. 조건 수정 후에는 오래된 오류를 숨긴다.
+  const currentFailure = create.variables && JSON.stringify({ ...create.variables, submission_id: undefined }) === JSON.stringify(toBody(form, categories)) ? create.error : null
+  const failure = currentFailure instanceof ApiError ? currentFailure : null
+  // 서버 model/slots.py와 동일한 30분 간격(양 끝 포함)으로 먼저 확인한다.
+  const slotCount = Math.floor((Date.parse(fromLocalInput(form.latest)) - Date.parse(fromLocalInput(form.preferred))) / (30 * 60_000)) + 1
+  const wideWindow = form.mode === 'AUTO' && slotCount > 96
+  const windowError = wideWindow ? `현재 ${slotCount}개 시각입니다. 30분 간격으로 최대 96개까지 비교할 수 있습니다. 허용 시간을 줄여 주세요.` : undefined
 
   const field = (name: Exclude<keyof Form, 'consolidation' | 'isCopy' | 'originPlace' | 'destinationPlace'>) => ({
     value: form[name],
@@ -165,6 +176,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (wideWindow) return
     const body = toBody(form, categories)
     const text = JSON.stringify(body)
     if (sent.current?.body !== text) sent.current = { id: newId(), body: text }
@@ -173,7 +185,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
 
   const byAddress = Boolean(form.originPlace || form.destinationPlace)
   const bothPlaces = Boolean((form.originPlace || form.origin) && (form.destinationPlace || form.destination))
-  const route = useRoutePreview(byAddress && bothPlaces ? placesOf(form) : null)
+  const route = useRoutePreview(bothPlaces ? placesOf(form) : null)
   const setPlace = (name: 'originPlace' | 'destinationPlace') => (place: Place | null) =>
     // 혼적은 거점을 기준으로 계산해서 주소로 등록하는 화물에는 아직 쓸 수 없다.
     setForm((before) => ({ ...before, [name]: place, consolidation: place ? false : before.consolidation }))
@@ -189,7 +201,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           <h2 className="mb-2 text-[17px] font-bold">기사 화면 미리보기</h2>
           {origin && destination ? (
             <div className="grid gap-3 rounded-2xl bg-white p-2 ring-1 ring-road-line">
-              <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} />
+              <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} waiting={route.isError ? undefined : '거리 확인 중'} />
               <div className="px-2 pb-1.5">
                 <CargoFare
                   order={{
@@ -206,7 +218,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             <p className="text-[15px] text-sub">상차지와 하차지를 고르면 콜 카드를 미리 볼 수 있습니다.</p>
           )}
           <p className="mt-3 text-sm text-sub">
-            {byAddress ? '배차 전에는 기사에게 대략적인 위치만 표시하며, 배차 후에는 전체 주소를 표시합니다.' : '화물 등록 후 거리와 이동 시간이 표시됩니다.'}
+            {byAddress ? '배차 전에는 기사에게 대략적인 위치만 표시하며, 배차 후에는 전체 주소를 표시합니다.' : '등록 전에 확인한 도로 거리를 등록 후에도 적용합니다.'}
           </p>
         </section>
       }
@@ -223,7 +235,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           onHub={(destination) => setForm((before) => ({ ...before, destination }))} onPlace={setPlace('destinationPlace')}
           error={errorOf('destination_hub_id') ?? errorOf('destination_address')}
         />
-        {byAddress && bothPlaces && (
+        {bothPlaces && (
           <div aria-live="polite" className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] sm:col-span-2">
             {route.data ? (
               <>
@@ -233,7 +245,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
                 </p>
                 {route.data.problem
                   ? <p role="alert" className="mt-1 font-medium text-brake whitespace-pre-line">{sentenceLines(route.data.problem)}{'\n'}예상 운임은 확인할 수 있습니다.</p>
-                  : <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
+                  : byAddress && <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
               </>
             ) : route.isError ? (
               <p role="alert" className="flex flex-wrap items-center gap-2 text-brake whitespace-pre-line">
@@ -248,11 +260,14 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="희망 상차 시각" error={errorOf('preferred_at')}>
           <Input type="datetime-local" required min={toLocalInput(serverNow())} {...field('preferred')} />
         </Field>
-        <Field label="최종 상차 허용 시각" error={errorOf('latest_at')}>
+        <Field label="최종 상차 허용 시각" error={windowError ?? errorOf('latest_at')}>
           <Input type="datetime-local" required min={form.preferred} {...field('latest')} />
         </Field>
-        <Field label="차종" error={errorOf('required_type')}>
-          <NativeSelect {...field('type')}><option value="DRY">일반</option><option value="COLD">냉장</option></NativeSelect>
+        <Field label="차종" error={errorOf('required_type')}
+          hint={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' && !errorOf('required_type')
+            ? { id: 'chilled-cargo-hint', text: '냉장 식품은 냉장 차량을 선택해 주세요.' } : undefined}>
+          <NativeSelect aria-describedby={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' && !errorOf('required_type') ? 'chilled-cargo-hint' : undefined}
+            {...field('type')}><option value="DRY">일반</option><option value="COLD">냉장</option></NativeSelect>
         </Field>
         <Field label="중량(kg)" error={errorOf('weight_kg')}>
           <Input type="number" inputMode="numeric" required min={1} step={1} {...field('weight')} />
@@ -277,7 +292,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             ...(form.kind && { category_code: form.kind }),
           }}
           value={form.fare}
-          comparison={form.mode === 'AUTO' ? { request: toBody(form, categories), formKey } : undefined}
+          comparison={form.mode === 'AUTO' && !wideWindow ? { request: toBody(form, categories), formKey } : undefined}
           onChange={(fare) => setForm((before) => ({ ...before, fare }))}
           error={errorOf('fare_krw')}
           disabled={!online || create.isPending}
@@ -298,7 +313,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
               const consolidation = event.target.checked
               setForm((before) => ({
                 ...before, consolidation,
-                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'VOLUME' : before.sizeMode,
+                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'DIMENSIONS' : before.sizeMode,
               }))
             }}
           />
@@ -320,7 +335,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.isCopy && form.sizeMode !== 'DIMENSIONS' && quantityField}
         {form.sizeMode === 'VOLUME' && (
           <Field label="부피(m³)" error={errorOf('volume_m3')}
-            hint={{ id: 'volume-help', text: '전체 부피만 검사합니다. 개별 화물의 적재 가능 여부를 확인하려면 치수와 수량을 입력해 주세요.' }}>
+            hint={{ id: 'volume-help', text: form.consolidation ? '전체 부피만 입력하면 단일 배차는 가능하지만 혼적 검색에는 개별 치수와 수량이 필요합니다.' : '전체 부피만 검사합니다. 개별 화물의 적재 가능 여부를 확인하려면 치수와 수량을 입력해 주세요.' }}>
             <Input type="number" inputMode="decimal" required min={0.0001} max={99999999.9999} step={0.0001}
               aria-describedby="volume-help" {...field('volume')} />
           </Field>
@@ -360,18 +375,18 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.mode === 'AUTO' && <CandidatePreview
           key={formKey}
           request={toBody(form, categories)}
-          disabled={!online || create.isPending}
+          disabled={!online || create.isPending || wideWindow}
           choose={(pickup) => setForm((before) => ({ ...before, preferred: toLocalInput(new Date(pickup)) }))}
         />}
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2 whitespace-pre-line">
           {sentenceLines(form.mode === 'DIRECT' ? '직접 배차로 등록합니다. 조건에 맞는 기사가 콜 목록에서 수락할 수 있습니다.' : '등록과 동시에 최신 운행 조건에 맞는 기사를 찾습니다.')}
         </p>
-        {create.error && (
+        {currentFailure && (
           <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] sm:col-span-2 whitespace-pre-line">
-            {sentenceLines(create.error.message)}
+            {sentenceLines(currentFailure.message)}
           </p>
         )}
-        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || Boolean(byAddress && route.data?.problem)}>
+        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || wideWindow || Boolean(byAddress && route.data?.problem)}>
           {create.isPending ? '등록하는 중' : form.mode === 'AUTO' ? '자동 추천 요청 등록' : '콜 목록에 올리기'}
         </Button>
       </form>

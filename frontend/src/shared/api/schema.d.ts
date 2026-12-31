@@ -565,12 +565,12 @@ export interface paths {
         };
         /**
          * 내 선호 지역
-         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         * @description 선호 지역은 콜을 막지 않는다. 신규 자동 추천의 점수에 반영한다(이슈 #43).
          */
         get: operations["driver_preferred_regions_list"];
         /**
          * 선호 지역을 보낸 목록으로 바꾸기
-         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         * @description 선호 지역은 콜을 막지 않는다. 신규 자동 추천의 점수에 반영한다(이슈 #43).
          */
         put: operations["driver_preferred_regions_update"];
         post?: never;
@@ -887,6 +887,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/waiting/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 기사 기다리기 켜고 끄기
+         * @description 켜 두면 배차가 보류된 동안 서버가 새 기사를 찾아 같은 상차 시각으로 추천 콜을 보냅니다. 이미 콜을 받은 기사만 있으면 다시 보내지 않습니다.
+         */
+        put: operations["requests_waiting_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/fare/compare/": {
         parameters: {
             query?: never;
@@ -948,7 +968,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 입력한 주소의 거리와 연결할 거점
+         * 고른 거점이나 입력한 주소 사이의 거리와 연결할 거점
          * @description 화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다.
          */
         post: operations["routes_preview_create"];
@@ -1103,6 +1123,11 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            /**
+             * Format: date-time
+             * @description 지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다
+             */
+            expected_unload_at: string;
             readonly receipt: components["schemas"]["Receipt"];
             trip_id: string;
             request_id: string;
@@ -1132,10 +1157,10 @@ export interface components {
              */
             depart_at: string;
             /**
-             * Format: date-time
-             * @description 예상 하차 완료 시각
+             * @description 같은 운행에서 지금 처리할 화물인지. 순서가 아니면 상태를 바꿀 수 없다. 화주에게는 늘 true
+             * @default true
              */
-            expected_unload_at: string;
+            is_next: boolean;
             readonly proofs: components["schemas"]["Proof"][];
             request: components["schemas"]["AssignedOrder"];
         };
@@ -2001,6 +2026,8 @@ export interface components {
             offering: components["schemas"]["Offering"] | null;
             /** @description 보류(ON_HOLD)일 때만 */
             hold: components["schemas"]["Hold"] | null;
+            /** @description 기사 기다리기를 켰는지 */
+            waiting: boolean;
             /** @description 하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다 */
             settlement: components["schemas"]["RequestSettlement"] | null;
         };
@@ -2167,6 +2194,11 @@ export interface components {
             contract_status: string;
             /** @description 서명한 쪽 */
             signed_roles: components["schemas"]["RoleEnum"][];
+            /**
+             * Format: date-time
+             * @description 지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다
+             */
+            expected_unload_at: string;
             readonly receipt: components["schemas"]["Receipt"];
         };
         /** @description 가입과 중복 확인이 같은 형식 검사를 쓰게 한다. */
@@ -2313,6 +2345,10 @@ export interface components {
          * @enum {string}
          */
         VehicleTypeEnum: "DRY" | "COLD";
+        Waiting: {
+            /** @description true면 맞는 기사가 생겼을 때 서버가 추천 콜을 보낸다 */
+            waiting: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -2399,7 +2435,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_IN_TRANSIT */
+            /** @description NOT_IN_TRANSIT, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2700,6 +2736,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description PAYMENT_UNAVAILABLE: 시연이 아닌 요청 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
         };
     };
     assignments_proofs_create: {
@@ -2882,7 +2927,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED */
+            /** @description NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -2995,7 +3040,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED */
+            /** @description NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -3077,7 +3122,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED */
+            /** @description INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION, STALE_ROUTE, ROUTE_REVIEW_REQUIRED */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4113,8 +4158,17 @@ export interface operations {
                     "application/json": components["schemas"]["Request"];
                 };
             };
-            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED */
+            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS */
             400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description SUBMISSION_CONFLICT */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4393,6 +4447,58 @@ export interface operations {
             };
             /** @description LOOKUP_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_waiting_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Waiting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_AUTO, REQUEST_LOCKED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

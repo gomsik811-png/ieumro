@@ -64,17 +64,33 @@ it('서버의 입력 오류를 해당 칸 아래에 보여 주고 입력값을 �
   expect(screen.getByLabelText('중량(kg)')).toHaveProperty('value', '500')
 })
 
-it('혼적을 허용하면 부피와 배송 마감을 입력해야 한다', async () => {
+it('혼적 허용 시 개별 치수를 기본으로 보여 주고 부피만 입력하면 혼적 검색 한계를 알린다', async () => {
   await fill()
   expect(screen.queryByLabelText('부피(m³)')).toBeNull()
   await userEvent.click(screen.getByRole('checkbox'))
-  expect(screen.getByLabelText('부피(m³)')).toHaveProperty('required', true)
-  expect(screen.getByLabelText('배송 마감')).toHaveProperty('required', true)
-  expect(screen.queryByRole('option', { name: '입력하지 않음' })).toBeNull()
-  await userEvent.selectOptions(screen.getByLabelText('화물 크기 입력'), 'DIMENSIONS')
-  expect(screen.queryByLabelText('부피(m³)')).toBeNull()
+  expect(screen.getByLabelText('화물 크기 입력')).toHaveProperty('value', 'DIMENSIONS')
   expect(screen.getByLabelText('가로(cm)')).toHaveProperty('required', true)
   expect(screen.getByLabelText('배송 마감')).toHaveProperty('required', true)
+  expect(screen.queryByRole('option', { name: '입력하지 않음' })).toBeNull()
+  await userEvent.selectOptions(screen.getByLabelText('화물 크기 입력'), 'VOLUME')
+  expect(screen.getByLabelText('부피(m³)')).toHaveProperty('required', true)
+  expect(screen.getByText(/전체 부피만 입력하면 단일 배차는 가능하지만/)).toBeTruthy()
+})
+
+it('96개를 허용하고 97개 자동 추천 등록과 후보 비교를 막는다', async () => {
+  await fill()
+  await userEvent.selectOptions(screen.getByLabelText('배차 방식'), 'AUTO')
+  const start = new Date(TOMORROW + 'T09:00:00+09:00')
+  const last = (minutes: number) => toLocalInput(new Date(start.getTime() + minutes * 60_000))
+  fireEvent.change(screen.getByLabelText('최종 상차 허용 시각'), { target: { value: last(2850) } })
+  expect(screen.getByRole('button', { name: '자동 추천 요청 등록' })).toHaveProperty('disabled', false)
+  expect(screen.getByRole('button', { name: '등록 전 후보 수 확인' })).toHaveProperty('disabled', false)
+  fireEvent.change(screen.getByLabelText('최종 상차 허용 시각'), { target: { value: last(2880) } })
+  expect(screen.getByText(/현재 97개 시각입니다/)).toBeTruthy()
+  expect(screen.getByRole('button', { name: '자동 추천 요청 등록' })).toHaveProperty('disabled', true)
+  expect(screen.getByRole('button', { name: '등록 전 후보 수 확인' })).toHaveProperty('disabled', true)
+  await userEvent.selectOptions(screen.getByLabelText('배차 방식'), 'DIRECT')
+  expect(screen.getByRole('button', { name: '콜 목록에 올리기' })).toHaveProperty('disabled', false)
 })
 
 const change = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
@@ -185,7 +201,7 @@ it('개별 치수와 수량은 후보 확인과 등록에 동일하게 보내고
   change('높이(cm)', '80')
   change('수량(개)', '2')
   await userEvent.click(screen.getByRole('button', { name: '등록 전 후보 수 확인' }))
-  expect(await screen.findByText(/화물 한 개가 적재함보다 큽니다/)).toBeTruthy()
+  expect(await screen.findByText(/화물의 크기 또는 수량이 적재함에 맞지 않습니다/)).toBeTruthy()
   expect(screen.getByText(/중량 또는 부피가 적재 한도를 초과합니다/)).toBeTruthy()
   expect(screen.getByText(/운행 정보나 차량 정보가 부족합니다/)).toBeTruthy()
   expect(screen.queryByRole('button', { name: '이 시각으로 찾기' })).toBeNull()
@@ -196,7 +212,7 @@ it('개별 치수와 수량은 후보 확인과 등록에 동일하게 보내고
   expect(sent[1]).toEqual({ ...sent[0], submission_id: expect.any(String) })
   change('수량(개)', '3')
   change('수량(개)', '2')
-  expect(screen.queryByText(/화물 한 개가 적재함보다 큽니다/)).toBeNull()
+  expect(screen.queryByText(/화물의 크기 또는 수량이 적재함에 맞지 않습니다/)).toBeNull()
 })
 
 it('세 변의 누락·0·잘못된 정밀도와 허용 범위 밖의 수량은 조회와 등록 모두 막는다', async () => {
@@ -287,4 +303,18 @@ it('받는 사람의 휴대폰 번호가 아니면 보내지 않는다', async (
   await submit()
   expect(called).toBe(false)
   expect(phone.validity.patternMismatch).toBe(true)
+})
+
+
+it('냉장 식품과 일반 차종의 불일치를 안내하고 서버의 등록 차단 사유를 표시한다', async () => {
+  await fill()
+  const explanation = '냉장 식품은 냉장 차량을 선택해 주세요.'
+  await userEvent.selectOptions(screen.getByLabelText('화물 종류'), 'CHILLED_FOOD')
+  expect(screen.getByLabelText('차종').getAttribute('aria-describedby')).toBe('chilled-cargo-hint')
+  expect(screen.getByText(explanation)).toBeTruthy()
+  await submit()
+  await waitFor(() => expect(screen.getAllByText(explanation).some((node) => node.getAttribute('role') === 'alert')).toBe(true))
+  expect(screen.getAllByText(explanation).some((node) => node.getAttribute('role') === 'alert')).toBe(true)
+  await userEvent.selectOptions(screen.getByLabelText('차종'), 'COLD')
+  expect(screen.queryByText(explanation, { selector: '#chilled-cargo-hint' })).toBeNull()
 })

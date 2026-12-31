@@ -51,12 +51,12 @@ export function TransitView({ request, view }: { request: ShipperRequest; view: 
           current={PROGRESS[request.status]!}
           steps={[
             { name: '상차하고 출발' },
-            { name: '하차 완료', note: terms && request.status !== 'COMPLETED' ? `${clock(terms.expected_dropoff_at)} 예정` : undefined },
+            { name: '하차 완료', note: request.status !== 'COMPLETED' ? `${clock(request.assignment!.expected_unload_at)} 예정` : undefined },
           ]}
         />
       </section>
       {terms ? (
-        <DriverPanel terms={terms} />
+        <DriverPanel terms={terms} unloadAt={request.assignment!.expected_unload_at} />
       ) : contract.isError ? (
         <LoadFailed message={contract.error.message} onRetry={() => void contract.refetch()} />
       ) : (

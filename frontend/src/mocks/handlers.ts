@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
 import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PlacesInput, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
-import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
+import { addMinutes, CATEGORIES, HUBS, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 import { routeOf, withPlaces } from './places'
 import { orderOf, receiptHandlers, receiptOf } from './receipt'
 
@@ -18,7 +18,7 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
   return {
     ...item,
     assignment: found
-      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles, receipt: receiptOf(db, found) }
+      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles, expected_unload_at: found.expected_unload_at, receipt: receiptOf(db, found) }
       : null,
     settlement: found && item.status === 'COMPLETED' ? leftToSettle(db, found) : null,
   }
@@ -97,6 +97,8 @@ function costLocked(db: Db, item: StoredAssignment) {
 function callFor(me: Me, busy: boolean, item: Order, shifts = 1): Call {
   const reasons: Reason[] = [
     ...(me.accepting_calls ? [] : [{ code: 'OFF_DUTY', message: '콜 받기가 꺼져 있습니다.' }]),
+    ...(item.category_code === 'CHILLED_FOOD' && item.required_type !== 'COLD'
+      ? [{ code: 'TYPE', message: '차종이 맞지 않습니다.' }] : []),
     ...(shifts > 0 ? [] : [{ code: 'MISSING_DATA', message: '운행 정보가 부족합니다.' }]),
     ...(me.username === 'd1' ? [{ code: 'CAPACITY', message: '적재 한도를 넘습니다.' }] : []),
     ...(busy ? [{ code: 'OVERLAP', message: '다른 운행과 시간이 겹칩니다.' }] : []),
@@ -264,6 +266,12 @@ export const handlers = [
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
+  http.put('*/api/requests/:id/waiting/', as('SHIPPER', ({ db, id, body }) => {
+    const request = find(db, id)
+    if (!request) return NOT_FOUND()
+    request.waiting = (body as { waiting: boolean }).waiting
+    return HttpResponse.json(withAssignment(db, request))
+  })),
   http.post('*/api/routes/preview/', as('SHIPPER', ({ body }) => HttpResponse.json(routeOf(body as PlacesInput)))),
   http.get('*/api/hubs/path/', as(null, ({ query }) => {
     const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))
@@ -341,13 +349,14 @@ export const handlers = [
     if (first) return HttpResponse.json(withAssignment(db, first))
     const lane = `${input.origin_hub_id}-${input.destination_hub_id}`
     if (route.problem) return reject(400, 'PLACE_NOT_SERVED', route.problem)
-    if (!LANES[lane]) return reject(400, 'LANE_NOT_SUPPORTED', '아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
     const id = String(2001 + db.requests.length - 3)
     if (input.category_code && !CATEGORIES.some((category) => category.code === input.category_code))
       return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { category_code: ['목록에 없는 화물 종류입니다.'] } })
+    if (input.category_code === 'CHILLED_FOOD' && input.required_type !== 'COLD')
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { required_type: ['냉장 식품은 냉장 차량을 선택해 주세요.'] } })
     const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
     const category_code = input.category_code ?? null
-    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at, receiver_name: input.receiver_name ?? null, receiver_phone: input.receiver_phone ?? null })
+    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at, receiver_name: input.receiver_name ?? null, receiver_phone: input.receiver_phone ?? null }, { km: route.route_km, drive: route.drive_min })
     withPlaces(created, input, route)
     db.requests.unshift(created)
     db.submissions[submission_id] = id
@@ -397,6 +406,7 @@ export const handlers = [
       loaded_at: null,
       in_transit_at: null,
       proofs: [],
+      is_next: true,
       depart_at: call.fit!.depart_at!,
       expected_unload_at: call.fit!.expected_unload_at,
       terms: {

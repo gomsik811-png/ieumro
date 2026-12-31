@@ -7,6 +7,8 @@ type Props = {
   size?: 's' | 'm' | 'l'
   /** plain은 목록에서 고르지 않은 것, muted는 받을 수 없는 것 */
   tone?: 'solid' | 'plain' | 'muted'
+  /** 거리를 아직 모를 때 대신 보여 줄 말 */
+  waiting?: string
 }
 
 const TONE = {
@@ -21,7 +23,7 @@ const SIZE = {
 }
 
 /** 고속도로 표지판 모양의 노선. 어디에서 어디로 가는지 가장 먼저 읽게 한다. */
-export function RouteSign({ order, size = 'm', tone = 'solid' }: Props) {
+export function RouteSign({ order, size = 'm', tone = 'solid', waiting }: Props) {
   const t = TONE[tone]
   const s = SIZE[size]
   const name = cn('leading-tight font-bold tracking-tight', s.name)
@@ -32,7 +34,7 @@ export function RouteSign({ order, size = 'm', tone = 'solid' }: Props) {
         <span className="relative flex h-7 items-center justify-center" aria-hidden>
           <span className={cn('absolute inset-x-0 right-[7px] top-1/2 border-t-[3px]', t.line)} />
           <span className={cn('absolute top-1/2 right-0 -translate-y-[35%] border-y-[7px] border-l-[11px] border-y-transparent', t.arrow)} />
-          <span className={cn('relative px-1.5 font-semibold whitespace-nowrap', t.label, s.way)}>{km(order.route_km)}</span>
+          <span className={cn('relative px-1.5 font-semibold whitespace-nowrap', t.label, s.way)}>{order.route_km === null && waiting ? waiting : km(order.route_km)}</span>
         </span>
         <span className="sr-only">에서</span>
         <b className={cn(name, 'text-right')}>{order.destination.area}</b>

@@ -69,6 +69,7 @@ def test_registered_product_goes_through_offer_and_signed_terms(g, scenario, log
             preferred_at=at(demo, 10, 30).isoformat(), latest_at=at(demo, 12).isoformat(),
             delivery_deadline_at=at(demo, 19).isoformat(), weight_kg=100, cargo_category="동일 품명",
             length_cm=100, width_cm=100, height_cm=50, quantity=1, category_code=code,
+            required_type="COLD" if code == "CHILLED_FOOD" else "DRY",
         )
         assert result.status_code == 201, result.data
         ids[code] = result.data["request_id"]

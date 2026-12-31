@@ -52,3 +52,24 @@ it('기다리는 동안 맞는 기사가 생기면 안내와 시간대 표가 �
   expect(within(panel).queryByText(/주요 배차 보류 사유/)).toBeNull()
   expect(screen.getByRole('button', { name: '현재 시각으로 다시 찾기' })).toBeTruthy()
 }, 12_000)
+
+it('기사 기다리기를 켜고 끌 수 있다', async () => {
+  const sent: unknown[] = []
+  let waiting = false
+  const request = readDb().requests.find((item) => item.request_id === '1043')!
+  open(0)
+  server.use(
+    http.get('*/api/requests/1043/', () => HttpResponse.json({ ...request, assignment: null, status: 'ON_HOLD', waiting, hold: { checked_at: request.pickup_at, available_slot_count: 0, reason_codes: ['ROUTE'], paused_until: null } })),
+    http.put('*/api/requests/1043/waiting/', async ({ request: sentRequest }) => {
+      const body = (await sentRequest.json()) as { waiting: boolean }
+      sent.push(body)
+      waiting = body.waiting
+      return HttpResponse.json({})
+    }),
+  )
+  await userEvent.click(await screen.findByRole('button', { name: '기사 기다리기' }))
+  expect(await screen.findByText('기사를 기다리고 있습니다.')).toBeTruthy()
+  await userEvent.click(screen.getByRole('button', { name: '그만 기다리기' }))
+  expect(await screen.findByRole('button', { name: '기사 기다리기' })).toBeTruthy()
+  expect(sent).toEqual([{ waiting: true }, { waiting: false }])
+})

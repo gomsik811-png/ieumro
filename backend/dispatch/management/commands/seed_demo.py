@@ -1,18 +1,25 @@
 import csv
+import io
+import re
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.utils import timezone
+from PIL import Image, ImageDraw
 
-from dispatch import add_ons, proofs, services
+from dispatch import add_ons, fare_items, payments, proofs, receipts, services
+from dispatch.lanes import LANES, PATHS
 from dispatch.models import (
     Availability,
     CargoItem,
+    Contract,
     DeliveryProof,
+    DemoMessage,
     Driver,
     DriverPreferredRegion,
     Hub,
@@ -43,6 +50,29 @@ ADD_ON_REQUESTS = [
     ("1064", "DG", "DJ", 300, "12:00", "15:00", "18:00", 50000, "AMBIENT_FOOD"),
     ("1065", "DJ", "BS", 200, "10:00", "13:00", "18:00", 40000, "CHEMICAL"),
 ]
+# 진행 중인 화면까지 보여 줄 자료. 기사, 구간, 차종, 적재 한도, 적재 부피, 형태, 톤급, 적재함(m)
+# 1042와 1043의 기사 수와 이유가 바뀌지 않게 대전 → 부산과 광주 → 강릉에는 기사를 더하지 않는다.
+# 화성 → 용인으로 돌아오는 시간이 등록돼 있지 않아 한 기사가 하루에 한 운행만 맡는다.
+SHOWCASE_DRIVERS = [
+    ("J", "YI", "HS", "DRY", 3000, 20, "WING", "T3_5", ("4.6", "2.1", "2.1")),
+    ("K", "YI", "HS", "COLD", 1000, 6, "BOX", "T1", ("2.5", "1.5", "1.6")),
+    ("L", "YI", "HS", "DRY", 5000, 30, "CARGO", "T5", ("6.0", "2.3", "2.2")),
+    ("M", "YI", "HS", "DRY", 3000, 20, "WING", "T3_5", ("4.6", "2.1", "2.1")),
+    ("N", "YI", "HS", "DRY", 3000, 20, "WING", "T3_5", ("4.6", "2.1", "2.1")),
+]
+# 요청, 구간, 차종, 품명, 종류, 중량, 상차 시각, 운임
+SHOWCASE_REQUESTS = [
+    ("1031", "YI", "HS", "DRY", "쌀 20kg 포대", "AMBIENT_FOOD", 800, "07:00", 88000),
+    ("1032", "DJ", "BS", "DRY", "생활용품", "GENERAL", 1500, "09:30", 330000),
+    ("1033", "YI", "HS", "COLD", "냉장 두부", "CHILLED_FOOD", 600, "07:30", 130000),
+    ("1034", "YI", "HS", "DRY", "사과 10kg 박스", "PRODUCE", 2000, "10:00", 115000),
+    ("1035", "YI", "HS", "DRY", "생수", "AMBIENT_FOOD", 3500, "08:00", 150000),
+    ("1036", "YI", "HS", "DRY", "포장 자재", "GENERAL", 1200, "13:00", 95000),
+    ("1037", "DJ", "BS", "DRY", "과자", "AMBIENT_FOOD", 700, "13:00", 250000),
+    ("1038", "YI", "HS", "DRY", "배추 망", "PRODUCE", 500, "15:00", 92000),
+    ("1039", "DJ", "BS", "DRY", "통조림", "AMBIENT_FOOD", 1000, "13:30", 300000),
+]
+RECEIVER = {"receiver_name": "김인수", "receiver_phone": "010-0000-0000"}
 SEOUL = "11000"
 PREFERENCES = {"1": True, "0": False, "": None}  # 빈칸은 비선호가 아니라 미설정
 
@@ -61,13 +91,15 @@ class Command(BaseCommand):
 
         parser.add_argument("--add-ons", action="store_true", help="혼적 시연(시나리오 6)의 기사 G, 운행 1건, 요청 8건도 넣는다.")
 
+        parser.add_argument("--showcase", action="store_true", help="진행 단계마다 요청 9건과 기사 J~N을 더 넣고, 모든 요청에 받는 사람을 넣는다.")
+
     def handle(self, *args, **options):
         if settings.DATA_MODE != "DEMO":
             raise CommandError("DATA_MODE가 DEMO일 때만 실행할 수 있습니다.")
         if not settings.DEMO_PASSWORD:
             raise CommandError(".env의 DEMO_PASSWORD를 입력하세요.")
-        if options["add_ons"] and options["date"] <= timezone.localdate():
-            raise CommandError("혼적 시연은 출발 전 운행이 필요합니다. --date에 내일 이후를 적으세요.")
+        if (options["add_ons"] or options["showcase"]) and options["date"] <= timezone.localdate():
+            raise CommandError("이 자료는 출발 전 운행이 필요합니다. --date에 내일 이후를 적으세요.")
         self.shift = options["date"] - CSV_DATE
         with transaction.atomic():
             if options["reset"]:
@@ -77,9 +109,13 @@ class Command(BaseCommand):
             self.seed()
             if options["add_ons"]:
                 self.seed_add_ons()
+            if options["showcase"]:
+                self.seed_showcase()
         self.stdout.write(f"시연일 {options['date']}. 화주 shipper, 기사 d1 d3 a b c d e f 계정을 만들었습니다.")
         if options["add_ons"]:
             self.stdout.write("혼적 시연: 기사 g, 추가 요청의 화주 shipper2 계정을 만들었습니다.")
+        if options["showcase"]:
+            self.stdout.write("진행 단계별 자료: 요청 1031~1039, 기사 j k l m n 계정을 만들었습니다.")
         if options["date"] <= timezone.localdate():
             self.stdout.write(self.style.WARNING("시연일이 오늘이거나 지났습니다. 지난 상차 시각의 콜은 수락할 수 없습니다."))
 
@@ -207,7 +243,7 @@ class Command(BaseCommand):
                 weight_kg=int(row["weight_kg"]),
             )
 
-    def seed_add_ons(self):
+    def seed_add_ons(self, *, vehicle_type="DRY"):
         """확정된 주문 3건의 운행을 실제 수락과 같은 함수로 만들고, 함께 실을 수 있는지 볼 요청 5건을 넣는다."""
         for key, (name, region) in ADD_ON_HUBS.items():
             Hub.objects.create(
@@ -219,8 +255,8 @@ class Command(BaseCommand):
             accepting_calls=True, approval_status="APPROVED", data_mode="DEMO",
         )  # fmt: skip
         vehicle = Vehicle.objects.create(
-            vehicle_id="V-G", plate_no="시연09가0009", vehicle_type="DRY", capacity_kg=5000, capacity_volume_m3=30,
-            body_type_id="WING", tonnage_class_id="T5",
+            vehicle_id="V-G", plate_no="시연09가0009", vehicle_type=vehicle_type, capacity_kg=5000, capacity_volume_m3=30,
+            body_type_id="BOX" if vehicle_type == "COLD" else "WING", tonnage_class_id="T5",
             cargo_bay_length_m=7, cargo_bay_width_m="2.3", cargo_bay_height_m="2.3",
             door_width_m="2.2", door_height_m="2.1",
         )  # fmt: skip
@@ -229,23 +265,24 @@ class Command(BaseCommand):
             available_from=self.clock("07:00"), available_to=self.clock("18:00"),
             deadhead_km=5, approach_min=10, data_mode="DEMO",
         )  # fmt: skip
+        DriverPreferredRegion.objects.create(driver=driver, region_id="26000")
         first, *others = ADD_ON_ORDERS
         shipper = Shipper.objects.get(pk="S1")
-        self.add_on_request(shipper, *first)
+        self.add_on_request(shipper, *first, vehicle_type=vehicle_type)
         assignment, _ = services.accept_call(first[0], driver, legs=ADD_ON_LEGS)
         for row in others:
-            self.add_on_request(shipper, *row)
+            self.add_on_request(shipper, *row, vehicle_type=vehicle_type)
             add_ons.find(assignment.trip_id, driver)
             offer = Offer.objects.get(request_id=row[0], response="PENDING")
             add_ons.respond(driver, offer.offer_id, "ACCEPTED")
         other = Shipper.objects.create(shipper_id="S2", display_name="시연 화주 2", account_id=self.user("shipper2"))
         for row in ADD_ON_REQUESTS:
-            self.add_on_request(other, *row)
+            self.add_on_request(other, *row, vehicle_type=vehicle_type)
 
     def clock(self, text):
         return self.at(f"{CSV_DATE}T{text}:00+09:00")
 
-    def add_on_request(self, shipper, key, origin, destination, kg, start, latest, deadline, fare, category):
+    def add_on_request(self, shipper, key, origin, destination, kg, start, latest, deadline, fare, category, *, vehicle_type="DRY"):
         hubs = ["SE", *(hub for hub, _, _ in ADD_ON_LEGS)]
         between = ADD_ON_LEGS[hubs.index(origin) : hubs.index(destination)]
         if not between:  # 반대 방향
@@ -254,7 +291,7 @@ class Command(BaseCommand):
         boxes = kg // 100
         request = Request.objects.create(request_id=key, shipper=shipper, data_mode="DEMO")
         RequestRevision.objects.create(
-            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type="DRY",
+            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type=vehicle_type,
             volume_m3=boxes / 2, preferred_at=self.clock(start), selected_pickup_at=self.clock(start),
             latest_at=self.clock(latest), delivery_deadline_at=self.clock(deadline), step_min=30,
             load_min=15, unload_min=15, drive_min=sum(m for _, _, m in between), route_km=sum(km for _, km, _ in between),
@@ -262,5 +299,113 @@ class Command(BaseCommand):
         )  # fmt: skip
         CargoItem.objects.create(
             cargo_item_id=services.new_id("cargo"), request=request, revision=1, category_id=category,
-            quantity=boxes, volume_m3=boxes / 2, length_m=1, width_m=1, height_m="0.5", **cargo,
+            # 0.5㎥ 단품 부피는 유지한다. 기존 1×1×0.5m 박스는 최초 20개를 바닥에 놓을 수 없었다.
+            # 시연용 포장 단위는 0.5×0.5×2m로 두어 5톤 차량에서 50개도 비적층 배치가 가능하다.
+            quantity=boxes, volume_m3=boxes / 2, length_m="0.5", width_m="0.5", height_m=2, **cargo,
         )  # fmt: skip
+
+    def seed_showcase(self):
+        """화주 목록의 상태가 고루 보이게 요청을 실제 수락·서명·하차와 같은 함수로 진행시킨다."""
+        drivers = {"D": Driver.objects.get(pk="D")}
+        for number, (key, origin, destination, kind, kg, volume, body, tonnage, bay) in enumerate(SHOWCASE_DRIVERS, 21):
+            driver = drivers[key] = Driver.objects.create(
+                driver_id=key, display_name=f"기사 {key}", account_id=self.user(key.lower()),
+                accepting_calls=True, approval_status="APPROVED", data_mode="DEMO",
+            )  # fmt: skip
+            vehicle = Vehicle.objects.create(
+                vehicle_id=f"V-{key}", plate_no=f"시연{number}가{number:04d}", vehicle_type=kind, capacity_kg=kg,
+                capacity_volume_m3=volume, body_type_id=body, tonnage_class_id=tonnage,
+                cargo_bay_length_m=bay[0], cargo_bay_width_m=bay[1], cargo_bay_height_m=bay[2],
+            )  # fmt: skip
+            Availability.objects.create(
+                availability_id=f"AV-{key}", driver=driver, vehicle=vehicle, origin_hub_id=origin,
+                destination_hub_id=destination, available_from=self.clock("06:00"), available_to=self.clock("20:00"),
+                deadhead_km=5, approach_min=12, data_mode="DEMO",
+            )  # fmt: skip
+            region = Hub.objects.get(pk=destination).region_id
+            DriverPreferredRegion.objects.create(driver=driver, region_id=region)
+        shipper = Shipper.objects.get(pk="S1")
+        for row in SHOWCASE_REQUESTS:
+            self.showcase_request(shipper, *row)
+        Request.objects.update(**RECEIVER)
+
+        def pay(assignment):
+            total = payments.summary(assignment, "SHIPPER")["shipper"]["total_krw"]
+            payments.pay(assignment, f"showcase-{assignment.request_id}", total, "APPROVE")
+
+        # 정산까지 마침, 비용을 반려하고 결제가 남음, 승인할 비용이 남음
+        done = self.drive("1031", drivers["J"], "COMPLETED")
+        self.cost(shipper, done, "대기료", 20000, "상차지에서 1시간 대기", "APPROVED")
+        pay(done)
+        done = self.drive("1032", drivers["D"], "COMPLETED")
+        self.cost(shipper, done, "통행료", 13900, "고속도로 통행료", "REJECTED", "영수증을 함께 올려 주세요.")
+        self.cost(shipper, self.drive("1033", drivers["K"], "COMPLETED"), "수작업비", 30000, "지게차가 없어 손으로 내림")
+        # 번호를 받지 못해 화주의 승인을 기다림
+        waiting = self.drive("1034", drivers["M"], "IN_TRANSIT")
+        receipts.arrive(waiting)
+        waiting.refresh_from_db()
+        proofs.add_proof(waiting, self.photo())
+        receipts.ask_shipper(waiting, "받는 사람이 없음. 창고 입구에 내려 두었습니다")
+        # 운송 중. 지도에 가상 위치가 보인다
+        moving = self.drive("1035", drivers["L"], "IN_TRANSIT")
+        lat, lon = PATHS["YI", "HS"][len(PATHS["YI", "HS"]) // 2]
+        services.record_location(moving, lat, lon, simulated=True)
+        # 기사만 서명함
+        self.sign(services.accept_call("1036", drivers["N"])[0], "DRIVER")
+        services.cancel_request("1037", shipper)
+
+    def showcase_request(self, shipper, key, origin, destination, kind, name, category, kg, start, fare):
+        km, minutes = LANES[origin, destination]
+        request = Request.objects.create(request_id=key, shipper=shipper, data_mode="DEMO")
+        places = {}
+        if key == "1038":  # 주소로 등록한 요청. 카카오를 부르지 않게 미리 확인한 값을 쓴다.
+            km, minutes = 60.1, 58
+            for side, hub in (("origin", origin), ("destination", destination)):
+                hub = Hub.objects.get(pk=hub)
+                places |= {f"{side}_address": hub.address, f"{side}_lat": hub.lat, f"{side}_lon": hub.lon}
+        at = self.clock(start)
+        cargo = {"cargo_category": name, "weight_kg": kg}
+        RequestRevision.objects.create(
+            request=request, revision=1, origin_hub_id=origin, destination_hub_id=destination, required_type=kind,
+            preferred_at=at, latest_at=at, selected_pickup_at=at, step_min=30, load_min=15, unload_min=15,
+            drive_min=minutes, route_km=km, fare_krw=fare, time_source="DEMO", dispatch_mode="DIRECT", **cargo, **places,
+        )  # fmt: skip
+        CargoItem.objects.create(
+            cargo_item_id=services.new_id("cargo"), request=request, revision=1, category_id=category, quantity=1, **cargo
+        )
+
+    def sign(self, assignment, *roles):
+        contract = Contract.objects.exclude(status="SUPERSEDED").get(assignment=assignment)
+        accounts = {"DRIVER": assignment.driver.account_id, "SHIPPER": assignment.request.shipper.account_id}
+        for role in roles:
+            services.sign_contract(assignment, role, accounts[role], contract.content_sha256)
+
+    def drive(self, key, driver, until):
+        assignment, _ = services.accept_call(key, driver)
+        self.sign(assignment, "DRIVER", "SHIPPER")
+        for status in ("LOADED", "IN_TRANSIT"):
+            services.change_status(assignment, status)
+        if until == "COMPLETED":
+            receipts.arrive(assignment)
+            body = DemoMessage.objects.filter(request_id=key).latest("sent_at").body
+            receipts.verify(assignment, "".join(re.search(r"인수 번호 (\d{3}) (\d{3})", body).groups()))
+        assignment.refresh_from_db()
+        return assignment
+
+    def cost(self, shipper, assignment, name, krw, reason, status=None, reject_reason=None):
+        item, _ = fare_items.add(assignment, assignment.driver.account_id, item_type=name, amount_krw=krw, reason=reason)
+        if status:
+            fare_items.decide(shipper, item.pk, status, reject_reason)
+
+    @staticmethod
+    def photo():
+        """내린 화물을 그린 그림. 실제 사진은 쓰지 않는다."""
+        image = Image.new("RGB", (960, 640), "#c7d0cc")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((0, 470, 960, 640), fill="#8d9893")
+        for left, top in ((180, 330), (350, 330), (520, 330), (265, 180), (435, 180)):
+            draw.rectangle((left, top, left + 160, top + 145), fill="#b98f55", outline="#5e4a28", width=5)
+            draw.line((left + 80, top, left + 80, top + 145), fill="#e6cf9f", width=12)
+        file = io.BytesIO()
+        image.save(file, "JPEG", quality=88)
+        return ContentFile(file.getvalue(), "demo.jpg")

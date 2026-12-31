@@ -11,6 +11,8 @@ sys.path.append(str(BASE_DIR.parent))
 env = environ.Env(DEBUG=(bool, False), DATA_MODE=(str, "DEMO"), DEMO_PASSWORD=(str, ""))
 environ.Env.read_env(BASE_DIR / ".env")
 
+# 이전 배포에서 순서를 건너뛴 이력을 확인한 운행만 지정한다. 각 항목은 모드:운행번호:확정차수.
+TRIP_HISTORY_RECOVERY = env.list("TRIP_HISTORY_RECOVERY", default=[])
 SECRET_KEY = env("SECRET_KEY")
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=[])

@@ -20,12 +20,18 @@ def _stamp(conn, mode, demo_at):
 def _request(conn, rid, revision):
     # 최소 입력만 읽는다. 연락처·결제 정보는 추천 모듈에 넘기지 않는다.
     # 단품 치수는 요청 본문 대신 해당 차수의 품목에 있다. 발송과 수락 직전에 같은 자료를 읽는다.
-    columns = ",".join(k for k in Request.model_fields if k != "cargo_sizes_m")
+    columns = ",".join(k for k in Request.model_fields if k not in ("cargo_sizes_m", "cargo_quantities", "cargo_category_codes"))
     record = conn.execute(
         f"""SELECT row_to_json(r),r.route_km FROM (SELECT {columns},route_km,
             ARRAY(SELECT ARRAY[i.length_m, i.width_m, i.height_m] FROM freight.cargo_items i
                   WHERE i.request_id=rev.request_id AND i.revision=rev.revision AND i.length_m IS NOT NULL
-                  ORDER BY i.cargo_item_id) AS cargo_sizes_m
+                  ORDER BY i.cargo_item_id) AS cargo_sizes_m,
+            ARRAY(SELECT i.category_code FROM freight.cargo_items i
+                  WHERE i.request_id=rev.request_id AND i.revision=rev.revision
+                  ORDER BY i.cargo_item_id) AS cargo_category_codes,
+            ARRAY(SELECT i.quantity FROM freight.cargo_items i
+                  WHERE i.request_id=rev.request_id AND i.revision=rev.revision AND i.length_m IS NOT NULL
+                  ORDER BY i.cargo_item_id) AS cargo_quantities
             FROM freight.request_revisions rev """
         "WHERE request_id=%s AND revision=%s) r", (rid, revision)
     ).fetchone()
@@ -38,7 +44,7 @@ def _request(conn, rid, revision):
     return order, route_km
 
 
-def _evaluate(order, mode, run_id, at, lookup):
+def _evaluate(order, mode, run_id, at, lookup, *, score_version=None):
     r = validate_input(Request, order)
     pickup = r.selected_pickup_at
     finish = expected_unload_at(r, pickup)
@@ -49,6 +55,7 @@ def _evaluate(order, mode, run_id, at, lookup):
         "schema_version": "recommendation.v1", "match_mode": "INITIAL", "purpose": "SELECTED",
         "run_id": run_id, "data_mode": mode, "evaluated_at": at.isoformat(),
         "pickup_at": order["selected_pickup_at"], "request": order, "candidates": rows,
+        **({"score_version": score_version} if score_version is not None else {}),
     })
     return result, rows
 
@@ -78,7 +85,7 @@ def _store(conn, result):
 
 
 def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
-            pickup_at=None, demo_at=None, ttl_seconds=600, driver_ranking=None):
+            pickup_at=None, demo_at=None, ttl_seconds=600, driver_ranking=None, score_version=None):
     """현재 선택으로 발송하거나 화주가 새로 고른 시각으로 변경 후 발송한다.
 
     run_id는 서버가 발급한 작업별 고유 키다. 같은 작업의 네트워크 재시도에는 재사용한다.
@@ -138,7 +145,7 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
         order, route_km = _request(conn, request_id, target)
         if datetime.fromisoformat(order["selected_pickup_at"]) < at:
             raise ContractError("INVALID_PICKUP", ["pickup_at"])
-        result, rows = _evaluate(order, mode, run_id, at, lookup)
+        result, rows = _evaluate(order, mode, run_id, at, lookup, score_version=score_version)
         if driver_ranking is not None:
             rank_for_service(result, route_km=route_km, fare_krw=order["fare_krw"], enabled=driver_ranking)
         _keep_inputs(result, rows)

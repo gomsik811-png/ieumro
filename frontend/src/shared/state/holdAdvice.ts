@@ -28,8 +28,13 @@ const BY_REASON: Record<string, (request: ShipperRequest) => Pick<HoldAdvice, 'r
     actions: ['edit', 'board'],
   }),
   CARGO_DIMENSIONS: () => ({
-    reason: '화물 한 개의 크기가 적재함보다 큽니다.',
-    body: '포장 후 가로·세로·높이와 입력 단위(cm)를 확인해 주세요. 수량을 줄여도 한 개의 크기는 달라지지 않습니다.',
+    reason: '화물의 크기 또는 수량이 적재함에 맞지 않습니다.',
+    body: '포장 후 가로·세로·높이와 수량을 확인해 주세요. 단품이 맞으면 화물을 나눌 수 있습니다.',
+    actions: ['edit', 'board'],
+  }),
+  CARGO_PLACEMENT_REVIEW: () => ({
+    reason: '여러 포장의 적층·배치 가능 여부를 확인해야 합니다.',
+    body: '적층을 자동으로 가정하지 않습니다. 포장 규격과 수량을 확인해 화물을 나눠 등록해 보세요.',
     actions: ['edit', 'board'],
   }),
   CAPACITY: () => ({

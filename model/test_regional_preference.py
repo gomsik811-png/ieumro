@@ -162,3 +162,27 @@ class RegionalRecommendationTests(unittest.TestCase):
                 h = next(r for r in slot["result"]["candidates"] if r["driver_id"] == "H")
                 self.assertEqual("prefers_origin" in h, version == "score-v1.2")
                 self.assertIsNone(h.get("prefers_origin"))
+
+    def test_declared_policy_handles_no_candidates_and_rejects_conflict(self):
+        payload = regional_1042()
+        payload["score_version"] = "score-v1.2"
+        payload["candidates"] = []
+        self.assertEqual(recommend(payload)["run"]["model_version"], "score-v1.2")
+        payload["candidates"] = scenario_1042()["candidates"]
+        with self.assertRaises(ContractError):
+            recommend(payload)
+
+    def test_unchosen_and_missing_region_are_distinct_in_snapshot(self):
+        payload = regional_1042()
+        for source in ("UNREGISTERED", "MISSING_REGION"):
+            copy = deepcopy(payload)
+            h = copy["candidates"][-1]
+            h.update(preference_source=source)
+            actual = next(c for c in recommend(copy)["candidates"] if c["driver_id"] == "H")
+            self.assertEqual(actual["score_parts"]["preference"], 5)
+            self.assertEqual(actual["feature_snapshot"]["preference_source"], source)
+        for bad in ("REGISTERED_REGIONS", "UNKNOWN"):
+            with self.subTest(bad=bad), self.assertRaises(ContractError):
+                copy = deepcopy(payload)
+                copy["candidates"][-1].update(preference_source=bad)
+                recommend(copy)

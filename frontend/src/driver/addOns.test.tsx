@@ -30,7 +30,7 @@ function assignment(id = '1041', trip = 'A'): Assignment {
     assignment_id: `asg-${id}`, trip_id: trip, request_id: id, status: 'ASSIGNED',
     request: order(id, 'YI-HS', pickup, { ...settings, status: 'ASSIGNED' }),
     driver_name: '기사', plate_no: null, assigned_at: pickup, depart_at: pickup, expected_unload_at: unload,
-    contract_status: 'PENDING_SIGN', signed_roles: [], loaded_at: null, in_transit_at: null, completed_at: null, proofs: [],
+    contract_status: 'PENDING_SIGN', signed_roles: [], loaded_at: null, in_transit_at: null, completed_at: null, proofs: [], is_next: true,
     receipt: { receiver_name: null, receiver_phone: null, arrived_at: null, code: null, exception: null, confirmed_at: null, confirmed_by: null },
   }
 }
@@ -283,4 +283,38 @@ it('수락 검사에서 조건이 바뀐 경우 서버 안내와 재검색 방�
   expect(await screen.findByText(/조건이 바뀌어 수락할 수 없습니다. 혼적 제안을 다시 찾아 주세요/)).toBeTruthy()
   await waitFor(() => expect(screen.queryByRole('article')).toBeNull())
   expect(screen.queryByRole('link', { name: '추가 계약서 보기' })).toBeNull()
+})
+
+it('함께 실은 화물은 예정 시각이 아니라 서버가 정한 순서대로 보여 주고, 순서가 아니면 고를 수 없다', async () => {
+  const later = '2099-01-10T15:00:00+09:00'
+  const signed = { contract_status: 'SIGNED', signed_roles: ['DRIVER', 'SHIPPER'] as Assignment['signed_roles'] }
+  const next = assignment('1052')
+  open([
+    { ...assignment('1051'), ...signed, is_next: false },
+    { ...next, ...signed, request: { ...next.request, pickup_at: later, selected_pickup_at: later } as Assignment['request'] },
+  ])
+  const waiting = await screen.findByRole('group', { name: '요청 1051' })
+  expect(screen.queryByRole('group', { name: '요청 1052' })).toBeNull()
+  expect(within(waiting).queryByRole('button')).toBeNull()
+})
+
+it('순서를 모르면 임의의 상차를 제안하지 않고 재조회 후 확인된 작업만 보여 준다', async () => {
+  const rows = [assignment('1051'), assignment('1052')].map((row) => ({ ...row, is_next: false }))
+  open(rows)
+  expect(await screen.findByText('운송 순서를 확인할 수 없습니다')).toBeTruthy()
+  expect(screen.queryByText('진행 중인 운송이 없습니다')).toBeNull()
+  expect(screen.queryByRole('button', { name: /먼저 처리|상차 완료/ })).toBeNull()
+  expect(screen.getByRole('group', { name: '요청 1052' })).toBeTruthy()
+  rows[1]!.is_next = true
+  await userEvent.click(await button('순서 다시 확인'))
+  await waitFor(() => expect(screen.queryByText('운송 순서를 확인할 수 없습니다')).toBeNull())
+  expect(screen.queryByRole('group', { name: '요청 1052' })).toBeNull()
+  expect(screen.getByRole('group', { name: '요청 1051' })).toBeTruthy()
+})
+
+it('한 운행의 순서를 확인할 수 없어도 다른 운행의 다음 화물은 진행한다', async () => {
+  open([{ ...assignment('1051'), is_next: false }, assignment('1041', 'B')])
+  await screen.findByRole('group', { name: '요청 1051' })
+  expect(screen.queryByRole('group', { name: '요청 1041' })).toBeNull()
+  expect(screen.queryByRole('button', { name: /먼저 처리|순서 다시 확인/ })).toBeNull()
 })

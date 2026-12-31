@@ -160,6 +160,15 @@
           ],
           "title": "Prefers Destination"
         },
+        "preference_source": {
+          "enum": [
+            "REGISTERED_REGIONS",
+            "UNREGISTERED",
+            "MISSING_REGION"
+          ],
+          "title": "Preference Source",
+          "type": "string"
+        },
         "driver_state": {
           "enum": [
             "EMPTY",
@@ -216,6 +225,11 @@
             }
           ],
           "title": "Transfer Min"
+        },
+        "schedule_resolved": {
+          "default": false,
+          "title": "Schedule Resolved",
+          "type": "boolean"
         }
       },
       "required": [
@@ -315,6 +329,38 @@
           },
           "title": "Cargo Sizes M",
           "type": "array"
+        },
+        "cargo_category_codes": {
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Cargo Category Codes",
+          "type": "array"
+        },
+        "cargo_quantities": {
+          "anyOf": [
+            {
+              "items": {
+                "exclusiveMinimum": 0,
+                "maximum": 2147483647,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Cargo Quantities"
         },
         "preferred_at": {
           "format": "date-time",
@@ -456,6 +502,14 @@
       },
       "title": "Candidates",
       "type": "array"
+    },
+    "score_version": {
+      "enum": [
+        "score-v1.1",
+        "score-v1.2"
+      ],
+      "title": "Score Version",
+      "type": "string"
     }
   },
   "required": [

@@ -1,6 +1,5 @@
 """배차 처리. 화면(views.py)과 SQL 함수 사이의 순서를 여기에서만 정한다."""
 
-import math
 import uuid
 from datetime import timedelta
 
@@ -10,7 +9,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from . import eligibility, places
+from . import eligibility, initial_schedule, places, trip_progress
 from .errors import Conflict
 from .lanes import LANES, PATHS
 from .models import (
@@ -83,6 +82,25 @@ def current_revision(request):
     return RequestRevision.objects.select_related("request", "origin_hub", "destination_hub").get(
         request_id=request.request_id, revision=request.current_revision
     )
+
+
+def registered_before(shipper, body):
+    """같은 submission_id로 이미 등록한 요청. 길찾기 장애나 지난 시각 때문에 첫 접수 결과를 못 알려 주는 일이 없게 먼저 본다."""
+    submission_id = body.get("submission_id") if hasattr(body, "get") else None
+    if not isinstance(submission_id, str) or not submission_id:
+        return None
+    first = (
+        RequestRevision.objects.select_related("request")
+        .filter(request__shipper=shipper, revision=1, submission_id=submission_id)
+        .first()
+    )
+    if first is None:
+        return None
+    # 화면은 내용이 바뀌면 새 번호를 만든다. 번호가 같은데 화물이나 운임이 다르면 처음 등록을 결과로 돌려줄 수 없다.
+    same = ("weight_kg", "fare_krw", "required_type", "cargo_category", "dispatch_mode")
+    if any(name in body and str(body[name]).strip() != str(getattr(first, name)) for name in same):
+        raise Conflict("SUBMISSION_CONFLICT", "이미 다른 내용으로 등록한 번호입니다. 등록 화면을 다시 열어 주세요.")
+    return first.request
 
 
 @transaction.atomic
@@ -210,7 +228,7 @@ def _accept_call(request_id, driver, legs):
     code = _one("SELECT result_code FROM respond_offer(%s, %s, 'ACCEPTED')", [offer_id, driver.driver_id])[0]
     if code != "ACCEPTED":
         raise Conflict(code, "지금은 수락할 수 없는 요청입니다.")
-    return _confirm(revision, driver, result.availability, offer_id, legs), True, None
+    return _confirm(revision, driver, result, offer_id, legs), True, None
 
 
 def _save_evaluation(revision, driver, result, now):
@@ -235,8 +253,8 @@ def _save_evaluation(revision, driver, result, now):
         eligible=result.ok,
         reason_codes=result.reasons,
         rank=1 if result.ok else None,
-        deadhead_km=a and a.deadhead_km,
-        approach_min=a and a.approach_min,
+        deadhead_km=result.deadhead_km,
+        approach_min=result.approach_min,
         remaining_min=result.remaining_min,
         prefers_origin=prefers_origin,
         prefers_destination=prefers_destination,
@@ -251,18 +269,19 @@ def _save_evaluation(revision, driver, result, now):
     return run
 
 
-def _confirm(revision, driver, availability, offer_id, legs=None):
+def _confirm(revision, driver, result, offer_id, legs=None):
     """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다.
 
     legs는 (다음 거점, km, 분) 목록이다. 없으면 상차지에서 하차지로 바로 간다.
     """
+    availability = result.availability
     pickup = revision.selected_pickup_at
     finish = revision.expected_unload_at
     trip = Trip.objects.create(
         trip_id=new_id("trip"),
         driver=driver,
         vehicle_id=availability.vehicle_id,
-        reserved_from=pickup - timedelta(minutes=availability.approach_min),
+        reserved_from=pickup - timedelta(minutes=result.approach_min),
         reserved_to=finish,
         data_mode=revision.request.data_mode,
     )
@@ -402,13 +421,13 @@ def change_status(assignment, status, lat=None, lon=None):
     if status == "COMPLETED" and not DeliveryConfirmation.objects.filter(assignment=assignment).exists():
         raise Conflict("RECEIPT_REQUIRED", "받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.")
     if status == "LOADED":
+        # 위치 동의를 확인할 때 기사를 잠그므로, 운행을 잠그는 순서 검사보다 먼저 한다.
         if lat is not None:
             # 동의를 거두는 처리와 겹치지 않게 record_location과 같은 순서로 잠근다.
             Driver.objects.select_for_update(no_key=True).get(pk=assignment.driver_id)
             if location_consent(assignment.driver_id) is None:
                 lat = lon = None
-        # 혼적 수락도 운행을 잠그므로, 상차를 시작한 운행에 화물이 추가되지 않는다.
-        Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
+    trip_progress.guard(assignment, status)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
     steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
     before = [assignment.assigned_at, assignment.arrived_at, *steps.values_list("occurred_at", flat=True)]
@@ -497,13 +516,6 @@ def record_location(assignment, lat, lon, simulated=False):
     )
 
 
-def distance_km(lat1, lon1, lat2, lon2):
-    """두 좌표의 직선거리."""
-    lat1, lon1, lat2, lon2 = (math.radians(float(x)) for x in (lat1, lon1, lat2, lon2))
-    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    return 2 * 6371 * math.asin(min(1, math.sqrt(h)))
-
-
 def loading_gap_km(assignment, status, lat, lon):
     """상차 완료를 누른 곳에서 상차지까지의 직선거리. 막는 조건이 아니라 화주에게 보여 줄 값이다."""
     if status not in ("LOADED", "IN_TRANSIT") or lat is None or lon is None:
@@ -511,13 +523,13 @@ def loading_gap_km(assignment, status, lat, lon):
     event = assignment.events.filter(event_type="LOADED", lat__isnull=False).first()
     if event is None or location_consent(assignment.driver_id) is None:
         return None
-    return round(distance_km(event.lat, event.lon, lat, lon), 1)
+    return round(places.distance_km(event.lat, event.lon, lat, lon), 1)
 
 
 def tracking(assignment, status, revision):
     """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
     lane = (revision.origin_hub_id, revision.destination_hub_id)
-    by_address = revision.origin_address or revision.destination_address
+    known = lane in PATHS and not (revision.origin_address or revision.destination_address)
     position, sharing = None, location_consent(assignment.driver_id) is not None
     if status == "IN_TRANSIT":
         found = assignment.events.filter(event_type="LOCATION")
@@ -526,7 +538,7 @@ def tracking(assignment, status, revision):
         position = found.order_by("-occurred_at", "-event_id").first()
     return {
         "status": status,
-        "path": places.path_of(revision) if by_address else PATHS.get(lane, []),
+        "path": PATHS[lane] if known else places.path_of(revision),
         "position": position,
         "sharing": sharing or position is not None,
         "loading_gap_km": loading_gap_km(assignment, status, *places.point(revision, "origin")),
@@ -550,4 +562,8 @@ def list_calls(driver):
         .order_by("selected_pickup_at", "request_id")
     )
     sizes = eligibility.cargo_sizes(revisions)
-    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips)) for r in revisions]
+    categories = eligibility.cargo_category_codes(revisions)
+    schedule_snapshot = initial_schedule.reservation_snapshot(revisions, trips, now)
+    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips,
+                                  categories=categories, schedule_snapshot=schedule_snapshot))
+            for r in revisions]

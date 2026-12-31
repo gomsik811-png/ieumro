@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 from django.contrib.auth.models import User
-from django.db import connection, transaction
+from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import AccessToken
@@ -71,70 +71,53 @@ def test_deadline_before_expected_unload_is_refused(login, demo):
 
 @pytest.fixture
 def shared_trip(login, demo):
-    """한 운행에 실은 화물 두 건. 혼적 수락이 아직 없어 따로 수락한 배차를 한 운행으로 옮긴다."""
-    d3, shipper = login("d3"), login("shipper")
-    first = d3.post(ACCEPT).data
-    with connection.cursor() as cursor:
-        cursor.execute("UPDATE driver_availability SET available_to=available_to+interval '6 hours' WHERE driver_id='D3'")
-    second = new_request(shipper, demo, preferred_at=at(demo, 13).isoformat(), latest_at=at(demo, 13).isoformat())
-    second = d3.post(f"/api/calls/{second.data['request_id']}/accept/")
-    assert second.status_code == 201, second.data
-    trip_id, moved = first["trip_id"], second.data["assignment_id"]
-    guarded = ("route_revisions", "trips", "trip_stop_actions")  # 확정된 경로를 고치지 못하게 막는 트리거
-    with transaction.atomic(), connection.cursor() as cursor:
-        for table in guarded:
-            cursor.execute(f"ALTER TABLE {table} DISABLE TRIGGER USER")
-        cursor.execute(
-            "INSERT INTO route_revisions(trip_id,route_revision,route_source,confirmed) VALUES (%s,2,'DEMO',true)",
-            [trip_id],
-        )
-        cursor.execute("UPDATE trips SET current_route_revision=2 WHERE trip_id=%s", [trip_id])
-        cursor.execute(
-            "DELETE FROM trip_stop_actions WHERE request_id=(SELECT request_id FROM assignments WHERE assignment_id=%s)",
-            [moved],
-        )
-        cursor.execute("DELETE FROM trip_orders WHERE assignment_id=%s", [moved])
-        cursor.execute("UPDATE assignments SET trip_id=%s,joined_revision=2 WHERE assignment_id=%s", [trip_id, moved])
-        cursor.execute(
-            "INSERT INTO trip_orders(trip_id,request_id,request_revision,assignment_id)"
-            " SELECT trip_id,request_id,request_revision,assignment_id FROM assignments WHERE assignment_id=%s",
-            [moved],
-        )
-        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
-        for table in guarded:
-            cursor.execute(f"ALTER TABLE {table} ENABLE TRIGGER USER")
-    assert Assignment.objects.filter(trip=trip_id).count() == 2
-    bases = [sign(d3, shipper, x) for x in (first["assignment_id"], moved)]
-    return d3, trip_id, bases
+    """시나리오 6의 실제 확정 경로에서 대구를 마치고 부산에서 두 건을 내릴 차례다."""
+    call_command("seed_demo", reset=True, date=demo, add_ons=True, verbosity=0)
+    driver, shipper = login("g"), login("shipper")
+    trip = Trip.objects.get(driver_id="G")
+    assignments = {a.request_id: a for a in Assignment.objects.filter(trip=trip)}
+    bases = {}
+    for rid in ("1051", "1052", "1053"):
+        bases[rid] = sign(driver, shipper, assignments[rid].pk)
+        move(driver, bases[rid], "LOADED", "IN_TRANSIT")
+    move(driver, bases["1052"], "COMPLETED")
+    return driver, trip.pk, (bases["1051"], bases["1053"])
 
 
 def test_trip_ends_after_the_last_cargo(shared_trip):
-    d3, trip_id, (first, second) = shared_trip
-    status = lambda: Trip.objects.get(pk=trip_id).status  # noqa: E731
-    move(d3, first, "LOADED", "IN_TRANSIT", "COMPLETED")
-    assert status() == "IN_TRANSIT"
-    move(d3, second, "LOADED", "IN_TRANSIT")
-    assert status() == "IN_TRANSIT"
-    move(d3, second, "COMPLETED")
-    assert status() == "COMPLETED"
+    driver, trip_id, (first, second) = shared_trip
+    assert Trip.objects.get(pk=trip_id).status == "IN_TRANSIT"
+    move(driver, first, "COMPLETED")
+    assert Trip.objects.get(pk=trip_id).status == "IN_TRANSIT"
+    move(driver, second, "COMPLETED")
+    assert Trip.objects.get(pk=trip_id).status == "COMPLETED"
 
 
 @pytest.mark.parametrize("attempt", range(3))
-def test_trip_ends_when_both_are_unloaded_at_once(shared_trip, attempt):
-    d3, trip_id, bases = shared_trip
+def test_trip_ends_when_both_are_unloaded_at_once(shared_trip, attempt, settings):
+    driver, trip_id, bases = shared_trip
 
     class Unload:
-        """race()는 주소만 보내므로 본문을 묶는다."""
-
         def post(self, url):
-            return d3.post(url, {"status": "COMPLETED"})
+            return driver.post(url, {"status": "COMPLETED"})
 
+    # 두 화물에 이미 인수 확인을 남긴 구버전 운행이다. 자동 진행은 막고 복구 대상을 지정한다.
     for base in bases:
-        move(d3, base, "LOADED", "IN_TRANSIT")
         confirm_receipt(base)
-    results = race([(Unload(), f"{base}/status/") for base in bases])
-    assert [r.status_code for r in results] == [200, 200]
+    urls = [f"{base}/status/" for base in bases]
+    blocked = Unload().post(urls[0])
+    assert (blocked.status_code, blocked.data["code"]) == (409, "ROUTE_REVIEW_REQUIRED")
+    trip = Trip.objects.get(pk=trip_id)
+    settings.TRIP_HISTORY_RECOVERY = [f"DEMO:{trip_id}:{trip.current_route_revision}"]
+    first, second = race([(Unload(), url) for url in urls])
+    assert first.status_code == 200
+    if second.status_code == 409:
+        # 두 번째 요청이 잠금을 먼저 잡았다면 첫 번째가 끝난 뒤에만 재시도할 수 있다.
+        assert second.data["code"] == "ROUTE_REVIEW_REQUIRED"
+        second = Unload().post(urls[1])
+    assert second.status_code == 200
     assert Trip.objects.get(pk=trip_id).status == "COMPLETED"
+    assert Assignment.objects.filter(trip_id=trip_id, completed_at__isnull=False).count() == 3
 
 
 @pytest.mark.parametrize(("seconds", "status"), [(5, 200), (60, 401)])

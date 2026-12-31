@@ -1,9 +1,10 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw/http'
 import { setupServer } from 'msw/node'
 import { Route, Routes } from 'react-router'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { HUBS } from '@/mocks/db'
 import { handlers } from '@/mocks/handlers'
 import { renderAs } from '@/mocks/testing'
 import { geocode } from '@/shared/ui/kakaoMap'
@@ -106,4 +107,26 @@ it('팝업이 막히면 알려 주고, 키가 없는 서버에서는 거점만 �
   vi.stubEnv('VITE_JUSO_POPUP_KEY', '')
   await open()
   expect(screen.queryByRole('button', { name: /주소 찾기/ })).toBeNull()
+})
+
+it('거점을 골라도 등록하기 전에 거리를 보여 준다', async () => {
+  await open()
+  await userEvent.selectOptions(screen.getByLabelText('상차지'), 'YI')
+  await userEvent.selectOptions(screen.getByLabelText('하차지'), 'HS')
+  expect(await screen.findByText(/도로 거리 55km/)).toBeTruthy()
+  const card = within(screen.getByRole('heading', { name: '기사 화면 미리보기' }).parentElement!)
+  expect(card.getByText('55km')).toBeTruthy()
+  await userEvent.selectOptions(screen.getByLabelText('하차지'), 'BS')
+  await waitFor(() => expect(card.queryByText('55km')).toBeNull())
+  expect(await screen.findByText(/^도로 거리 \d/)).toBeTruthy()
+  expect(card.queryByText('거리 미정')).toBeNull()
+})
+
+it('위치가 없는 거점은 고를 수 없다', async () => {
+  server.use(http.get('*/api/hubs/', () => HttpResponse.json([
+    ...HUBS, { hub_id: 'SE', area: '서울', name: '서울 가상 거점', address: '서울', lat: null, lon: null },
+  ])))
+  await open()
+  expect(screen.queryByRole('option', { name: /서울/ })).toBeNull()
+  expect(screen.getAllByRole('option', { name: /부산/ }).length).toBeGreaterThan(0)
 })

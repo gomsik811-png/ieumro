@@ -13,7 +13,7 @@ const popupKey = () => import.meta.env.VITE_JUSO_POPUP_KEY as string | undefined
 /** 키가 없는 서버에서는 거점만 고를 수 있다. */
 export const canFindAddress = () => Boolean(popupKey() && import.meta.env.VITE_KAKAO_MAP_KEY)
 
-/** A59 입력한 두 곳의 도로 거리와 연결할 거점. 주소를 하나라도 입력했을 때만 묻는다. */
+/** A59 고른 두 곳의 거리와 연결할 거점. 등록하기 전에 거리를 보여 준다. */
 export const useRoutePreview = (input: PlacesInput | null) =>
   useQuery({
     queryKey: ['route-preview', input],

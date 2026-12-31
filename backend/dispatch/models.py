@@ -188,6 +188,7 @@ class Request(models.Model):
     status = models.TextField(default="OPEN")
     data_mode = models.TextField()
     created_at = models.DateTimeField(db_default=Now())
+    wait_for_driver = models.BooleanField(default=False)
     # 화주만 고친다. 고치면 이미 보낸 인수 번호는 SQL 트리거가 무효로 바꾼다.
     receiver_name = models.TextField(null=True)
     receiver_phone = models.TextField(null=True)

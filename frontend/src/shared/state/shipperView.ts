@@ -17,6 +17,9 @@ export function shipperView(request: ShipperRequest, now: Date): ShipperView {
       return { screen: 'closed', label: '요청 취소', todo: false, step: 1 }
     case 'ON_HOLD': {
       const others = request.hold?.available_slot_count ?? null
+      // 맡겨 둔 동안에는 화주가 할 일이 없다. 상차 시각이 지나면 다시 할 일이 된다.
+      if (request.waiting && !request.hold?.paused_until && new Date(request.pickup_at) > now)
+        return { screen: 'hold', label: '기사 기다리는 중', todo: false, step: 1 }
       const label = others === null ? '확인 필요' : others > 0 ? '시간 선택 필요' : '배차 보류'
       return { screen: 'hold', label, todo: true, step: 1 }
     }

@@ -5,7 +5,7 @@ import { dayClock, kg, vehicleType, won } from '@/shared/state/format'
 import { Steps } from '@/shared/ui/Steps'
 import { RouteSign } from '@/shared/ui/RouteSign'
 
-const STEPS = [{ name: '화물 등록' }, { name: '기사 찾기' }, { name: '계약 서명' }, { name: '운송' }]
+const STEPS = [{ name: '화물 등록' }, { name: '기사 찾기' }, { name: '계약 서명' }, { name: '운송' }, { name: '정산' }]
 
 /** 요청 한 건의 가운데와 오른쪽 열. 화면마다 제목과 내용만 바꾼다. */
 export function RequestFrame({ request, step, title, children, side }: {

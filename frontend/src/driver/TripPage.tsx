@@ -25,10 +25,12 @@ export function TripPage() {
   const [chosen, setChosen] = useState('')
   const active = (assignments.data ?? [])
     .filter((assignment) => assignment.status !== 'COMPLETED')
-    .toSorted((a, b) => nextStopAt(a) - nextStopAt(b))
+    // 함께 실은 화물은 서버가 확정한 방문 순서를 따르고, 서로 다른 운행끼리는 다음 시각이 빠른 쪽을 먼저 보여 준다.
+    .toSorted((a, b) => Number(b.is_next) - Number(a.is_next) || nextStopAt(a) - nextStopAt(b))
   const done = (assignments.data ?? []).filter((assignment) => assignment.status === 'COMPLETED')
-  // 실제 방문 순서가 예정과 다를 수 있어 기사가 다른 화물을 고를 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
-  const current = active.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? active[0]
+  // 다른 운행의 화물은 기사가 골라 먼저 처리할 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
+  const ready = active.filter((assignment) => assignment.is_next)
+  const current = ready.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? ready[0]
   const later = active.filter((assignment) => assignment !== current)
 
   return (
@@ -37,7 +39,15 @@ export function TripPage() {
       {assignments.isError && !assignments.data && (
         <LoadFailed message={assignments.error.message} onRetry={() => void assignments.refetch()} />
       )}
-      {assignments.data && !current && (
+      {active.length > 0 && !current && (
+        <StatePanel
+          title="운송 순서를 확인할 수 없습니다"
+          action={<Button onClick={() => void assignments.refetch()} disabled={assignments.isFetching}>순서 다시 확인</Button>}
+        >
+          운송 순서를 다시 확인해 주세요. 계속되면 담당자에게 문의해 주세요.
+        </StatePanel>
+      )}
+      {assignments.data && active.length === 0 && (
         <StatePanel title="진행 중인 운송이 없습니다" action={<Button asChild className="w-full"><Link to="/driver/calls">콜 목록 보기</Link></Button>}>
           콜을 수락하면 여기에서 상차부터 하차까지 처리합니다.
         </StatePanel>
@@ -142,7 +152,7 @@ function TripList({ title, rows, onChoose }: { title: string; rows: Assignment[]
             {onChoose && (
               <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
                 <span className="text-[15px] font-semibold text-sign-deep">{tripLabel(row)}</span>
-                <Button variant="outline" size="sm" aria-label={`요청 ${request.request_id} 먼저 처리`} onClick={() => onChoose(row)}>먼저 처리</Button>
+                {row.is_next && <Button variant="outline" size="sm" aria-label={`요청 ${request.request_id} 먼저 처리`} onClick={() => onChoose(row)}>먼저 처리</Button>}
               </div>
             )}
           </div>
