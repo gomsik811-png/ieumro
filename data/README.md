@@ -7,7 +7,7 @@
 ## 실행 전 주의사항
 
 - 거점 목록 API는 모든 거점을 반환한다. 시연 거점 6개가 있는 DB에 적재하면 화물 등록 화면에 **365개**가 나온다. 등록 가능한 구간은 [용인 → 화성, 대전 → 부산, 광주 북구 → 강릉 3개](../backend/dispatch/lanes.py)뿐이다.
-- 백엔드의 [`seed_demo --reset`](../backend/dispatch/management/commands/seed_demo.py)은 거점과 출처까지 삭제한다. 초기화한 뒤 APC를 다시 적재한다.
+- 백엔드의 [`seed_demo --reset`](../backend/dispatch/management/commands/seed_demo.py)은 APC 거점이 있으면 멈춘다. `--delete-public`을 붙이면 거점과 출처까지 삭제하므로, 초기화한 뒤 APC를 다시 적재한다.
 
 ## 전처리와 대조
 
