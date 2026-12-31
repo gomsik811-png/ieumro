@@ -17,6 +17,7 @@ from django.db.models import F
 from model import dispatch as rules
 from model.recommendation import ContractError
 from model.schedule import snapshot_lookup
+from model.service_ranking import order_active_offers
 
 from .errors import Conflict, from_database
 from .models import Driver, MatchCandidate, Offer, Request, RequestRevision
@@ -154,6 +155,7 @@ def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_a
             pickup_at=pickup_at,
             demo_at=demo_clock(),
             ttl_seconds=settings.OFFER_EXPIRES_MIN * 60,
+            driver_ranking=settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO",
         )
 
 
@@ -243,6 +245,9 @@ def driver_offers(driver):
             request_id__in=[o.request_id for o in offers.values()]
         )
     }
+    if settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO":
+        rankings = {key: candidates[offers[key].run_id].feature_snapshot.get("ranking") for key in active}
+        ids = [*order_active_offers(active, rankings), *closed]
     rows = []
     for offer_id in ids:
         offer = offers[offer_id]

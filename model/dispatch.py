@@ -6,6 +6,7 @@ import json
 from .io_types import Request
 from .recommendation import ContractError, expected_unload_at, recommend, to_db_rows, validate_input
 from .scoring import GRADE_SECONDS, opening_offsets
+from .service_ranking import rank_for_service
 
 
 def _stamp(conn, mode, demo_at):
@@ -28,8 +29,8 @@ def _request(conn, rid, revision):
     if record[1] is None:
         raise ContractError("ROUTE_DISTANCE_REQUIRED", ["route_km"])
     order = record[0]
-    del order["route_km"]
-    return order
+    route_km = order.pop("route_km")
+    return order, route_km
 
 
 def _evaluate(order, mode, run_id, at, lookup):
@@ -72,7 +73,7 @@ def _store(conn, result):
 
 
 def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
-            pickup_at=None, demo_at=None, ttl_seconds=600):
+            pickup_at=None, demo_at=None, ttl_seconds=600, driver_ranking=None):
     """현재 선택으로 발송하거나 화주가 새로 고른 시각으로 변경 후 발송한다.
 
     run_id는 서버가 발급한 작업별 고유 키다. 같은 작업의 네트워크 재시도에는 재사용한다.
@@ -129,10 +130,12 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
             if status == "ON_HOLD":
                 conn.execute("UPDATE freight.requests SET status='OPEN' WHERE request_id=%s", (request_id,))
 
-        order = _request(conn, request_id, target)
+        order, route_km = _request(conn, request_id, target)
         if datetime.fromisoformat(order["selected_pickup_at"]) < at:
             raise ContractError("INVALID_PICKUP", ["pickup_at"])
         result, rows = _evaluate(order, mode, run_id, at, lookup)
+        if driver_ranking is not None:
+            rank_for_service(result, route_km=route_km, fare_krw=order["fare_krw"], enabled=driver_ranking)
         _keep_inputs(result, rows)
         grades = [r["grade"] for r in result["candidates"] if r["eligible"]]
         last = max(opening_offsets(grades).values(), default=0)
@@ -177,7 +180,7 @@ def recheck(conn, request_id, lookup, *, demo_at=None):
     """, (request_id, revision, at)).fetchall()
     invalid = []
     if pending:
-        order = _request(conn, request_id, revision)
+        order, _ = _request(conn, request_id, revision)
         result, live_rows = _evaluate(order, mode, "recheck", at, lookup)
         live = {c["availability_id"]: c for c in live_rows}
         # 더 가까운 새 근무가 생겨도 이미 보낸 근무의 유효성을 독립적으로 확인한다.

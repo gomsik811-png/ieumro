@@ -6,6 +6,7 @@
 
 import logging
 from collections import defaultdict
+from copy import deepcopy
 from datetime import datetime
 
 from django.conf import settings
@@ -14,8 +15,10 @@ from django.db.models import F, Q
 
 from model.recommendation import ContractError
 from model.schedule import snapshot_lookup
+from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
+from . import model_fares
 from .errors import Conflict
 from .lanes import LANES
 from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
@@ -172,9 +175,8 @@ def _preview(request_id, shipper):
     return _compare(revision)
 
 
-def _compare(revision):
-    now = db_now()
-    comparison = compare_slots(
+def _slot_results(revision, now, driver_ranking):
+    return compare_slots(
         {
             "schema_version": SCHEMA_VERSION,
             "preview_id": new_id("preview"),
@@ -184,8 +186,14 @@ def _compare(revision):
             "request": request_payload(revision),
         },
         snapshot_lookup(*shifts_for(revision, now)),
+        route_km=revision.route_km,
+        driver_ranking=driver_ranking,
     )
-    return shipper_preview(comparison)
+
+
+def _compare(revision):
+    enabled = settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO"
+    return _slot_times(shipper_preview(_slot_results(revision, db_now(), enabled)))
 
 
 def _read_preview(operation):
@@ -197,13 +205,16 @@ def _read_preview(operation):
         with transaction.atomic(durable=True):
             with connection.cursor() as cursor:
                 cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            result = operation()
+            return operation()
     except (ContractError, DatabaseError) as exc:
         if getattr(exc, "code", None) == "TOO_MANY_SLOTS":
             raise Conflict("TOO_MANY_SLOTS", "비교할 시각이 너무 많습니다. 허용 시간을 줄여 주세요.", status=400) from exc
         # 후보 0명과 구분되어야 한다. 원인은 서버 기록에만 남긴다.
         log.exception("시간대 비교 실패")
         raise Conflict("LOOKUP_UNAVAILABLE", "후보를 확인하지 못했습니다. 다시 시도해 주세요.", status=503) from exc
+
+
+def _slot_times(result):
     for slot in result["slots"]:
         slot["pickup_at"] = datetime.fromisoformat(slot["pickup_at"])
         slot["expected_unload_at"] = datetime.fromisoformat(slot["expected_unload_at"])
@@ -216,17 +227,50 @@ def preview_slots(request_id, shipper):
     return _read_preview(lambda: _preview(request_id, shipper))
 
 
-def preview_unregistered(data):
+def _draft_revision(data):
     """A33: 임시 입력 객체는 DB에 저장하지 않는다. 실제 등록 때 새로 계산한다."""
     if data["dispatch_mode"] != "AUTO":
         raise Conflict("NOT_AUTO", "자동 추천만 미리 볼 수 있습니다.", status=400)
     lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
-    data = {k: v for k, v in data.items() if k != "cargo"}
+    data = {k: v for k, v in data.items() if k not in ("cargo", "submission_id")}
     # API가 받는 식별자는 사용하지 않고, 모델 내부의 조회 키만 생성한다.
     draft = Request(request_id=new_id("draft"), data_mode=settings.DATA_MODE)
-    revision = RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
-                               route_km=lane[0], drive_min=lane[1], **data)
-    result = _read_preview(lambda: _compare(revision))
-    return {k:v for k,v in result.items() if k not in ("request_id", "revision")}
+    return RequestRevision(request=draft, revision=1, selected_pickup_at=data["preferred_at"],
+                           route_km=lane[0], drive_min=lane[1], **data)
+
+
+def preview_unregistered(data):
+    result = _read_preview(lambda: _compare(_draft_revision(data)))
+    return {k: v for k, v in result.items() if k not in ("request_id", "revision")}
+
+
+def compare_fares(data):
+    """거리·운행·근무·안전 조건은 한 번만 읽고 독립된 복사본에서 운임만 바꾼다."""
+    def evaluate():
+        quote = model_fares.preview(data["quote"])
+        if quote["status"] == "ROUTE_PENDING":
+            raise Conflict("LANE_NOT_SUPPORTED", quote["message"], status=400)
+        draft = _draft_revision(data["request"])
+        now = db_now()
+        baseline = _slot_results(draft, now, driver_ranking=None)
+        scenarios = []
+        seen = set()
+        for source, amount in (
+            ("CURRENT", draft.fare_krw),
+            ("MODEL", quote["estimate_krw"]),
+            ("CUSTOM", data.get("custom_fare_krw")),
+        ):
+            if amount is None or amount in seen:
+                continue
+            seen.add(amount)
+            scenario = deepcopy(baseline)
+            for slot in scenario["slots"]:
+                rank_for_service(slot["result"], route_km=draft.route_km, fare_krw=amount,
+                                 enabled=settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO")
+            slots = _slot_times(shipper_preview(scenario))["slots"]
+            scenarios.append({"source": source, "fare_krw": amount, "slots": slots})
+        return {"evaluated_at": now, "fare_preview": quote, "scenarios": scenarios}
+
+    return _read_preview(evaluate)

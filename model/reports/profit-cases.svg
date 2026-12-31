@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 628" width="960" height="628">
+<title>혼적 판정과 순수익 동률 실험</title>
+<rect width="960" height="628" rx="20" fill="#f4f7f8"/>
+<g font-family="Malgun Gothic, Apple SD Gothic Neo, sans-serif">
+<text x="36" y="51" font-size="29" font-weight="700" fill="#153143">5건 중 2건만 기사에게 제안</text>
+<text x="698" y="49" font-size="17" font-weight="500" fill="#153143">시나리오 6 · 가상 운행비</text>
+<text x="36" y="98" font-size="16" font-weight="500" fill="#506473">요청</text>
+<text x="136" y="98" font-size="16" font-weight="500" fill="#506473">예상 추가 순수익</text>
+<text x="522" y="98" font-size="16" font-weight="500" fill="#506473">운임 − 운행비</text>
+<text x="760" y="98" font-size="16" font-weight="500" fill="#506473">판정</text>
+<text x="36" y="140" font-size="19" font-weight="700" fill="#153143">1061</text>
+<rect x="136" y="122" width="241.94" height="20" rx="4" fill="#006b5a"/>
+<text x="402" y="140" font-size="18" font-weight="700" fill="#006b5a">75,000원</text>
+<text x="522" y="140" font-size="18" font-weight="500" fill="#153143">80,000 − 5,000원</text>
+<text x="760" y="140" font-size="18" font-weight="700" fill="#006b5a">1순위</text>
+<text x="36" y="186" font-size="19" font-weight="700" fill="#153143">1062</text>
+<rect x="136" y="168" width="183.87" height="20" rx="4" fill="#006b5a"/>
+<text x="402" y="186" font-size="18" font-weight="700" fill="#006b5a">57,000원</text>
+<text x="522" y="186" font-size="18" font-weight="500" fill="#153143">60,000 − 3,000원</text>
+<text x="760" y="186" font-size="18" font-weight="700" fill="#006b5a">2순위</text>
+<text x="36" y="232" font-size="19" font-weight="700" fill="#153143">1063</text>
+<rect x="136" y="214" width="248.39" height="20" rx="4" fill="#cfaca6"/>
+<text x="402" y="232" font-size="18" font-weight="700" fill="#9b3527">77,000원</text>
+<text x="522" y="232" font-size="18" font-weight="500" fill="#153143">82,000 − 5,000원</text>
+<text x="760" y="232" font-size="18" font-weight="700" fill="#9b3527">구간 중량 초과</text>
+<text x="36" y="278" font-size="19" font-weight="700" fill="#153143">1064</text>
+<rect x="136" y="260" width="145.16" height="20" rx="4" fill="#cfaca6"/>
+<text x="402" y="278" font-size="18" font-weight="700" fill="#9b3527">45,000원</text>
+<text x="522" y="278" font-size="18" font-weight="500" fill="#153143">50,000 − 5,000원</text>
+<text x="760" y="278" font-size="18" font-weight="700" fill="#9b3527">역방향</text>
+<text x="36" y="324" font-size="19" font-weight="700" fill="#153143">1065</text>
+<rect x="136" y="306" width="119.35" height="20" rx="4" fill="#cfaca6"/>
+<text x="402" y="324" font-size="18" font-weight="700" fill="#9b3527">37,000원</text>
+<text x="522" y="324" font-size="18" font-weight="500" fill="#153143">40,000 − 3,000원</text>
+<text x="760" y="324" font-size="18" font-weight="700" fill="#9b3527">품목 충돌</text>
+<rect x="22" y="360" width="916" height="246" rx="14" fill="#e0efed"/>
+<text x="42" y="399" font-size="23" font-weight="700" fill="#006b5a">순수익이 같을 때 공차 주행 90분을 줄이는 화물이 앞선다</text>
+<text x="42" y="433" font-size="16" font-weight="500" fill="#153143">별도 실험  ·  기존 화물은 1052번 한 건으로 고정</text>
+<text x="42" y="475" font-size="17" font-weight="500" fill="#153143">1061번  /  공차 변동 없음</text>
+<text x="386" y="475" font-size="17" font-weight="500" fill="#153143">1062번  /  공차 90분 감소</text>
+<text x="746" y="475" font-size="17" font-weight="500" fill="#153143">1순위</text>
+<text x="42" y="511" font-size="19" font-weight="500" fill="#153143">75,000원</text>
+<text x="386" y="511" font-size="19" font-weight="500" fill="#153143">74,999원</text>
+<text x="746" y="511" font-size="19" font-weight="700" fill="#006b5a">1061번</text>
+<text x="42" y="547" font-size="19" font-weight="500" fill="#153143">75,000원</text>
+<text x="386" y="547" font-size="19" font-weight="500" fill="#153143">75,000원</text>
+<text x="746" y="547" font-size="19" font-weight="700" fill="#006b5a">1062번</text>
+<text x="42" y="583" font-size="19" font-weight="500" fill="#153143">75,000원</text>
+<text x="386" y="583" font-size="19" font-weight="500" fill="#153143">75,001원</text>
+<text x="746" y="583" font-size="19" font-weight="700" fill="#006b5a">1062번</text>
+</g></svg>

@@ -136,7 +136,10 @@ def test_driver_registers_cargo_bay_size(login, demo, scalar):
     assert created.status_code == 201, created.data
     saved = {"cargo_bay_length_m": "4.200", "cargo_bay_width_m": "1.800", "cargo_bay_height_m": "1.805"}
     assert saved.items() <= created.data["vehicle"].items()
-    assert saved.items() <= d3.get("/api/driver/availability/").data[-1]["vehicle"].items()
+    # 시연 일정도 같은 시각에 시작할 수 있으므로 방금 저장한 일정 번호로 대조한다.
+    schedule = next(row for row in d3.get("/api/driver/availability/").data
+                    if row["availability_id"] == created.data["availability_id"])
+    assert saved.items() <= schedule["vehicle"].items()
     for name, value in saved.items():
         assert scalar(f"SELECT {name} FROM vehicles WHERE plate_no=%s", "80바1234") == Decimal(value)
 

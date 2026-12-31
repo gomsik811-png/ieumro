@@ -887,6 +887,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/fare/compare/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 같은 기사와 시각으로 운임별 추천 결과 비교 */
+        post: operations["requests_fare_compare_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/requests/fare/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 차량 조건과 서버 구간 거리로 시장 예상 운임 비교 */
+        post: operations["requests_fare_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/slots/preview/": {
         parameters: {
             query?: never;
@@ -946,6 +980,13 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AddOn: {
+            /** @description 예상 운행 비용의 구성. 다시 차감하지 않는다 */
+            operating_costs: components["schemas"]["OperatingCosts"] | null;
+            cost_source: string;
+            /** Format: date-time */
+            cost_calculated_at: string | null;
+            /** @description 제안 후 공차 주행 분 − 기존 공차 주행 분 */
+            empty_delta_min: number | null;
             trip_id: string;
             /** @description 추가 순수익 = 운임 - 예상 운행 비용 */
             additional_profit_krw: number;
@@ -1234,6 +1275,24 @@ export interface components {
          * @enum {string}
          */
         DispatchModeEnum: "DIRECT" | "AUTO";
+        DriverRanking: {
+            source: components["schemas"]["DriverRankingSourceEnum"];
+            model_version: string | null;
+            /**
+             * Format: double
+             * @description 먼저 공개되는 등급의 1순위 추천 지수. 실제 수락률과 구분
+             */
+            score: number | null;
+            reasons: string[];
+            fallback_reason: string | null;
+        };
+        /**
+         * @description * `MODEL` - MODEL
+         *     * `SCORE` - SCORE
+         *     * `DISTANCE` - DISTANCE
+         * @enum {string}
+         */
+        DriverRankingSourceEnum: "MODEL" | "SCORE" | "DISTANCE";
         /** @description 기사가 직접 등록하고 고치는 차량. 일정에 함께 보내는 차량과 달리 형태와 톤급이 필수다. */
         DriverVehicle: {
             readonly vehicle_id: string;
@@ -1279,6 +1338,19 @@ export interface components {
             code: string;
             message: string;
         };
+        FareCompare: {
+            /** Format: date-time */
+            evaluated_at: string;
+            fare_preview: components["schemas"]["FarePreview"];
+            /** @description 현재·참고·추가 운임 순서로 같은 금액은 한 번만 표시 */
+            scenarios: components["schemas"]["FareScenario"][];
+        };
+        FareCompareInput: {
+            request: components["schemas"]["RequestCreate"];
+            body_type: string;
+            tonnage_class: string;
+            custom_fare_krw?: number;
+        };
         FareItem: {
             fare_item_id: string;
             item_type: string;
@@ -1307,6 +1379,43 @@ export interface components {
          * @enum {string}
          */
         FareItemDecideStatusEnum: "APPROVED" | "REJECTED";
+        FarePreview: {
+            status: string;
+            estimate_krw: number | null;
+            /** @description 지역을 분리해 검증한 평균 절대 오차(원) */
+            mae_krw: number | null;
+            /** @description 차량별 평균 절대 오차를 산출한 검증 표본 수 */
+            sample_count: number;
+            vehicle_label: string | null;
+            model_version: string;
+            price_month: string;
+            message: string;
+            /** Format: double */
+            route_km: number | null;
+            /** @description DEMO는 시연 구간 거리, PENDING은 경로 확인 대기 */
+            distance_source: string;
+        };
+        FarePreviewInput: {
+            origin_hub_id: string;
+            destination_hub_id: string;
+            required_type: components["schemas"]["VehicleTypeEnum"];
+            weight_kg: number;
+            category_code?: string | null;
+            body_type: string;
+            tonnage_class: string;
+        };
+        FareScenario: {
+            source: components["schemas"]["FareScenarioSourceEnum"];
+            fare_krw: number;
+            slots: components["schemas"]["Slot"][];
+        };
+        /**
+         * @description * `CURRENT` - CURRENT
+         *     * `MODEL` - MODEL
+         *     * `CUSTOM` - CUSTOM
+         * @enum {string}
+         */
+        FareScenarioSourceEnum: "CURRENT" | "MODEL" | "CUSTOM";
         Fit: {
             /**
              * Format: date-time
@@ -1497,6 +1606,11 @@ export interface components {
             grades: components["schemas"]["Grade"][];
             pending_count: number;
             rejected_count: number;
+        };
+        OperatingCosts: {
+            fuel_krw: number;
+            toll_krw: number;
+            other_krw: number;
         };
         /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
         Order: {
@@ -1946,6 +2060,7 @@ export interface components {
             phone?: string;
         };
         Slot: {
+            ranking?: components["schemas"]["DriverRanking"];
             /** Format: date-time */
             pickup_at: string;
             /** Format: date-time */
@@ -4159,6 +4274,79 @@ export interface operations {
             };
             /** @description LOOKUP_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_fare_compare_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareCompareInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FareCompare"];
+                };
+            };
+            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description LOOKUP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_fare_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FarePreviewInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FarePreview"];
+                };
+            };
+            /** @description INVALID_INPUT, INVALID_HUB */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

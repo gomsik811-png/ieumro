@@ -10,7 +10,8 @@ from .io_types import (
 )
 
 
-Won = Annotated[int, Field(ge=0, le=9_223_372_036_854_775_807)]
+MAX_WON = 9_223_372_036_854_775_807  # DB bigint
+Won = Annotated[int, Field(ge=0, le=MAX_WON)]
 Metres = Annotated[float, Field(gt=0, lt=100_000), _scale(3)]
 Temperature = Annotated[float, Field(gt=-1000, lt=1000), _scale(2)]
 Label = Annotated[str, Field(pattern=r"\S")]
@@ -78,8 +79,16 @@ class Order(Record):
         return self
 
 
+class OperatingCosts(Record):
+    """이 요청을 추가할 때만 늘어나는 기사 부담액. 미확인과 명시적인 0원을 구분한다."""
+    fuel_krw: Won | None = None
+    toll_krw: Won | None = None
+    other_krw: Won | None = None
+
+
 class AddOn(Order):
     additional_cost_krw: Won | None = None
+    operating_costs: OperatingCosts | None = None
     cost_source: Label | None = None
     cost_calculated_at: Time | None = None
 

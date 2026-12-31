@@ -22,13 +22,16 @@ def codes(client):
     return [[row["code"] for row in data[key]] for key in ("body_types", "tonnage_classes")]
 
 
-def test_code_list_is_ordered_and_hides_unused(login):
+def test_code_list_is_ordered_and_hides_unused(login, request):
     shipper = login("shipper")
     assert codes(shipper) == [
         ["CARGO", "TARP", "BOX", "WING", "TRAILER"],
         ["T0_5", "T1", "T1_4", "T2_5", "T3_5", "T5", "T11"],
     ]
     assert shipper.get("/api/vehicle-codes/").data["body_types"][0] == {"code": "CARGO", "name": "카고"}
+    # seed_demo는 코드표를 보존하므로 다른 시험에서 같은 코드를 다시 쓸 수 있게 복원한다.
+    request.addfinalizer(lambda: BodyType.objects.filter(pk__in=["TARP", "WING"]).update(active=True))
+    request.addfinalizer(lambda: TonnageClass.objects.filter(pk="T11").update(active=True))
     BodyType.objects.filter(pk="TARP").update(active=False)
     TonnageClass.objects.filter(pk="T11").update(active=False)
     assert codes(login("d3")) == [["CARGO", "BOX", "WING", "TRAILER"], ["T0_5", "T1", "T1_4", "T2_5", "T3_5", "T5"]]
