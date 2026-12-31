@@ -4,7 +4,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from itertools import combinations, product
 
 from .consolidation_route import MINUTE, Issues, locate, replay
-from .consolidation_types import Batch, demo_source
+from .consolidation_types import MAX_WON, Batch, demo_source
 from .recommendation import ContractError, validate_input
 
 
@@ -77,12 +77,27 @@ def _compatibility(legs, rules, issues):
 
 
 def _cost(batch, r, issues):
-    if (r.additional_cost_krw is None or not r.cost_source or r.cost_calculated_at is None
+    # 예전 입력의 포괄 비용과 세부 합계는 같은 금액이다. 중개 수수료와 화주 승인 비용은 별도다.
+    total = r.additional_cost_krw
+    parts = r.operating_costs
+    if parts is not None:
+        if parts.fuel_krw is None or parts.toll_krw is None or parts.other_krw is None:
+            issues.review("추가 유류비·통행료·기타 운행비를 모두 확인해 주세요.", field="operating_costs")
+            return None
+        subtotal = parts.fuel_krw + parts.toll_krw + parts.other_krw
+        if subtotal > MAX_WON:
+            issues.review("운행비 합계가 저장할 수 있는 범위를 넘습니다.", field="operating_costs")
+            return None
+        if total is not None and total != subtotal:
+            issues.review("운행비 총액이 항목별 합계와 다릅니다.", field="additional_cost_krw")
+            return None
+        total = subtotal
+    if (total is None or not r.cost_source or r.cost_calculated_at is None
             or r.cost_calculated_at > batch.evaluated_at
             or (r.data_mode == "REAL" and demo_source(r.cost_source))):
-        issues.review("추가 비용과 산정 근거·시각을 확인해 주세요.", field="additional_cost_krw")
+        issues.review("추가 운행비와 산정 근거·시각을 확인해 주세요.", field="additional_cost_krw")
         return None
-    return r.additional_cost_krw
+    return total
 
 
 def _minimum(values):
@@ -139,9 +154,10 @@ def _candidate(batch, request, legs, baseline, common, rules):
         base_route_revision=trip.current_route_revision, evaluated_at=batch.evaluated_at.isoformat(),
         route_source=trip.route_source, rule_version=batch.rule_version, pickup_at=r.selected_pickup_at.isoformat(),
         additional_fare_krw=r.fare_krw, additional_cost_krw=cost, additional_profit_krw=profit,
+        operating_costs=r.operating_costs.model_dump() if cost is not None and r.operating_costs else None,
         cost_source=r.cost_source, cost_calculated_at=r.cost_calculated_at.isoformat() if r.cost_calculated_at else None,
         match_type=leg.match_type(trip) if leg else ("REVERSE_DIRECTION" if "REVERSE_DIRECTION" in issues.codes else None),
-        proposed_stops=[], proposed_segments=[], detour_km=None, detour_min=None,
+        proposed_stops=[], proposed_segments=[], detour_km=None, detour_min=None, empty_delta_min=None,
         remaining_capacity_kg=None, remaining_volume_m3=None, delivery_slack_min=None,
         cargo_compatible=None, load_factor_gain=None, route_overlap_ratio=None, rank=None,
     )
@@ -157,6 +173,9 @@ def _candidate(batch, request, legs, baseline, common, rules):
         result.update(
             proposed_stops=plan.stops, proposed_segments=plan.segments, cargo_compatible=compatible,
             detour_km=0, detour_min=_db_minutes(-(-extra // MINUTE)),
+            # 방문 순서가 고정이므로 새 화물이 채운 빈 구간만큼 공차 주행이 줄어든다.
+            # 상하차·대기 시간이나 마지막 방문 이후의 미정 복귀는 세지 않는다.
+            empty_delta_min=_db_minutes(-sum(s["segment_min"] for s in before if not s["request_ids"])),
             remaining_capacity_kg=_remaining(before, "remaining_capacity_kg"),
             remaining_volume_m3=_remaining(before, "remaining_volume_m3"),
             delivery_slack_min=_db_minutes(_minimum(plan.slack[o.request_id] for o in trip.orders)),
@@ -183,7 +202,8 @@ def _evaluate(batch):
         baseline = replay(t, legs, Issues())
     rows = [_candidate(batch, r, legs, baseline, issues, rules) for r in batch.requests]
     ranked = sorted((row for row in rows if row["eligible"]),
-                    key=lambda row: (-row["additional_profit_krw"], row["detour_min"], row["request_id"]))
+                    key=lambda row: (-row["additional_profit_krw"], row["empty_delta_min"],
+                                     row["detour_min"], row["request_id"]))
     for rank, row in enumerate(ranked, 1):
         row["rank"] = rank
     return dict(

@@ -18,7 +18,8 @@ const TITLE: Record<string, string> = {
   IN_TRANSIT: '하차지로 이동하고 있습니다',
   COMPLETED: '운송을 마쳤습니다',
 }
-const PROGRESS = ['ASSIGNED', 'LOADED', 'IN_TRANSIT', 'COMPLETED']
+/** 진행 단계에서 지금 하는 일. 상차와 출발은 기사가 버튼 하나로 처리한다. */
+const PROGRESS: Record<string, number> = { ASSIGNED: 0, LOADED: 0, IN_TRANSIT: 1, COMPLETED: 2 }
 
 /** SH07 운송 진행과 SH08~SH10 정산. 화주가 바꿀 수 있는 운송 상태는 없다. */
 export function TransitView({ request, view }: { request: ShipperRequest; view: ShipperView }) {
@@ -45,10 +46,9 @@ export function TransitView({ request, view }: { request: ShipperRequest; view: 
       <section className="rounded-xl bg-white px-5 py-4">
         <h2 className="mb-3 text-lg font-bold">운송 단계</h2>
         <Steps
-          current={PROGRESS.indexOf(request.status)}
+          current={PROGRESS[request.status]!}
           steps={[
-            { name: '상차 완료' },
-            { name: '운송 시작' },
+            { name: '상차하고 출발' },
             { name: '하차 완료', note: terms && request.status !== 'COMPLETED' ? `${clock(terms.expected_dropoff_at)} 예정` : undefined },
           ]}
         />

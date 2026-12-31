@@ -28,6 +28,15 @@ const position = () =>
     navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 10_000, maximumAge: 5_000 }),
   )
 
+/** 상차 완료를 누른 곳. 권한이 없거나 오래 걸리면 null이다. 위치 때문에 상차를 막지 않는다. */
+export async function loadingPlace() {
+  if (!('geolocation' in navigator)) return null
+  // 권한 창에 답하지 않으면 브라우저의 제한 시간이 흐르지 않아 따로 끊는다.
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000))
+  const found = await Promise.race([position().catch(() => null), late])
+  return found && { lat: found.coords.latitude, lon: found.coords.longitude }
+}
+
 const gpsMessage = (error: unknown) =>
   (error as Partial<GeolocationPositionError>).code === 1
     ? '위치 권한이 꺼져 있습니다. 브라우저나 휴대폰 설정에서 위치를 허용해 주세요.'

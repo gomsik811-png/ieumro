@@ -18,7 +18,7 @@ export function TripMapCard({ assignment }: { assignment: Assignment }) {
     <TrackingPanel
       tracking={tracking}
       order={assignment.request}
-      waiting={refused ? '위치 제공에 동의하면 운송 중에 현재 위치를 화주에게 보여 줍니다.' : moving ? '현재 위치를 찾고 있습니다.' : '운송을 시작하면 현재 위치를 화주에게 보여 줍니다.'}
+      waiting={refused ? '위치 제공에 동의하면 운송 중에 현재 위치를 화주에게 보여 줍니다.' : moving ? '현재 위치를 찾고 있습니다.' : '출발하면 현재 위치를 화주에게 보여 줍니다.'}
     >
       {moving && problem && <p role="alert" className="text-[15px] font-semibold text-brake">{problem}</p>}
       {moving && refused && <Button size="sm" variant="outline" onClick={() => setAsking(true)}>위치 제공에 동의하기</Button>}

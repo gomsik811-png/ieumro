@@ -77,7 +77,9 @@ def _summary(candidate, orders, baseline):
     finish = _time(baseline["stops"][-1]["planned_departure_at"])
     stops = candidate["proposed_stops"]
     finish_text = f'{finish} → {_time(stops[-1]["planned_departure_at"])}' if stops else f'기존 {finish}'
-    change = f'{candidate["detour_min"]}분 추가' if stops else "추가 경로 없음"
+    empty_delta = candidate["empty_delta_min"]
+    empty = f"공차 주행 {-empty_delta}분 감소" if empty_delta else "공차 주행 변화 없음"
+    change = f'{candidate["detour_min"]}분 추가 · {empty}' if stops else "추가 경로 없음"
     slack = candidate["delivery_slack_min"]
     margin = "비교 불가" if slack is None else f"{abs(slack)}분 " + ("여유" if slack >= 0 else "초과")
     fare = _won(candidate["additional_fare_krw"])
@@ -90,7 +92,7 @@ def _summary(candidate, orders, baseline):
     {_verdict(candidate, orders)}
     <div class="metrics">
       <div>예상 추가 순수익<b>{_won(candidate['additional_profit_krw'])}</b>
-        <small>운임 {fare} − 비용 {cost}</small></div>
+        <small>운임 {fare} − 운행비 {cost}</small></div>
       <div>마지막 하차 완료<b>{finish_text}</b><small>{change}</small></div>
       <div>기존 주문 마감<b class="{'late' if slack is not None and slack < 0 else ''}">{margin}</b>
         <small>최소 여유 시간 기준</small></div>
@@ -190,7 +192,8 @@ def _board(batch, trip, orders, initial):
       <aside>
         <div class="row"><h3>추가 요청 {len(choices)}건</h3><span>예상 추가 순수익</span></div>
         <div role="group" aria-label="검사할 요청">{''.join(choices)}</div>
-        <p>요청을 한 건씩 선택해 비교해 보세요. 조건을 통과한 요청은 추가 순수익이 높을수록, 순수익이 같으면 추가 시간이 짧을수록 앞섭니다.</p>
+        <p>조건을 통과한 요청을 예상 추가 순수익이 큰 순서로 보여 줍니다.
+          순수익이 같으면 빈 차로 달리는 시간, 그다음에는 운행이 늘어나는 시간이 짧은 순서입니다.</p>
       </aside>
       <div class="results" aria-live="polite">{''.join(panels)}</div>
     </div>"""

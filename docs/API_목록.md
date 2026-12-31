@@ -69,6 +69,8 @@
 | POST | `/api/requests/` | 화물 등록 |
 | GET | `/api/requests/{요청 번호}/` | 요청 상세 |
 | POST | `/api/requests/{요청 번호}/cancel/` | 배차 확정 전 취소 |
+| POST | `/api/requests/fare/preview/` | 비교 차량과 서버 구간 거리로 참고 운임 계산(화주 전용, 저장 없음) |
+| POST | `/api/requests/fare/compare/` | 같은 기사 일정으로 현재·참고·추가 운임별 결과 동시 비교(자동 추천 화주 전용, 저장 없음) |
 | POST | `/api/requests/slots/preview/` | A33 등록 전 시각별 후보 수(자동 추천 입력, 저장 없음) |
 | GET | `/api/requests/{요청 번호}/slots/` | 시각별 후보 수(자동 추천 요청만) |
 | POST | `/api/requests/{요청 번호}/matchings/` | 기사 찾기, 시각을 바꿔 다시 찾기(자동 추천 요청만) |
@@ -177,6 +179,59 @@
 | 409 | `NOT_AUTO` | 직접 배차 요청 |
 | 503 | `LOOKUP_UNAVAILABLE` | 후보를 확인하지 못함 |
 
+### 등록 전 추천 운임
+
+화주가 `POST /api/requests/fare/preview/`로 다음과 같이 보냅니다.
+비교용 적재함과 톤급은 등록할 화물의 차량 조건과 구분합니다.
+
+```json
+{"origin_hub_id":"DJ","destination_hub_id":"BS","required_type":"COLD","weight_kg":800,"category_code":"CHILLED_FOOD","body_type":"BOX","tonnage_class":"T1"}
+```
+
+- `category_code`만 선택 입력입니다.
+  거리, 가격, 모델 버전은 입력받지 않습니다.
+  화주 외 403, 미인증 401, 미등록 거점·잘못된 코드·허용하지 않은 필드 400입니다.
+- 응답에는 `status`, `estimate_krw`, `mae_krw`, `sample_count`, `vehicle_label`, `model_version`, `price_month`, `message`, `route_km`, `distance_source`가 들어갑니다.
+  시연 거리 260km의 1톤 냉장탑은 `OK`, 324,518원, 검증 표본 5,520행, 평균 절대 오차 22,192원입니다.
+  적용 버튼을 눌러야 화주의 입력값이 바뀝니다.
+- 경로 확인 대기(`ROUTE_PENDING`), 차종·화물 미지원(`UNSUPPORTED_VEHICLE`, `UNSUPPORTED_CARGO`), 비교 중량 초과(`WEIGHT_OUT_OF_RANGE`), 거리 범위 밖(`OUT_OF_RANGE`), 모형 장애(`MODEL_UNAVAILABLE`)에서는 HTTP 200과 사유를 반환합니다.
+  운임과 오차는 null, 검증 표본 수는 0입니다.
+  `distance_source=DEMO`는 시연 구간 거리이며 실제 길찾기까지 확인한 값은 아닙니다.
+
+### 같은 시각의 운임별 추천 비교
+
+`POST /api/requests/fare/compare/`는 신규 화물 등록 화면의 **자동 추천**에서 사용합니다.
+`request`에는 등록 전 입력을 넣습니다.
+`submission_id`는 빼고 날짜는 시연일에 맞는 미래 시각으로 바꿉니다.
+
+```json
+{
+  "request": {
+    "origin_hub_id": "DJ", "destination_hub_id": "BS",
+    "required_type": "COLD", "weight_kg": 800, "category_code": "CHILLED_FOOD", "cargo_category": "냉장 식품",
+    "preferred_at": "2026-12-31T10:00:00+09:00", "latest_at": "2026-12-31T11:00:00+09:00",
+    "dispatch_mode": "AUTO", "fare_krw": 312000
+  },
+  "body_type": "BOX", "tonnage_class": "T1", "custom_fare_krw": 364000
+}
+```
+
+- `evaluated_at`은 공통 평가 시각, `fare_preview`는 위 운임 조회와 같은 형태입니다.
+  `scenarios[]`에 `source`, `fare_krw`, 기존 후보 미리보기와 같은 형식의 `slots[]`가 포함됩니다.
+  `CURRENT` 312000 → `MODEL` 324518 → `CUSTOM` 364000 순이고, 같은 금액은 먼저 나온 항목 하나만 남깁니다.
+- `custom_fare_krw`는 생략 가능하며 입력 시 현재 운임과 동일하게 0원부터 10억 원까지 정수입니다.
+  비교용 차량 정보는 시장 운임을 추정할 때만 사용합니다.
+  실제 배차 후보는 `request`의 조건을 사용합니다.
+- 시장 운임 미지원·모델 장애는 사유와 함께 현재 운임 및 선택한 추가 비교액만 반환합니다.
+  후보가 없으면 해당 시각에 0명과 사유를 보냅니다.
+  시연 거리 미확인은 400 `LANE_NOT_SUPPORTED`, 조회 장애는 503 `LOOKUP_UNAVAILABLE`입니다.
+  미인증 401, 화주 외 403, 직접 배차·등록 번호·클라이언트 거리나 기사 값 등 잘못된 입력은 400입니다.
+- 지수 차이는 같은 시각에 같은 모델로 계산한 값에서만 표시합니다.
+  실제 수락률로 사용하지 않습니다.
+  비교·금액 적용 단계에서 배차를 만들지 않으며 등록할 때 다시 계산합니다.
+
+[출력 예시와 실제 화면](../model/reports/comparison.md) · [서버 계약 시험](../backend/tests/test_fare_compare.py)
+
 ### 시각별 후보 수
 
 희망 시각부터 허용 시각까지 30분 간격으로 받을 수 있는 기사 수를 비교합니다. **조회만 하며** 상차 시각, 차수, 제안을 바꾸지 않습니다. 계산은 김명현의 추천 모듈(`model/`)이 합니다.
@@ -189,12 +244,19 @@
   "selected_pickup_at": "2026-12-24T10:00:00+09:00",
   "slots": [
     {"pickup_at": "2026-12-24T10:00:00+09:00", "expected_unload_at": "2026-12-24T14:00:00+09:00", "eligible_count": 0, "reason_codes": ["TOO_EARLY"]},
-    {"pickup_at": "2026-12-24T10:30:00+09:00", "expected_unload_at": "2026-12-24T14:30:00+09:00", "eligible_count": 1, "reason_codes": []},
-    {"pickup_at": "2026-12-24T11:00:00+09:00", "expected_unload_at": "2026-12-24T15:00:00+09:00", "eligible_count": 2, "reason_codes": []}
+    {"pickup_at": "2026-12-24T10:30:00+09:00", "expected_unload_at": "2026-12-24T14:30:00+09:00", "eligible_count": 1, "reason_codes": [],
+     "ranking": {"source":"MODEL","model_version":"driver-logit-sim-v1","score":16.7902,"fallback_reason":null,"reasons":["공차 거리·운임 단가·시간 여유·적재율·선호 반영","같은 공개 등급 안에서 비교"]}},
+    {"pickup_at": "2026-12-24T11:00:00+09:00", "expected_unload_at": "2026-12-24T15:00:00+09:00", "eligible_count": 2, "reason_codes": [],
+     "ranking": {"source":"MODEL","model_version":"driver-logit-sim-v1","score":51.4619,"fallback_reason":null,"reasons":["공차 거리·운임 단가·시간 여유·적재율·선호 반영","같은 공개 등급 안에서 비교"]}}
   ]
 }
 ```
 
+- 위 예시는 기존 운임 312,000원을 사용했습니다.
+  적격자가 있으면 등록 전후 모두 `ranking`에 첫 공개 등급 1순위의 비교 지수를 표시합니다.
+  `MODEL`은 합성 응답 모델, `SCORE`는 기본 점수식, `DISTANCE`는 거리순입니다.
+  점수를 계산할 수 없는 거리순에서는 `score`가 null입니다.
+  [모델 동작과 한계](../model/reports/service.md)를 참고하세요.
 - 0명인 시각에는 같은 방향의 기사에게 가장 많이 걸린 이유가 옵니다. 동률이면 정해진 순서에서 하나만 선택합니다.
 다른 방향의 기사만 조회되면 `ROUTE`, 조회된 기사가 아예 없으면 빈 배열입니다.
 - **조회에 실패하면 0명이 아니라 503과 `LOOKUP_UNAVAILABLE`이 옵니다.** 화면에서 "후보 없음"으로 표시하면 안 됩니다.
@@ -355,6 +417,9 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | `add_on`의 값 | 내용 |
 | --- | --- |
 | `trip_id` | 화물을 더할 운행 |
+| `operating_costs` | 예상 유류비 `fuel_krw`, 통행료 `toll_krw`, 기타 운행비 `other_krw`의 합이 예상 운행 비용입니다. 총액만 알면 null입니다. |
+| `cost_source`, `cost_calculated_at` | 비용 출처와 산정 시각. 시연 제안은 DEMO입니다. |
+| `empty_delta_min` | 고정 방문 구간 내 공차 주행 시간 변화(분). 감소하면 음수, 과거 미기록은 null입니다. |
 | `additional_profit_krw`, `additional_cost_krw` | 추가 순수익(운임 − 예상 운행 비용), 예상 운행 비용. 화주가 승인하는 추가 비용과 다름 |
 | `detour_min`, `trip_ends_at` | 운행이 늦어지는 시간(분), 함께 실었을 때 끝나는 시각 |
 | `delivery_slack_min` | 기존 화물의 배송 마감까지 남는 가장 짧은 시간(분) |
@@ -373,6 +438,13 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | 409 `REVIEW_REQUIRED` | 이미 실을 화물의 종류, 크기, 배송 마감 중 빈 값이 있음 |
 | 409 `STALE_ROUTE` | 운행이 바뀜. 다시 찾기 |
 
+예상 추가 순수익 내림차순으로 제안합니다.
+같으면 공차 변화, 운행 증가 시간, 요청 번호가 작은 순서입니다.
+1061번은 추가 운임 80,000원 중 예상 운행비 5,000원(3,500원 + 0원 + 1,500원)을 한 번 빼서 75,000원을 표시합니다.
+계약 운임은 80,000원입니다.
+수락 직전에 금액·비용 출처·기록된 내역 또는 공차 변화가 달라졌으면 409 `INELIGIBLE`로 해당 제안만 닫습니다.
+새 제안은 다른 제출 번호로 검색합니다.
+
 추가로 드는 운행 비용은 실제 유류비가 아니라 `backend/dispatch/lanes.py`에 구간별로 적어 둔 가상 값입니다. 값이 없는 구간은 제안하지 않습니다.
 
 ## 4. 배차와 운송
@@ -390,6 +462,8 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | GET | `/api/assignments/{배차 번호}/proofs/{사진 번호}/` | 회원 | 인수증 사진 보기 |
 
 배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 단계별로 실제 처리한 시각은 `loaded_at`(상차 완료), `in_transit_at`(운송 시작), `completed_at`(하차 완료)이며, 아직이면 `null`입니다. 수락 응답도 같은 모양입니다.
+
+`LOADED`에는 상차 완료를 누른 곳의 `lat`, `lon`을 함께 보낼 수 있습니다. 위치 제공에 동의하지 않은 기사의 위치는 저장하지 않고 상차만 처리합니다. 화주는 운송 지도의 `loading_gap_km`(상차지까지의 직선거리)로 봅니다.
 
 순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
 
