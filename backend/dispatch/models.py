@@ -234,6 +234,13 @@ class RequestRevision(models.Model):
     loading_requester_name = models.TextField(null=True)
     loading_requester_phone = models.TextField(null=True)
     payment_due_on = models.DateField(null=True)
+    # 화주가 입력한 주소와 좌표. 셋을 함께 채우거나 비운다. 비어 있으면 거점의 주소를 쓴다.
+    origin_address = models.TextField(null=True)
+    origin_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    origin_lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    destination_address = models.TextField(null=True)
+    destination_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True)
+    destination_lon = models.DecimalField(max_digits=9, decimal_places=6, null=True)
     created_at = models.DateTimeField(db_default=Now())
 
     objects = RequestRevisionQuerySet.as_manager()
