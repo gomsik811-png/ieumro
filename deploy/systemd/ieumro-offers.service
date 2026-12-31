@@ -1,0 +1,19 @@
+# /etc/systemd/system/ieumro-offers.service
+# 만료된 추천 콜을 닫는 작업자. 따로 enable하지 않고 ieumro-web을 켜고 끈다.
+[Unit]
+Description=Ieumro offer worker (run_offers)
+After=postgresql.service ieumro-web.service
+PartOf=ieumro-web.service
+
+[Service]
+User=ieumro
+Group=ieumro
+WorkingDirectory=/srv/ieumro/backend
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/ieumro/backend/.venv/bin/python manage.py run_offers
+Restart=always
+RestartSec=3
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full

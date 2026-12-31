@@ -86,6 +86,14 @@ SPECTACULAR_SETTINGS = {
     "SERVE_PERMISSIONS": ["rest_framework.permissions.AllowAny"],
 }
 
+# DEBUG=false이면 Django가 500 오류의 원인을 기록하지 않는다. 서버에서도 journalctl로 볼 수 있게 남긴다.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"stderr": {"class": "logging.StreamHandler"}},
+    "loggers": {"django": {"handlers": ["stderr"], "level": "INFO"}},
+}
+
 # 인수증 사진. 웹 서버가 직접 내보내지 않고 권한을 확인하는 API로만 보여 준다.
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 
