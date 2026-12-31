@@ -2,10 +2,13 @@ import { Navigate, Route, Routes } from 'react-router'
 import { CallDetailPage } from './CallDetailPage'
 import { CallListPage } from './CallListPage'
 import { ContractPage } from './ContractPage'
+import { CostFormPage } from './CostFormPage'
 import { DriverLayout } from './DriverLayout'
 import { MyInfoPage } from './MyInfoPage'
 import { RegionFormPage } from './RegionFormPage'
 import { ScheduleFormPage } from './ScheduleFormPage'
+import { SettlementListPage } from './SettlementListPage'
+import { SettlementPage } from './SettlementPage'
 import { ProfileFormPage } from './ProfileFormPage'
 import { TripPage } from './TripPage'
 import { VehicleFormPage } from './VehicleFormPage'
@@ -19,6 +22,9 @@ export default function DriverRoutes() {
         <Route path="calls" element={<CallListPage />} />
         <Route path="calls/:requestId" element={<CallDetailPage />} />
         <Route path="trip" element={<TripPage />} />
+        <Route path="settlement" element={<SettlementListPage />} />
+        <Route path="settlement/:assignmentId" element={<SettlementPage />} />
+        <Route path="settlement/:assignmentId/cost" element={<CostFormPage />} />
         <Route path="me" element={<MyInfoPage />} />
         <Route path="me/edit" element={<ProfileFormPage />} />
         <Route path="me/regions" element={<RegionFormPage />} />

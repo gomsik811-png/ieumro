@@ -35,3 +35,11 @@ export type RequestCreate = Schemas['RequestCreate']
 /** 계약서에 복사된 조건. 시각은 UTC로 온다. */
 export type ContractTerms = Schemas['ContractTerms']
 export type Contract = Schemas['Contract']
+
+/** 계약 운임, 추가 비용, 정산 상태. 수수료와 결제 기록(shipper)은 화주에게만 온다. */
+export type Settlement = Schemas['Settlement']
+export type FareItem = Schemas['FareItem']
+export type FareItemCreate = Schemas['FareItemCreate']
+export type FareItemDecide = Schemas['FareItemDecide']
+export type Payment = Schemas['Payment']
+export type PaymentCreate = Schemas['PaymentCreate']

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
-import type { Assignment, Availability, Call, Contract, Me, MyVehicle, Order, RequestCreate, Role, LocationInput, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
+import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
 import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
 
 type Reason = components['schemas']['Reason']
@@ -18,6 +18,16 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
     assignment: found
       ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles }
       : null,
+    settlement: found && item.status === 'COMPLETED' ? leftToSettle(db, found) : null,
+  }
+}
+
+function leftToSettle(db: Db, item: StoredAssignment): ShipperRequest['settlement'] {
+  const { items, payments } = billOf(db, item)
+  return {
+    status: payments.some(({ status }) => status === 'APPROVED') ? 'COMPLETED' : 'PENDING',
+    pending_fare_item_count: items.filter(({ status }) => status === 'PENDING').length,
+    last_payment_status: payments.at(-1)?.status ?? null,
   }
 }
 
@@ -48,6 +58,36 @@ function contractOf(item: StoredAssignment): Contract {
     signatures: item.signed_roles.map((role) => ({ role, signed_at: item.assigned_at })),
     terms: item.terms,
   }
+}
+
+const billOf = (db: Db, item: StoredAssignment) => ((db.settlements ??= {})[item.assignment_id] ??= { items: [], payments: [] })
+const FEE_RATE = 0.05
+
+function settlementOf(db: Db, me: Me, item: StoredAssignment): Settlement {
+  const { items, payments } = billOf(db, item)
+  const paid = payments.find(({ status }) => status === 'APPROVED')
+  const fare = Number(item.terms.fare_krw)
+  const extra = items.filter(({ status }) => status === 'APPROVED').reduce((sum, { amount_krw }) => sum + amount_krw, 0)
+  const fee_krw = Math.round((fare + extra) * FEE_RATE)
+  const done = find(db, item.request_id)?.status === 'COMPLETED'
+  return {
+    status: done ? (paid ? 'COMPLETED' : 'PENDING') : null,
+    contract_fare_krw: fare,
+    approved_extra_krw: extra,
+    settlement_krw: fare + extra,
+    settled_at: paid?.responded_at ?? null,
+    fare_items: items,
+    shipper: me.role === 'SHIPPER' ? { fee_rate: FEE_RATE, fee_krw, total_krw: fare + extra + fee_krw, payments } : null,
+  }
+}
+
+/** 정산을 마쳤거나 결제 결과를 기다리는 동안에는 비용을 바꿀 수 없다. */
+function costLocked(db: Db, item: StoredAssignment) {
+  const { payments } = billOf(db, item)
+  if (payments.some(({ status }) => status === 'APPROVED')) return reject(409, 'SETTLED', '정산을 마친 배차입니다.')
+  if (payments.some(({ status }) => status === 'REQUESTED'))
+    return reject(409, 'PAYMENT_IN_PROGRESS', '화주가 결제하고 있어 비용을 바꿀 수 없습니다.')
+  return null
 }
 
 /** 기사마다 정해 둔 결과: d1은 1톤 차라 적재 한도를 넘고, d3는 받을 수 있다. */
@@ -223,6 +263,68 @@ export const handlers = [
   http.get('*/api/hubs/path/', as(null, ({ query }) => {
     const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))
     return HttpResponse.json({ path: ends.every((hub) => hub) ? ends.map((hub) => [Number(hub!.lat), Number(hub!.lon)]) : [] })
+  })),
+
+  http.get('*/api/assignments/:id/settlement/', as(null, ({ db, me, id }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    return item ? HttpResponse.json(settlementOf(db, me, item)) : reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+  })),
+  http.post('*/api/assignments/:id/fare-items/', as('DRIVER', ({ db, me, id, body }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+    const { submission_id = String(Date.now()), ...input } = body as FareItemCreate
+    const { items } = billOf(db, item)
+    const fare_item_id = `fare-${submission_id}`
+    const first = items.find((cost) => cost.fare_item_id === fare_item_id)
+    if (first) return HttpResponse.json(first)
+    if (item.contract_status !== 'SIGNED')
+      return reject(409, 'CONTRACT_NOT_SIGNED', '화주와 기사가 모두 서명한 뒤 추가 비용을 올릴 수 있습니다.')
+    const locked = costLocked(db, item)
+    if (locked) return locked
+    const created: FareItem = { ...input, fare_item_id, status: 'PENDING', reject_reason: null }
+    items.push(created)
+    return HttpResponse.json(created, { status: 201 })
+  })),
+  http.post('*/api/fare-items/:id/decide/', as('SHIPPER', ({ db, id, body }) => {
+    const item = db.assignments.find((assignment) => billOf(db, assignment).items.some((cost) => cost.fare_item_id === id))
+    const cost = item && billOf(db, item).items.find(({ fare_item_id }) => fare_item_id === id)
+    if (!item || !cost) return reject(404, 'FARE_ITEM_NOT_FOUND', '추가 비용을 찾을 수 없습니다.')
+    const { status, reject_reason = null } = body as FareItemDecide
+    if (cost.status === status) return HttpResponse.json(cost)
+    if (cost.status !== 'PENDING') return reject(409, 'ALREADY_DECIDED', '이미 처리한 비용입니다.')
+    const locked = costLocked(db, item)
+    if (locked) return locked
+    return HttpResponse.json(Object.assign(cost, { status, reject_reason }))
+  })),
+  http.post('*/api/assignments/:id/payments/', as('SHIPPER', ({ db, me, id, body }) => {
+    const item = mine(db, me).find(({ assignment_id }) => assignment_id === id)
+    if (!item) return reject(404, 'ASSIGNMENT_NOT_FOUND', '배차를 찾을 수 없습니다.')
+    const { payment_key, total_krw, card } = body as PaymentCreate
+    const { status, fare_items, shipper } = settlementOf(db, me, item)
+    if (status === null) return reject(409, 'NOT_COMPLETED', '하차를 완료한 뒤 결제할 수 있습니다.')
+    const payments = billOf(db, item).payments
+    const answer = (payment: Payment, approved: boolean) =>
+      Object.assign(payment, {
+        status: approved ? 'APPROVED' : 'DECLINED',
+        mock_transaction_id: `MOCK-${payment.payment_id}`,
+        failure_reason: approved ? null : '카드사에서 승인을 거절했습니다.',
+        responded_at: new Date().toISOString(),
+      })
+    const first = payments.find((payment) => payment.payment_key === payment_key)
+    if (first) return HttpResponse.json(first.status === 'REQUESTED' ? answer(first, true) : first)
+    if (status === 'COMPLETED') return reject(409, 'SETTLED', '이미 결제와 정산을 마쳤습니다.')
+    if (payments.some((payment) => payment.status === 'REQUESTED'))
+      return reject(409, 'PAYMENT_IN_PROGRESS', '앞선 결제의 결과를 확인하고 있습니다.')
+    if (fare_items.some((cost) => cost.status === 'PENDING'))
+      return reject(409, 'FARE_ITEM_PENDING', '승인 대기 중인 추가 비용을 먼저 처리하세요.')
+    if (shipper!.total_krw !== total_krw) return reject(409, 'AMOUNT_CHANGED', '금액이 바뀌었습니다. 다시 확인해 주세요.')
+    const created: Payment = {
+      payment_id: `pay-${payments.length + 1}`, payment_key, card, total_krw, status: 'REQUESTED',
+      mock_transaction_id: null, failure_reason: null, requested_at: new Date().toISOString(), responded_at: null,
+    }
+    payments.push(created)
+    if (card === 'NO_RESPONSE') return HttpResponse.json(created, { status: 202 })
+    return HttpResponse.json(answer(created, card === 'APPROVE'), { status: 201 })
   })),
 
   http.get('*/api/requests/', as('SHIPPER', ({ db }) => HttpResponse.json(db.requests.map((item) => withAssignment(db, item))))),

@@ -7,11 +7,11 @@ import { useLocationConsent } from '@/features/locationConsent'
 import { useLogout, useMe, useToggleCalling } from '@/features/session'
 import { OfflineBanner } from '@/shared/ui/OfflineBanner'
 
-// 정산은 화면이 생기면 추가한다.
 const MENU = [
   { to: '/driver/offers', name: '추천 콜' },
   { to: '/driver/calls', name: '콜 목록' },
   { to: '/driver/trip', name: '내 운송' },
+  { to: '/driver/settlement', name: '정산' },
   { to: '/driver/me', name: '내 정보' },
 ]
 
@@ -45,7 +45,7 @@ export function DriverLayout() {
       </header>
       <OfflineBanner {...connection} />
       <Outlet context={tracker} />
-      <nav aria-label="기사 메뉴" className="grid grid-cols-4 border-t border-road-line bg-white pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="기사 메뉴" className="grid grid-cols-5 border-t border-road-line bg-white pb-[env(safe-area-inset-bottom)]">
         {MENU.map(({ to, name }) => (
           <NavLink
             key={to}
