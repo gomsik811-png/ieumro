@@ -938,6 +938,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/routes/preview/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 입력한 주소의 거리와 연결할 거점
+         * @description 화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다.
+         */
+        post: operations["routes_preview_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/trips/{trip_id}/add-ons/": {
         parameters: {
             query?: never;
@@ -1026,6 +1046,57 @@ export interface components {
             /** @description 이 화물까지 실은 무게 */
             after_weight_kg: number;
         };
+        /** @description 배차된 기사와 화주가 보는 화물. 주소를 끝까지 보여 준다. */
+        AssignedOrder: {
+            request_id: string;
+            revision: number;
+            status: string;
+            dispatch_mode: string;
+            /** @description 화주가 주소를 입력했으면 이름, 주소, 좌표가 그 주소의 값이다 */
+            readonly origin: components["schemas"]["Hub"];
+            /** @description 상차지와 같다 */
+            readonly destination: components["schemas"]["Hub"];
+            /** @description 상차지나 하차지를 주소로 입력했는지 */
+            readonly by_address: boolean;
+            required_type: string;
+            /** @description 자세한 품명 */
+            cargo_category: string;
+            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
+            category_code: string | null;
+            weight_kg: number;
+            /** Format: decimal */
+            volume_m3: string | null;
+            /** Format: date-time */
+            preferred_at: string;
+            /** Format: date-time */
+            latest_at: string;
+            /**
+             * Format: date-time
+             * @description 지금 적용된 상차 시각
+             */
+            pickup_at: string;
+            /** Format: date-time */
+            delivery_deadline_at: string | null;
+            load_min: number;
+            drive_min: number;
+            unload_min: number;
+            /** @description 상차 + 주행 + 하차 */
+            total_min: number;
+            /** Format: double */
+            route_km: number | null;
+            fare_krw: number;
+            /**
+             * Format: double
+             * @description 운임 ÷ 거리. 소수 첫째 자리까지
+             */
+            fare_per_km: number | null;
+            allow_consolidation: boolean;
+            /**
+             * Format: date
+             * @description 지급 예정일. 화주가 정하지 않았으면 null
+             */
+            payment_due_on: string | null;
+        };
         Assignment: {
             assignment_id: string;
             /** @description PENDING_SIGN, SIGNED */
@@ -1066,7 +1137,7 @@ export interface components {
              */
             expected_unload_at: string;
             readonly proofs: components["schemas"]["Proof"][];
-            request: components["schemas"]["Order"];
+            request: components["schemas"]["AssignedOrder"];
         };
         Availability: {
             readonly availability_id: string;
@@ -1115,8 +1186,12 @@ export interface components {
             revision: number;
             status: string;
             dispatch_mode: string;
-            origin: components["schemas"]["Hub"];
-            destination: components["schemas"]["Hub"];
+            /** @description 화주가 주소를 입력했으면 이름, 주소, 좌표가 그 주소의 값이다 */
+            readonly origin: components["schemas"]["Hub"];
+            /** @description 상차지와 같다 */
+            readonly destination: components["schemas"]["Hub"];
+            /** @description 상차지나 하차지를 주소로 입력했는지 */
+            readonly by_address: boolean;
             required_type: string;
             /** @description 자세한 품명 */
             cargo_category: string;
@@ -1263,6 +1338,8 @@ export interface components {
             allow_consolidation: boolean;
             fare_krw: number;
             extra_cost_rule: string;
+            /** @description 수락할 때 등록되어 있던 받는 사람. 0026 전에 만든 계약서에는 없다 */
+            receiver_name?: string | null;
         };
         ContractVehicle: {
             plate_no: string | null;
@@ -1402,12 +1479,27 @@ export interface components {
             message: string;
             /** Format: double */
             route_km: number | null;
-            /** @description DEMO는 시연 구간 거리, PENDING은 경로 확인 대기 */
+            /** @description DEMO는 시연 구간 거리, KAKAO는 입력한 주소의 도로 거리, PENDING은 경로 확인 대기 */
             distance_source: string;
         };
+        /** @description 상차지와 하차지. 곳마다 거점을 고르거나 주소를 입력한다. 주소를 보내면 거점은 서버가 정한다. */
         FarePreviewInput: {
-            origin_hub_id: string;
-            destination_hub_id: string;
+            /** @description 거점을 고를 때만 보낸다 */
+            origin_hub_id?: string;
+            /** @description 거점을 고를 때만 보낸다 */
+            destination_hub_id?: string;
+            /** @description 상차지 주소. 위도, 경도와 함께 보낸다 */
+            origin_address?: string;
+            /** Format: decimal */
+            origin_lat?: string;
+            /** Format: decimal */
+            origin_lon?: string;
+            /** @description 하차지 주소. 위도, 경도와 함께 보낸다 */
+            destination_address?: string;
+            /** Format: decimal */
+            destination_lat?: string;
+            /** Format: decimal */
+            destination_lon?: string;
             required_type: components["schemas"]["VehicleTypeEnum"];
             weight_kg: number;
             category_code?: string | null;
@@ -1552,8 +1644,12 @@ export interface components {
             revision: number;
             status: string;
             dispatch_mode: string;
-            origin: components["schemas"]["Hub"];
-            destination: components["schemas"]["Hub"];
+            /** @description 화주가 주소를 입력했으면 이름, 주소, 좌표가 그 주소의 값이다 */
+            readonly origin: components["schemas"]["Hub"];
+            /** @description 상차지와 같다 */
+            readonly destination: components["schemas"]["Hub"];
+            /** @description 상차지나 하차지를 주소로 입력했는지 */
+            readonly by_address: boolean;
             required_type: string;
             /** @description 자세한 품명 */
             cargo_category: string;
@@ -1621,53 +1717,6 @@ export interface components {
             fuel_krw: number;
             toll_krw: number;
             other_krw: number;
-        };
-        /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
-        Order: {
-            request_id: string;
-            revision: number;
-            status: string;
-            dispatch_mode: string;
-            origin: components["schemas"]["Hub"];
-            destination: components["schemas"]["Hub"];
-            required_type: string;
-            /** @description 자세한 품명 */
-            cargo_category: string;
-            /** @description 화물 종류 코드. 고르지 않은 요청은 null */
-            category_code: string | null;
-            weight_kg: number;
-            /** Format: decimal */
-            volume_m3: string | null;
-            /** Format: date-time */
-            preferred_at: string;
-            /** Format: date-time */
-            latest_at: string;
-            /**
-             * Format: date-time
-             * @description 지금 적용된 상차 시각
-             */
-            pickup_at: string;
-            /** Format: date-time */
-            delivery_deadline_at: string | null;
-            load_min: number;
-            drive_min: number;
-            unload_min: number;
-            /** @description 상차 + 주행 + 하차 */
-            total_min: number;
-            /** Format: double */
-            route_km: number | null;
-            fare_krw: number;
-            /**
-             * Format: double
-             * @description 운임 ÷ 거리. 소수 첫째 자리까지
-             */
-            fare_per_km: number | null;
-            allow_consolidation: boolean;
-            /**
-             * Format: date
-             * @description 지급 예정일. 화주가 정하지 않았으면 null
-             */
-            payment_due_on: string | null;
         };
         Party: {
             name: string | null;
@@ -1769,6 +1818,25 @@ export interface components {
              */
             card: components["schemas"]["CardEnum"];
         };
+        /** @description 상차지와 하차지. 곳마다 거점을 고르거나 주소를 입력한다. 주소를 보내면 거점은 서버가 정한다. */
+        Places: {
+            /** @description 거점을 고를 때만 보낸다 */
+            origin_hub_id?: string;
+            /** @description 거점을 고를 때만 보낸다 */
+            destination_hub_id?: string;
+            /** @description 상차지 주소. 위도, 경도와 함께 보낸다 */
+            origin_address?: string;
+            /** Format: decimal */
+            origin_lat?: string;
+            /** Format: decimal */
+            origin_lon?: string;
+            /** @description 하차지 주소. 위도, 경도와 함께 보낸다 */
+            destination_address?: string;
+            /** Format: decimal */
+            destination_lat?: string;
+            /** Format: decimal */
+            destination_lon?: string;
+        };
         Position: {
             /** Format: double */
             lat: number;
@@ -1869,14 +1937,18 @@ export interface components {
             offer_id: string;
             response: string;
         };
-        /** @description RequestRevision 한 건. 화주의 요청, 기사의 콜, 배차가 함께 쓰는 모양이다. */
+        /** @description 배차된 기사와 화주가 보는 화물. 주소를 끝까지 보여 준다. */
         Request: {
             request_id: string;
             revision: number;
             status: string;
             dispatch_mode: string;
-            origin: components["schemas"]["Hub"];
-            destination: components["schemas"]["Hub"];
+            /** @description 화주가 주소를 입력했으면 이름, 주소, 좌표가 그 주소의 값이다 */
+            readonly origin: components["schemas"]["Hub"];
+            /** @description 상차지와 같다 */
+            readonly destination: components["schemas"]["Hub"];
+            /** @description 상차지나 하차지를 주소로 입력했는지 */
+            readonly by_address: boolean;
             required_type: string;
             /** @description 자세한 품명 */
             cargo_category: string;
@@ -1915,6 +1987,10 @@ export interface components {
              * @description 지급 예정일. 화주가 정하지 않았으면 null
              */
             payment_due_on: string | null;
+            /** @description 입력한 상차지 주소. 거점을 골랐으면 null */
+            origin_address: string | null;
+            /** @description 입력한 하차지 주소. 거점을 골랐으면 null */
+            destination_address: string | null;
             receiver_name: string | null;
             receiver_phone: string | null;
             /** @description 단일 품목의 입력값. 원본을 특정하지 못하면 null */
@@ -1928,9 +2004,24 @@ export interface components {
             /** @description 하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다 */
             settlement: components["schemas"]["RequestSettlement"] | null;
         };
+        /** @description 상차지와 하차지. 곳마다 거점을 고르거나 주소를 입력한다. 주소를 보내면 거점은 서버가 정한다. */
         RequestCreate: {
-            origin_hub_id: string;
-            destination_hub_id: string;
+            /** @description 거점을 고를 때만 보낸다 */
+            origin_hub_id?: string;
+            /** @description 거점을 고를 때만 보낸다 */
+            destination_hub_id?: string;
+            /** @description 상차지 주소. 위도, 경도와 함께 보낸다 */
+            origin_address?: string;
+            /** Format: decimal */
+            origin_lat?: string;
+            /** Format: decimal */
+            origin_lon?: string;
+            /** @description 하차지 주소. 위도, 경도와 함께 보낸다 */
+            destination_address?: string;
+            /** Format: decimal */
+            destination_lat?: string;
+            /** Format: decimal */
+            destination_lon?: string;
             required_type: components["schemas"]["VehicleTypeEnum"];
             /** @description 자세한 품명 */
             cargo_category: string;
@@ -2021,6 +2112,22 @@ export interface components {
          * @enum {string}
          */
         RoleEnum: "SHIPPER" | "DRIVER";
+        /** @description 입력한 두 곳의 거리와, 콜을 보낼 거점 */
+        RoutePreview: {
+            /** @description 노선 표지판에 쓸 짧은 이름 */
+            origin_area: string;
+            destination_area: string;
+            /** @description 연결할 거점. 가까운 거점이 없으면 null */
+            origin_hub: components["schemas"]["Hub"] | null;
+            destination_hub: components["schemas"]["Hub"] | null;
+            /** Format: double */
+            route_km: number;
+            drive_min: number;
+            /** @description 승용차·소형 화물차 기준 통행료. 거점만 골랐으면 null */
+            toll_krw: number | null;
+            /** @description 등록할 수 없는 이유. 등록할 수 있으면 null */
+            problem: string | null;
+        };
         Settlement: {
             /** @description PENDING, COMPLETED. 하차 전이면 null이고 금액은 예정액 */
             status: string | null;
@@ -4399,6 +4506,47 @@ export interface operations {
                 };
             };
             /** @description LOOKUP_UNAVAILABLE */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    routes_preview_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Places"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutePreview"];
+                };
+            };
+            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, ROUTE_NOT_FOUND */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description ROUTE_UNAVAILABLE */
             503: {
                 headers: {
                     [name: string]: unknown;

@@ -42,8 +42,8 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
   let requestId = ''
   await test.step('화주가 등록하면 한 건만 생기고 기사 콜 목록에 나타난다', async () => {
     await shipper.getByRole('link', { name: '새 화물 등록' }).click()
-    await shipper.getByLabel('상차지').selectOption('DJ')
-    await shipper.getByLabel('하차지').selectOption('HS')
+    await shipper.getByRole('combobox', { name: '상차지' }).selectOption('DJ')
+    await shipper.getByRole('combobox', { name: '하차지' }).selectOption('HS')
     // 1041의 상차일을 그대로 쓴다. 기사의 운행 정보가 시연일에만 있다.
     const day = await d3.evaluate(async () => {
       const { access } = JSON.parse(sessionStorage.getItem('ieumro.session')!) as { access: string }
@@ -60,7 +60,7 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await shipper.getByLabel('받는 사람 휴대폰').fill('010-0000-0000')
     await shipper.getByRole('button', { name: '콜 목록에 올리기' }).click()
     await expect(shipper.getByRole('alert')).toContainText('아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
-    await shipper.getByLabel('상차지').selectOption('YI')
+    await shipper.getByRole('combobox', { name: '상차지' }).selectOption('YI')
     await shipper.getByRole('button', { name: '콜 목록에 올리기' }).dblclick()
     await expect(shipper.getByRole('heading', { name: '기사가 수락하기를 기다리고 있습니다' })).toBeVisible()
     requestId = shipper.url().split('/').at(-1)!

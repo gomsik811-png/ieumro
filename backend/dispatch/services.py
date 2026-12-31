@@ -10,7 +10,7 @@ from django.db.models import F
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from . import eligibility
+from . import eligibility, places
 from .errors import Conflict
 from .lanes import LANES, PATHS
 from .models import (
@@ -86,8 +86,9 @@ def current_revision(request):
 
 
 @transaction.atomic
-def create_request(shipper, data):
+def create_request(shipper, data, route=None):
     """(요청, 새로 만들었는지)를 돌려준다. data의 cargo는 화물의 종류, 수량, 크기다.
+    route는 입력한 주소 사이의 도로 경로이고, 거점만 골랐으면 정해 둔 구간 거리를 쓴다.
 
     submission_id가 같으면 처음 만든 요청을 돌려준다. DB의 고유 제약은 요청 하나 안에서만
     걸려 있으므로, 화주 행을 잠가 같은 화주의 등록을 차례로 처리한다.
@@ -99,7 +100,7 @@ def create_request(shipper, data):
         ).first()
         if first is not None:
             return first, False
-    lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
+    lane = route[:2] if route else LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
     route_km, drive_min = lane
@@ -118,7 +119,7 @@ def create_request(shipper, data):
         selected_pickup_at=data["preferred_at"],
         route_km=route_km,
         drive_min=drive_min,
-        time_source="DEMO",
+        time_source="KAKAO" if route else "DEMO",
         **data,
     )
     CargoItem.objects.create(
@@ -501,19 +502,20 @@ def distance_km(lat1, lon1, lat2, lon2):
     return 2 * 6371 * math.asin(min(1, math.sqrt(h)))
 
 
-def loading_gap_km(assignment, status, origin):
+def loading_gap_km(assignment, status, lat, lon):
     """상차 완료를 누른 곳에서 상차지까지의 직선거리. 막는 조건이 아니라 화주에게 보여 줄 값이다."""
-    if status not in ("LOADED", "IN_TRANSIT") or origin.lat is None or origin.lon is None:
+    if status not in ("LOADED", "IN_TRANSIT") or lat is None or lon is None:
         return None
     event = assignment.events.filter(event_type="LOADED", lat__isnull=False).first()
     if event is None or location_consent(assignment.driver_id) is None:
         return None
-    return round(distance_km(event.lat, event.lon, origin.lat, origin.lon), 1)
+    return round(distance_km(event.lat, event.lon, lat, lon), 1)
 
 
 def tracking(assignment, status, revision):
     """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
     lane = (revision.origin_hub_id, revision.destination_hub_id)
+    by_address = revision.origin_address or revision.destination_address
     position, sharing = None, location_consent(assignment.driver_id) is not None
     if status == "IN_TRANSIT":
         found = assignment.events.filter(event_type="LOCATION")
@@ -522,10 +524,10 @@ def tracking(assignment, status, revision):
         position = found.order_by("-occurred_at", "-event_id").first()
     return {
         "status": status,
-        "path": PATHS.get(lane, []),
+        "path": places.path_of(revision) if by_address else PATHS.get(lane, []),
         "position": position,
         "sharing": sharing or position is not None,
-        "loading_gap_km": loading_gap_km(assignment, status, revision.origin_hub),
+        "loading_gap_km": loading_gap_km(assignment, status, *places.point(revision, "origin")),
     }
 
 

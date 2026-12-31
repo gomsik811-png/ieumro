@@ -4,19 +4,20 @@ import { useMutation } from '@tanstack/react-query'
 import { previewSlots } from '@/features/recommendation'
 import { SlotRows } from './SlotPanel'
 import { useConnection } from '@/features/connection'
+import { useRoutePreview, type Place } from '@/features/places'
 import { useCargoCategories, useCreateRequest, useHubs } from '@/features/requests'
 import { serverNow } from '@/shared/api/clock'
 import { ApiError } from '@/shared/api/error'
-import type { CargoCategory, Hub, RequestCreate, ShipperRequest } from '@/shared/api/types'
-import { fromLocalInput, MOBILE, newId, phone, toLocalInput } from '@/shared/state/format'
+import type { CargoCategory, Hub, PlacesInput, RequestCreate, ShipperRequest } from '@/shared/api/types'
+import { duration, fromLocalInput, MOBILE, newId, phone, toLocalInput, won } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { Input, NativeSelect } from '@/shared/ui/base/input'
 import { CargoFare } from '@/shared/ui/CargoFare'
 import { Field } from '@/shared/ui/Field'
-import { HubSelect } from '@/shared/ui/HubSelect'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { TwoColumns } from './Frame'
+import { PlaceField } from './PlaceField'
 import { FareField } from './FareField'
 
 /** SH02 화물 등록 */
@@ -40,7 +41,7 @@ type Form = Record<
   | 'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'kind' | 'item' | 'weight' | 'fare' | 'load' | 'unload' | 'volume'
   | 'deadline' | 'mode' | 'receiver' | 'receiverPhone' | 'sizeMode' | 'length' | 'width' | 'height' | 'quantity',
   string
-> & { consolidation: boolean; isCopy: boolean }
+> & { consolidation: boolean; isCopy: boolean; originPlace: Place | null; destinationPlace: Place | null }
 
 /** 총부피만으로는 원래 치수를 입력했는지 알 수 없다. 불명확한 요청은 화주가 다시 선택한다. */
 function initialSizeMode(copy?: Copy) {
@@ -52,6 +53,21 @@ function initialSizeMode(copy?: Copy) {
   return sides.every((side) => Number(side) > 0) ? 'DIMENSIONS' : ''
 }
 
+const placeOf = (address: string | null | undefined, hub: Hub | undefined): Place | null =>
+  address && hub?.lat && hub.lon ? { address, lat: hub.lat, lon: hub.lon } : null
+
+/** 곳마다 고른 거점이나 입력한 주소. 아직 고르지 않은 곳이 있으면 거점이 빈 글자다. */
+function placesOf({ origin, destination, originPlace, destinationPlace }: Form): PlacesInput {
+  return {
+    ...(originPlace
+      ? { origin_address: originPlace.address, origin_lat: originPlace.lat, origin_lon: originPlace.lon }
+      : { origin_hub_id: origin }),
+    ...(destinationPlace
+      ? { destination_address: destinationPlace.address, destination_lat: destinationPlace.lat, destination_lon: destinationPlace.lon }
+      : { destination_hub_id: destination }),
+  }
+}
+
 function initial(copy?: Copy): Form {
   const tomorrow = `${toLocalInput(new Date(serverNow().getTime() + 86_400_000)).slice(0, 10)}T09:00`
   const time = (iso: string) => (new Date(iso) > serverNow() ? toLocalInput(new Date(iso)) : tomorrow)
@@ -61,6 +77,8 @@ function initial(copy?: Copy): Form {
     isCopy: Boolean(copy),
     origin: copy?.origin.hub_id ?? '',
     destination: copy?.destination.hub_id ?? '',
+    originPlace: placeOf(copy?.origin_address, copy?.origin),
+    destinationPlace: placeOf(copy?.destination_address, copy?.destination),
     preferred: copy ? time(copy.preferred_at) : tomorrow,
     latest: copy ? time(copy.latest_at) : tomorrow,
     type: copy?.required_type ?? 'DRY',
@@ -88,8 +106,7 @@ function initial(copy?: Copy): Form {
 function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 'submission_id'> {
   const kind = categories.find((category) => category.code === form.kind)
   return {
-    origin_hub_id: form.origin,
-    destination_hub_id: form.destination,
+    ...placesOf(form),
     preferred_at: fromLocalInput(form.preferred),
     latest_at: fromLocalInput(form.latest),
     required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
@@ -122,7 +139,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
   const sent = useRef<{ id: string; body: string } | null>(null)
   const failure = create.error instanceof ApiError ? create.error : null
 
-  const field = (name: Exclude<keyof Form, 'consolidation' | 'isCopy'>) => ({
+  const field = (name: Exclude<keyof Form, 'consolidation' | 'isCopy' | 'originPlace' | 'destinationPlace'>) => ({
     value: form[name],
     onChange: (event: { target: { value: string } }) =>
       setForm((before) => {
@@ -146,9 +163,17 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
     create.mutate({ ...body, submission_id: sent.current.id })
   }
 
-  const hub = (id: string) => hubs.find((item) => item.hub_id === id)
-  const origin = hub(form.origin)
-  const destination = hub(form.destination)
+  const byAddress = Boolean(form.originPlace || form.destinationPlace)
+  const bothPlaces = Boolean((form.originPlace || form.origin) && (form.destinationPlace || form.destination))
+  const route = useRoutePreview(byAddress && bothPlaces ? placesOf(form) : null)
+  const setPlace = (name: 'originPlace' | 'destinationPlace') => (place: Place | null) =>
+    // 혼적은 거점을 기준으로 계산해서 주소로 등록하는 화물에는 아직 쓸 수 없다.
+    setForm((before) => ({ ...before, [name]: place, consolidation: place ? false : before.consolidation }))
+  // 서버의 rough()처럼 배차 전 기사에게 보이는 만큼만 보여 준다.
+  const sign = (id: string, place: Place | null, area?: string): Hub | undefined =>
+    place ? { hub_id: '', name: place.address.split(' ').slice(0, 3).join(' '), address: place.address, area: area ?? '확인 중' } : hubs.find((item) => item.hub_id === id)
+  const origin = sign(form.origin, form.originPlace, route.data?.origin_area)
+  const destination = sign(form.destination, form.destinationPlace, route.data?.destination_area)
 
   return (
     <TwoColumns
@@ -157,7 +182,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           <h2 className="mb-2 text-[17px] font-bold">기사에게 이렇게 보입니다</h2>
           {origin && destination ? (
             <div className="grid gap-3 rounded-2xl bg-white p-2 ring-1 ring-road-line">
-              <RouteSign order={{ origin, destination, route_km: null }} />
+              <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} />
               <div className="px-2 pb-1.5">
                 <CargoFare
                   order={{
@@ -173,18 +198,46 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           ) : (
             <p className="text-[15px] text-sub">상차지와 하차지를 고르면 콜 카드를 미리 볼 수 있습니다.</p>
           )}
-          <p className="mt-3 text-sm text-sub">거리와 시간은 등록하면 서버가 채웁니다.</p>
+          <p className="mt-3 text-sm text-sub">
+            {byAddress ? '배차되기 전에는 기사에게 동네까지만 보이고, 배차되면 전체 주소가 보입니다.' : '거리와 시간은 등록하면 서버가 채웁니다.'}
+          </p>
         </section>
       }
     >
       <h1 className="text-2xl font-bold tracking-tight">새 화물 등록</h1>
       <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-5 sm:grid-cols-2 lg:p-5.5">
-        <Field label="상차지" error={errorOf('origin_hub_id')}>
-          <HubSelect hubs={hubs} except={form.destination} {...field('origin')} />
-        </Field>
-        <Field label="하차지" error={errorOf('destination_hub_id')}>
-          <HubSelect hubs={hubs} except={form.origin} {...field('destination')} />
-        </Field>
+        <PlaceField
+          label="상차지" hubs={hubs} except={form.destinationPlace ? '' : form.destination} hub={form.origin} place={form.originPlace}
+          onHub={(origin) => setForm((before) => ({ ...before, origin }))} onPlace={setPlace('originPlace')}
+          error={errorOf('origin_hub_id') ?? errorOf('origin_address')}
+        />
+        <PlaceField
+          label="하차지" hubs={hubs} except={form.originPlace ? '' : form.origin} hub={form.destination} place={form.destinationPlace}
+          onHub={(destination) => setForm((before) => ({ ...before, destination }))} onPlace={setPlace('destinationPlace')}
+          error={errorOf('destination_hub_id') ?? errorOf('destination_address')}
+        />
+        {byAddress && bothPlaces && (
+          <div aria-live="polite" className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] sm:col-span-2">
+            {route.data ? (
+              <>
+                <p className="font-semibold">
+                  도로 거리 {route.data.route_km.toLocaleString('ko-KR')}km, 약 {duration(route.data.drive_min)}
+                  {route.data.toll_krw !== null && `, 통행료 ${won(route.data.toll_krw)}`}
+                </p>
+                {route.data.problem
+                  ? <p role="alert" className="mt-1 font-medium text-brake">{route.data.problem} 예상 운임은 확인할 수 있습니다.</p>
+                  : <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
+              </>
+            ) : route.isError ? (
+              <p role="alert" className="flex flex-wrap items-center gap-2 text-brake">
+                {route.error.message}
+                <Button variant="outline" size="sm" onClick={() => void route.refetch()}>다시 확인</Button>
+              </p>
+            ) : (
+              <p className="text-sub">도로 거리를 확인하는 중</p>
+            )}
+          </div>
+        )}
         <Field label="희망 상차 시각" error={errorOf('preferred_at')}>
           <Input type="datetime-local" required min={toLocalInput(serverNow())} {...field('preferred')} />
         </Field>
@@ -211,8 +264,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         </div>
         <FareField
           conditions={{
-            origin_hub_id: form.origin,
-            destination_hub_id: form.destination,
+            ...placesOf(form),
             required_type: form.type === 'COLD' ? 'COLD' : 'DRY',
             weight_kg: Number(form.weight),
             ...(form.kind && { category_code: form.kind }),
@@ -234,6 +286,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             type="checkbox"
             className="mt-0.5 size-5.5 accent-sign"
             checked={form.consolidation}
+            disabled={byAddress}
             onChange={(event) => {
               const consolidation = event.target.checked
               setForm((before) => ({
@@ -244,7 +297,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           />
           <span>
             다른 화물과 함께 실어도 됩니다
-            <span className="block text-sm font-normal text-sub">선택하지 않으면 혼적하지 않습니다.</span>
+            <span className="block text-sm font-normal text-sub">{byAddress ? '주소로 등록하는 화물은 아직 혼적할 수 없습니다.' : '선택하지 않으면 혼적하지 않습니다.'}</span>
           </span>
         </label>
         <Field label="화물 크기 입력" hint={form.sizeMode ? undefined : {
@@ -311,7 +364,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             {create.error.message}
           </p>
         )}
-        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online}>
+        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || Boolean(byAddress && route.data?.problem)}>
           {create.isPending ? '등록하는 중' : form.mode === 'AUTO' ? '자동 추천 요청 등록' : '콜 목록에 올리기'}
         </Button>
       </form>

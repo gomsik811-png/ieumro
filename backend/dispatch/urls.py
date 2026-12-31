@@ -3,6 +3,7 @@ from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer, TokenRefreshSerializer
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
+from . import address_popup
 from . import views as v
 
 login = extend_schema_view(
@@ -29,6 +30,8 @@ urlpatterns = [
     path("me/", v.MeView.as_view()),
     path("hubs/", v.HubListView.as_view()),
     path("hubs/path/", v.HubPathView.as_view()),
+    path("address/chosen/", address_popup.chosen),
+    path("routes/preview/", v.RoutePreviewView.as_view()),
     path("cargo-categories/", v.CargoCategoryListView.as_view()),
     path("requests/", v.RequestListView.as_view()),
     path("requests/fare/compare/", v.FareCompareView.as_view()),

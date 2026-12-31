@@ -11,6 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.crypto import constant_time_compare, salted_hmac
 
+from . import places
 from .errors import Conflict
 from .models import (
     Assignment,
@@ -77,13 +78,13 @@ def _send(assignment, request, now):
     order = RequestRevision.objects.select_related("origin_hub", "destination_hub").get(
         request=request, revision=assignment.request_revision
     )
-    places = " → ".join(hub.area or hub.name for hub in (order.origin_hub, order.destination_hub))
+    route = " → ".join(places.area(order, side) for side in places.SIDES)
     DemoMessage.objects.create(
         message_id=new_id("message"),
         request=request,
         to_phone=request.receiver_phone,
         body=(
-            f"[이음로] {places} {VEHICLE[order.required_type]} {order.cargo_category} {order.weight_kg:,}kg이 도착했습니다.\n"
+            f"[이음로] {route} {VEHICLE[order.required_type]} {order.cargo_category} {order.weight_kg:,}kg이 도착했습니다.\n"
             f"화물을 확인한 뒤 기사에게 인수 번호 {code[:3]} {code[3:]}을 알려 주세요.\n"
             "문제가 있으면 번호를 알려 주지 말고 화주에게 연락해 주세요."
         ),

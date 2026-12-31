@@ -18,11 +18,11 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import add_ons, eligibility, fare_items, offers, payments, proofs, receipts, recommend, services
+from . import add_ons, eligibility, fare_items, offers, payments, places, proofs, receipts, recommend, services
 from . import model_fares
 from . import serializers as s
 from .errors import Conflict
-from .lanes import PATHS
+from .lanes import LANES, PATHS
 from .models import (
     Assignment,
     Availability,
@@ -153,6 +153,20 @@ def check_hubs(data):
         raise Conflict("INVALID_HUB", "상차지와 하차지를 확인해 주세요.", status=400)
 
 
+def check_places(data, *, served=True):
+    """주소를 가까운 거점에 연결하고 도로 경로를 구한다. 거점만 골랐으면 경로는 None이다.
+
+    served가 False면 연결할 거점이 없어도 거리는 구한다. 운임은 어디든 확인할 수 있다.
+    """
+    if not places.has_address(data):
+        check_hubs(data)
+        return None
+    places.fill_hubs(data)
+    if served and (error := places.problem(data)):
+        raise error
+    return places.route_of(data)
+
+
 class SignupView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -268,6 +282,41 @@ class HubPathView(APIView):
         return Response(s.HubPathSerializer({"path": PATHS.get(lane, [])}).data)
 
 
+class RoutePreviewView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["거점"],
+        summary="입력한 주소의 거리와 연결할 거점",
+        description=(
+            "화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다."
+        ),
+        request=s.PlacesSerializer,
+        responses={
+            200: s.RoutePreviewSerializer,
+            **errors({
+                400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, ROUTE_NOT_FOUND",
+                503: "ROUTE_UNAVAILABLE",
+            }),
+        },
+    )
+    def post(self, request):
+        data = parse(s.PlacesSerializer, request)
+        route = check_places(data, served=False)
+        lane = route or LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
+        if lane is None:
+            raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
+        hubs = Hub.objects.in_bulk([data[f"{side}_hub_id"] for side in places.SIDES if data[f"{side}_hub_id"]])
+        problem = places.problem(data)
+        body = {"route_km": lane[0], "drive_min": lane[1], "toll_krw": route and route.toll_krw,
+                "problem": problem and problem.payload["message"]}
+        for side in places.SIDES:
+            address, hub = data.get(f"{side}_address"), hubs.get(data[f"{side}_hub_id"])
+            body[f"{side}_hub"] = hub
+            body[f"{side}_area"] = places.city(address) if address else hub.area or hub.name
+        return Response(s.RoutePreviewSerializer(body).data)
+
+
 class CargoCategoryListView(APIView):
     @extend_schema(tags=["화물 종류"], summary="화물 종류 목록", responses=s.CargoCategorySerializer(many=True))
     def get(self, request):
@@ -298,8 +347,7 @@ class RequestListView(APIView):
     )
     def post(self, request):
         data = parse(s.RequestCreateSerializer, request)
-        check_hubs(data)
-        row, created = services.create_request(request.member, data)
+        row, created = services.create_request(request.member, data, check_places(data))
         if row.status == "OPEN" and data["dispatch_mode"] == "AUTO":
             offers.find_after_signup(row, request.member)
         return Response(one_request(request, row.request_id), status=201 if created else 200)
@@ -1264,8 +1312,8 @@ class FarePreviewView(APIView):
                    responses={200: s.FarePreviewSerializer, **errors({400: "INVALID_INPUT, INVALID_HUB"})})
     def post(self, request):
         data = parse(s.FarePreviewInputSerializer, request)
-        check_hubs(data)
-        return Response(s.FarePreviewSerializer(model_fares.preview(data)).data)
+        route = check_places(data, served=False)
+        return Response(s.FarePreviewSerializer(model_fares.preview(data, route)).data)
 
 
 class FareCompareView(APIView):
@@ -1279,8 +1327,8 @@ class FareCompareView(APIView):
                    })})
     def post(self, request):
         data = parse(s.FareCompareInputSerializer, request)
-        check_hubs(data["request"])
-        return Response(s.FareCompareSerializer(recommend.compare_fares(data)).data)
+        route = check_places(data["request"])
+        return Response(s.FareCompareSerializer(recommend.compare_fares(data, route)).data)
 
 
 class RequestSlotsPreviewView(APIView):
@@ -1296,5 +1344,5 @@ class RequestSlotsPreviewView(APIView):
         })
     def post(self, request):
         data = parse(s.RequestCreateSerializer, request)
-        check_hubs(data)
-        return Response(s.UnregisteredSlotsSerializer(recommend.preview_unregistered(data)).data)
+        route = check_places(data)
+        return Response(s.UnregisteredSlotsSerializer(recommend.preview_unregistered(data, route)).data)

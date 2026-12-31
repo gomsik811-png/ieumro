@@ -64,6 +64,7 @@
 | --- | --- | --- |
 | GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
 | GET | `/api/hubs/path/?origin_hub_id=…&destination_hub_id=…` | 두 거점 사이의 도로 경로 `path`([[위도, 경도], …]). 준비하지 않은 구간이면 빈 목록 |
+| POST | `/api/routes/preview/` | 화주가 입력한 주소의 도로 거리, 시간, 통행료와 연결할 거점. 아래 "주소로 등록" |
 | GET | `/api/cargo-categories/` | 고를 수 있는 화물 종류 목록(기사도 사용) |
 | GET | `/api/requests/` | 내 요청 목록 |
 | POST | `/api/requests/` | 화물 등록 |
@@ -522,6 +523,42 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 | 400 | `FILE_TOO_LARGE` | 10MB나 6,000만 화소를 넘음 |
 | 409 | `NOT_ARRIVED` | 아직 하차지에 도착하지 않음 |
 | 409 | `TOO_MANY_PROOFS` | 이미 10장을 올림 |
+
+### 주소로 등록
+
+상차지와 하차지는 곳마다 **거점(`origin_hub_id`)이나 주소(`origin_address`, `origin_lat`, `origin_lon`) 중 하나**를 보냅니다. 하차지는 `destination_`으로 시작합니다. 화물 등록, 등록 전 후보 수, 운임 조회, 운임 비교, `routes/preview/`가 모두 같은 모양을 받습니다.
+
+- 도로 거리와 시간은 서버가 **카카오 길찾기**로 구합니다. 같은 구간은 6시간 동안 다시 묻지 않습니다. 거점만 고르면 지금처럼 정해 둔 구간 거리를 씁니다.
+- 매칭은 주소에서 **20km 안의 가장 가까운 거점**으로 합니다. 거점은 서버가 정하며 화면이 함께 보낸 값은 쓰지 않습니다.
+- 상차지까지의 거리와 이동 시간은 거점 기준입니다. 주소가 거점에서 떨어진 만큼(최대 20km) 실제와 다를 수 있습니다.
+- 주소를 입력한 화물은 아직 혼적할 수 없습니다(`allow_consolidation`이 `true`면 400).
+- 주소로 등록한 요청은 `origin`과 `destination`의 `name`, `address`, `area`, `lat`, `lon`이 그 주소의 값이고 `by_address`가 `true`입니다. **콜과 추천 콜에는 동네까지만, 좌표는 소수 둘째 자리까지만** 나갑니다. 배차된 기사와 화주에게는 전체 주소가 나갑니다.
+- 계약서의 상·하차지에도 입력한 주소가 들어갑니다. 받는 사람의 이름(`receiver_name`)도 들어가고 연락처는 넣지 않습니다.
+
+`POST /api/routes/preview/`의 응답입니다. 가까운 거점이 없어도 거리는 알려 주며, 이때 `problem`에 등록할 수 없는 이유가 옵니다.
+
+```json
+{
+  "origin_area": "용인", "destination_area": "화성",
+  "origin_hub": {"hub_id": "YI", "area": "용인"}, "destination_hub": {"hub_id": "HS", "area": "화성"},
+  "route_km": 60.1, "drive_min": 58, "toll_krw": 5800, "problem": null
+}
+```
+
+| 응답 | `code` | 뜻 |
+| --- | --- | --- |
+| 400 | `PLACE_NOT_SERVED` | 20km 안에 거점이 없음 (등록, 후보 수, 운임 비교) |
+| 400 | `SAME_HUB` | 두 곳이 같은 거점에 속함 |
+| 400 | `ROUTE_NOT_FOUND` | 두 곳을 잇는 도로가 없음 |
+| 503 | `ROUTE_UNAVAILABLE` | 카카오가 답하지 않거나 `KAKAO_REST_KEY`가 없음 |
+
+주소는 도로명주소 **팝업 API**로 고릅니다. 팝업은 고른 주소를 `POST /api/address/chosen/`으로 보내고, 그 페이지가 등록 화면에 알린 뒤 닫힙니다. 좌표는 화면이 카카오맵 SDK로 구합니다.
+
+| 키 | 넣는 곳 | 쓰는 일 |
+| --- | --- | --- |
+| `KAKAO_REST_KEY` | `backend/.env` | 도로 거리와 시간 |
+| `VITE_KAKAO_MAP_KEY` | `frontend/.env` | 지도, 주소의 좌표 |
+| `VITE_JUSO_POPUP_KEY` | `frontend/.env` | 도로명주소 팝업. 없으면 "주소 찾기"가 나오지 않고 거점만 고름 |
 
 ### 인수 번호 확인 (이슈 72)
 

@@ -238,11 +238,11 @@ def preview_slots(request_id, shipper):
     return _read_preview(lambda: _preview(request_id, shipper))
 
 
-def _draft_revision(data):
+def _draft_revision(data, route=None):
     """A33: 임시 입력 객체는 DB에 저장하지 않는다. 실제 등록 때 새로 계산한다."""
     if data["dispatch_mode"] != "AUTO":
         raise Conflict("NOT_AUTO", "자동 추천만 미리 볼 수 있습니다.", status=400)
-    lane = LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
+    lane = route[:2] if route else LANES.get((data["origin_hub_id"], data["destination_hub_id"]))
     if lane is None:
         raise Conflict("LANE_NOT_SUPPORTED", "아직 거리와 주행 시간이 등록되지 않은 구간입니다.", status=400)
     cargo = data.get("cargo", {})
@@ -254,18 +254,18 @@ def _draft_revision(data):
     return revision, cargo
 
 
-def preview_unregistered(data):
-    result = _read_preview(lambda: _compare(*_draft_revision(data)))
+def preview_unregistered(data, route=None):
+    result = _read_preview(lambda: _compare(*_draft_revision(data, route)))
     return {k: v for k, v in result.items() if k not in ("request_id", "revision")}
 
 
-def compare_fares(data):
+def compare_fares(data, route=None):
     """거리·운행·근무·안전 조건은 한 번만 읽고 독립된 복사본에서 운임만 바꾼다."""
     def evaluate():
-        quote = model_fares.preview(data["quote"])
+        quote = model_fares.preview(data["quote"], route)
         if quote["status"] == "ROUTE_PENDING":
             raise Conflict("LANE_NOT_SUPPORTED", quote["message"], status=400)
-        draft, cargo = _draft_revision(data["request"])
+        draft, cargo = _draft_revision(data["request"], route)
         now = db_now()
         baseline = _slot_results(draft, now, driver_ranking=None, draft_cargo=cargo)
         scenarios = []
