@@ -19,11 +19,20 @@ export class ApiError extends Error {
   }
 }
 
+// 실제 Django는 외부 도로·후보 조회 또는 결제 미연결을 명시적으로 거절한다.
+// 이 응답은 연결 실패가 아니다. 등록·결제 결과를 알 수 없는 프록시 오류와 구분한다.
+export function isKnownUnavailableReply(status: number, body: unknown): boolean {
+  return status === 503 && isErrorBody(body) && typeof body.message === 'string' &&
+    ['ROUTE_UNAVAILABLE', 'LOOKUP_UNAVAILABLE', 'PAYMENT_UNAVAILABLE'].includes(body.code)
+}
+
 export const isNoReply = (error: unknown) =>
-  error instanceof ApiError && (error.status === 0 || (error.status >= 502 && error.status <= 504))
+  error instanceof ApiError && (error.status === 0 ||
+    (error.status >= 502 && error.status <= 504 && !isKnownUnavailableReply(error.status, error)))
 
 const isErrorBody = (body: unknown): body is ErrorBody =>
-  typeof body === 'object' && body !== null && 'code' in body && 'message' in body
+  typeof body === 'object' && body !== null && 'code' in body && typeof body.code === 'string' &&
+  'message' in body && typeof body.message === 'string'
 
 /** 성공하면 본문을 돌려주고, 거절과 응답 없음은 ApiError로 던진다. */
 export async function call<T>(request: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
