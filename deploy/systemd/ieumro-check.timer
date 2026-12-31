@@ -1,0 +1,11 @@
+# /etc/systemd/system/ieumro-check.timer
+# 따로 enable하지 않고 ieumro-web을 켜고 끈다. 업데이트하느라 서비스를 멈춘 동안에는 점검하지 않는다.
+[Unit]
+Description=Check Ieumro offer worker every minute
+PartOf=ieumro-web.service
+
+[Timer]
+# 켠 직후에는 작업자가 아직 일을 마치지 않았으므로 1분 뒤에 처음 본다.
+OnActiveSec=60
+OnUnitActiveSec=60
+AccuracySec=5

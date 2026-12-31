@@ -99,6 +99,11 @@ LOGGING = {
 # 인수증 사진. 웹 서버가 직접 내보내지 않고 권한을 확인하는 API로만 보여 준다.
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 
+# 콜 작업자가 마지막 성공 시각과 연속 실패 횟수를 적는 파일. check_offers가 읽는다.
+OFFER_WORKER_STATE = env("OFFER_WORKER_STATE", default=str(BASE_DIR / ".offer-worker.json"))
+# 콜 작업자에 문제가 생기면 알릴 Discord 웹훅 주소. 비어 있으면 알리지 않는다. 아는 사람은 누구나 글을 쓸 수 있는 비밀값이다.
+ALERT_WEBHOOK_URL = env("ALERT_WEBHOOK_URL", default="")
+
 DATA_MODE = env("DATA_MODE")
 # 합성 응답으로 학습한 순위는 시연에서만 허용한다. 변경 시 서버와 콜 작업자를 함께 재시작한다.
 DRIVER_MODEL_ENABLED = env.bool("DRIVER_MODEL_ENABLED", default=True)

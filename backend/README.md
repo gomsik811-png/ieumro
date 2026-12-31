@@ -57,6 +57,12 @@ cp .env.example .env
 .venv/bin/python manage.py run_offers
 ```
 
+작업자가 제때 일하는지는 `check_offers`로 봅니다. 마지막 성공 시각, 연속 실패 횟수, 만료됐는데 열려 있는 콜 수가 나오고, 문제가 있으면 종료 코드가 1입니다.
+
+```sh
+.venv/bin/python manage.py check_offers
+```
+
 시험은 `test_`로 시작하는 별도 DB에서 실행하므로 개발용 데이터를 바꾸지 않습니다.
 
 ## 시연 계정
