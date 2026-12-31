@@ -9,6 +9,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.db.models import Q
 
+from model.cargo_vehicle import vehicle_type_matches
 from model.initial_load import load_reasons
 
 from .models import Availability, CargoItem, Trip
@@ -73,12 +74,23 @@ def cargo_sizes(revisions):
     return sizes
 
 
+def cargo_category_codes(revisions):
+    """현재 요청 차수의 품목 코드. 자유 입력 품명이나 첫 품목만 사용하지 않는다."""
+    wanted = {(r.request_id, r.revision) for r in revisions}
+    codes = {}
+    rows = CargoItem.objects.filter(request_id__in={rid for rid, _ in wanted}).order_by("cargo_item_id")
+    for rid, rev, code in rows.values_list("request_id", "revision", "category_id"):
+        if (rid, rev) in wanted:
+            codes.setdefault((rid, rev), []).append(code)
+    return codes
+
+
 def bay_size(vehicle):
     size = (vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m)
     return None if None in size else size
 
 
-def check(revision, driver, now, sizes, availabilities=None, trips=None):
+def check(revision, driver, now, sizes, availabilities=None, trips=None, *, categories=None):
     """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다.
 
     받을 수 없으면 기사가 실제로 고칠 이유를 알려 준다. 끝난 일정은 비교하지 않고,
@@ -90,7 +102,11 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None):
     if trips is None:
         trips = reserved_trips(driver)
     cargo = sizes.get((revision.request_id, revision.revision), [])
-    results = [_check_one(revision, driver, a, now, trips, cargo) for a in availabilities if a.available_to > now]
+    if categories is None:
+        categories = cargo_category_codes([revision])
+    codes = categories.get((revision.request_id, revision.revision), [])
+    results = [_check_one(revision, driver, a, now, trips, cargo, codes)
+               for a in availabilities if a.available_to > now]
     if not results:
         return Result(None, ["MISSING_DATA"])
     far = float("inf")
@@ -108,7 +124,7 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None):
     )
 
 
-def _check_one(revision, driver, a, now, trips, cargo):
+def _check_one(revision, driver, a, now, trips, cargo, codes=()):
     reasons = []
     vehicle = a.vehicle
     pickup = revision.selected_pickup_at
@@ -120,7 +136,7 @@ def _check_one(revision, driver, a, now, trips, cargo):
         reasons.append("OFF_DUTY")
     if (a.origin_hub_id, a.destination_hub_id) != (revision.origin_hub_id, revision.destination_hub_id):
         reasons.append("ROUTE")
-    if vehicle.vehicle_type != revision.required_type:
+    if not vehicle_type_matches(revision.required_type, codes, vehicle_type=vehicle.vehicle_type):
         reasons.append("TYPE")
     reasons.extend(load_reasons(
         weight_kg=revision.weight_kg, volume_m3=revision.volume_m3, cargo_sizes_m=cargo,

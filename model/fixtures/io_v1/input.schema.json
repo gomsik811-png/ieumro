@@ -305,6 +305,21 @@
           "title": "Cargo Sizes M",
           "type": "array"
         },
+        "cargo_category_codes": {
+          "items": {
+            "anyOf": [
+              {
+                "pattern": "^[^\\s\\x00-\\x1f\\x7f]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": "Cargo Category Codes",
+          "type": "array"
+        },
         "preferred_at": {
           "format": "date-time",
           "title": "Preferred At",

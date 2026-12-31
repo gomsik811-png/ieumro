@@ -288,3 +288,17 @@ it('받는 사람의 휴대폰 번호가 아니면 보내지 않는다', async (
   expect(called).toBe(false)
   expect(phone.validity.patternMismatch).toBe(true)
 })
+
+
+it('냉장 식품과 일반 차종의 불일치를 안내하고 서버의 등록 차단 사유를 표시한다', async () => {
+  await fill()
+  const explanation = '냉장 식품은 냉장 차량을 선택해 주세요.'
+  await userEvent.selectOptions(screen.getByLabelText('화물 종류'), 'CHILLED_FOOD')
+  expect(screen.getByLabelText('차종').getAttribute('aria-describedby')).toBe('chilled-cargo-hint')
+  expect(screen.getByText(explanation)).toBeTruthy()
+  await submit()
+  await waitFor(() => expect(screen.getAllByText(explanation).some((node) => node.getAttribute('role') === 'alert')).toBe(true))
+  expect(screen.getAllByText(explanation).some((node) => node.getAttribute('role') === 'alert')).toBe(true)
+  await userEvent.selectOptions(screen.getByLabelText('차종'), 'COLD')
+  expect(screen.queryByText(explanation, { selector: '#chilled-cargo-hint' })).toBeNull()
+})

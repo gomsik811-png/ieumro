@@ -548,4 +548,6 @@ def list_calls(driver):
         .order_by("selected_pickup_at", "request_id")
     )
     sizes = eligibility.cargo_sizes(revisions)
-    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips)) for r in revisions]
+    categories = eligibility.cargo_category_codes(revisions)
+    return [(r, eligibility.check(r, driver, now, sizes, availabilities, trips, categories=categories))
+            for r in revisions]

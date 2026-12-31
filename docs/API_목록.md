@@ -220,6 +220,9 @@
   적용 버튼을 눌러야 화주의 입력값이 바뀝니다.
 - 경로 확인 대기(`ROUTE_PENDING`), 차종·화물 미지원(`UNSUPPORTED_VEHICLE`, `UNSUPPORTED_CARGO`), 비교 중량 초과(`WEIGHT_OUT_OF_RANGE`), 거리 범위 밖(`OUT_OF_RANGE`), 모형 장애(`MODEL_UNAVAILABLE`)에서는 HTTP 200과 사유를 반환합니다.
   운임과 오차는 null, 검증 표본 수는 0입니다.
+  냉장 식품(`CHILLED_FOOD`)에 일반 차종(`DRY`)을 선택하면 별도 상태 `CARGO_VEHICLE_MISMATCH`를 반환합니다.
+  등록·등록 전 후보 비교·운임별 비교에서는 실제 필수 조건 위반으로 HTTP 400(`INVALID_INPUT`, `required_type`)을 반환합니다.
+  참고 운임 모델의 미지원 품목과 실제 운송 조건 위반은 구분합니다.
   `distance_source=DEMO`는 시연 구간 거리이며 실제 길찾기까지 확인한 값은 아닙니다.
 
 ### 같은 시각의 운임별 추천 비교

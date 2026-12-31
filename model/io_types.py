@@ -70,6 +70,8 @@ class Request(Record):
     weight_kg: Positive
     volume_m3: Volume | None
     cargo_sizes_m: list[Size] = Field(default_factory=list)
+    # 실제 해당 차수의 품목 코드. 미등록 코드는 None으로 보존한다.
+    cargo_category_codes: list[ID | None] = Field(default_factory=list)
     preferred_at: Time
     latest_at: Time
     selected_pickup_at: Time

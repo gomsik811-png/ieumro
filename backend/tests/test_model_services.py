@@ -65,7 +65,7 @@ def test_unsupported_conditions_and_boundary(login, monkeypatch, tmp_path):
     assert client.post(FARE, COLD | {"weight_kg": 1000}).data["status"] == "OK"
     for change, status in [
         ({"weight_kg": 1001}, "WEIGHT_OUT_OF_RANGE"), ({"destination_hub_id": "HS"}, "ROUTE_PENDING"),
-        ({"body_type": "WING"}, "UNSUPPORTED_VEHICLE"), ({"required_type": "DRY"}, "UNSUPPORTED_CARGO"),
+        ({"body_type": "WING"}, "UNSUPPORTED_VEHICLE"), ({"required_type": "DRY"}, "CARGO_VEHICLE_MISMATCH"),
         *[({"category_code": c}, "UNSUPPORTED_CARGO") for c in ("HAZARDOUS", "CHEMICAL", "FROZEN_FOOD")],
     ]:
         response = client.post(FARE, COLD | change)

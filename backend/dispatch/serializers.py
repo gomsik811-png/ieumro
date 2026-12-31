@@ -10,6 +10,8 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from model.cargo_vehicle import vehicle_type_matches
+
 from . import places, receipts
 from .mock_pg import CARDS
 from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
@@ -206,6 +208,8 @@ class RequestCreateSerializer(PlacesSerializer):
 
     def validate(self, data):
         super().validate(data)
+        if not vehicle_type_matches(data["required_type"], [data.get("category_code")]):
+            raise serializers.ValidationError({"required_type": "냉장 식품은 냉장 차량을 선택해 주세요."})
         if places.has_address(data) and data["allow_consolidation"]:
             raise serializers.ValidationError({"allow_consolidation": "주소를 입력한 화물은 아직 혼적할 수 없습니다."})
         if data["preferred_at"] <= timezone.now():

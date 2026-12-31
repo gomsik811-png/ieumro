@@ -3,6 +3,7 @@
 from decimal import Decimal, ROUND_HALF_UP
 from itertools import combinations, product
 
+from .cargo_vehicle import vehicle_type_matches
 from .consolidation_route import MINUTE, Issues, locate, replay
 from .consolidation_types import MAX_WON, Batch, demo_source
 from .recommendation import ContractError, validate_input
@@ -63,7 +64,8 @@ def _cargo(trip, order, issues, rules):
     rid = order.request_id
     if not order.allow_consolidation:
         issues.add("CONSOLIDATION_NOT_ALLOWED", f"{rid}번 화주의 혼적 동의가 없습니다.", request_id=rid)
-    if order.required_type != trip.vehicle_type:
+    if not vehicle_type_matches(order.required_type, [rules.key(i) for i in order.items],
+                                vehicle_type=trip.vehicle_type):
         issues.add("VEHICLE_TYPE", f"{rid}번이 요구하는 차종과 다릅니다.", request_id=rid)
     if not order.items:
         issues.review(f"{rid}번의 품목 확인이 필요합니다.", request_id=rid, field=rules.field)

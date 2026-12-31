@@ -250,8 +250,11 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="늦어도 이때까지" error={errorOf('latest_at')}>
           <Input type="datetime-local" required min={form.preferred} {...field('latest')} />
         </Field>
-        <Field label="차종" error={errorOf('required_type')}>
-          <NativeSelect {...field('type')}><option value="DRY">일반</option><option value="COLD">냉장</option></NativeSelect>
+        <Field label="차종" error={errorOf('required_type')}
+          hint={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD'
+            ? { id: 'chilled-cargo-hint', text: '냉장 식품은 냉장 차량을 선택해 주세요.' } : undefined}>
+          <NativeSelect aria-describedby={form.kind === 'CHILLED_FOOD' && form.type !== 'COLD' ? 'chilled-cargo-hint' : undefined}
+            {...field('type')}><option value="DRY">일반</option><option value="COLD">냉장</option></NativeSelect>
         </Field>
         <Field label="중량(kg)" error={errorOf('weight_kg')}>
           <Input type="number" inputMode="numeric" required min={1} step={1} {...field('weight')} />

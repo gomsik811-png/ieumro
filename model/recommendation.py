@@ -7,6 +7,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pydantic import ValidationError
 
 from . import scoring
+from .cargo_vehicle import vehicle_type_matches
 from .initial_load import load_reasons
 from .io_types import Availability, Candidate, Evaluation, Result, RuleViolation, Run, Snapshot
 
@@ -36,7 +37,7 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         reasons.append("OFF_DUTY")
     if (c.origin_hub_id, c.destination_hub_id) != (r.origin_hub_id, r.destination_hub_id):
         reasons.append("ROUTE")
-    if c.vehicle_type != r.required_type:
+    if not vehicle_type_matches(r.required_type, r.cargo_category_codes, vehicle_type=c.vehicle_type):
         reasons.append("TYPE")
     reasons.extend(load_reasons(
         weight_kg=r.weight_kg, volume_m3=r.volume_m3, cargo_sizes_m=r.cargo_sizes_m,

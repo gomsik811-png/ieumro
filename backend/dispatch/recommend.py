@@ -19,7 +19,7 @@ from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
 from . import model_fares
-from .eligibility import bay_size, cargo_sizes
+from .eligibility import bay_size, cargo_category_codes, cargo_sizes
 from .errors import Conflict
 from .lanes import LANES
 from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
@@ -46,10 +46,13 @@ def travel(origin_hub_id, destination_hub_id):
 
 def request_payload(revision, draft_cargo=None):
     if draft_cargo is None:
-        sizes = cargo_sizes([revision]).get((revision.request_id, revision.revision), [])
+        key = (revision.request_id, revision.revision)
+        sizes = cargo_sizes([revision]).get(key, [])
+        codes = cargo_category_codes([revision]).get(key, [])
     else:
         # 등록 전 미리보기와 운임 비교에는 아직 cargo_items가 없다. 검증된 단품 크기만 읽고 총부피에 수량을 다시 곱하지 않는다.
         sizes = [[draft_cargo[k] for k in ("length_m", "width_m", "height_m")]] if "length_m" in draft_cargo else []
+        codes = [draft_cargo.get("category_id")]
     return {
         "request_id": revision.request_id,
         "revision": revision.revision,
@@ -60,6 +63,7 @@ def request_payload(revision, draft_cargo=None):
         "weight_kg": revision.weight_kg,
         "volume_m3": _number(revision.volume_m3),
         "cargo_sizes_m": [list(map(float, size)) for size in sizes],
+        "cargo_category_codes": codes,
         "preferred_at": _time(revision.preferred_at),
         "latest_at": _time(revision.latest_at),
         "selected_pickup_at": _time(revision.selected_pickup_at),
