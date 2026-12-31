@@ -36,5 +36,10 @@ def preview(data, route=None):
         if data["body_type"] == "BOX" or data["weight_kg"] > max(NOMINAL_KG.values()):
             return unavailable("WEIGHT_OUT_OF_RANGE", "이 중량에 맞는 같은 적재함 형태의 운임 자료가 없습니다.")
         return unavailable("WEIGHT_OUT_OF_RANGE", "화물 중량이 비교용 톤급보다 큽니다. 더 큰 톤급을 골라 주세요.")
-    return dict(base, **fare.quote_fare(road_km=km, vehicle_type=vehicle,
-                                       body_type=data["body_type"], tonnage_class=tonnage))
+    quote = fare.quote_fare(road_km=km, vehicle_type=vehicle,
+                            body_type=data["body_type"], tonnage_class=tonnage)
+    # 원본 모델의 1원 단위 예측과 오차는 유지한다. 화주 참고값에만 100원 단위 반올림.
+    # 정수 원 단위에서 정확히 50원인 경계는 올린다(Python round의 짝수 반올림을 피한다).
+    if quote["status"] == "OK":
+        quote = {**quote, "estimate_krw": ((quote["estimate_krw"] + 50) // 100) * 100}
+    return dict(base, **quote)

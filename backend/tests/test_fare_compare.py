@@ -43,7 +43,8 @@ def test_single_snapshot_matches_individual_previews(login, demo, scalar):
         assert field not in str(response.data)
     rows = response.data["scenarios"]
     assert [r["source"] for r in rows] == ["CURRENT", "MODEL", "CUSTOM"]
-    assert [r["fare_krw"] for r in rows] == [312000, response.data["fare_preview"]["estimate_krw"], 364000]
+    assert [r["fare_krw"] for r in rows] == [312000, 324500, 364000]
+    assert response.data["fare_preview"]["estimate_krw"] == 324500
     for row in rows:
         slots = row["slots"]
         assert [s["eligible_count"] for s in slots] == [0, 1, 2]
@@ -70,6 +71,20 @@ def test_same_amount_collapses_and_mixed_scales_stay_separate(login, demo, setti
     settings.DRIVER_MODEL_ENABLED = False
     rows = client.post(URL, data).data["scenarios"]
     assert all(row["slots"][1]["ranking"]["source"] == "SCORE" for row in rows)
+
+
+def test_rounding_is_applied_only_to_reference_and_deduplicates_final_amount(login, demo):
+    client = login("shipper")
+    response = client.post(URL, body(demo, fare_krw=312018) | {"custom_fare_krw": 364097})
+    assert response.status_code == 200, response.data
+    assert [(r["source"], r["fare_krw"]) for r in response.data["scenarios"]] == [
+        ("CURRENT", 312018), ("MODEL", 324500), ("CUSTOM", 364097),
+    ]
+    # 화주가 이미 같은 참고 운임을 입력했다면 MODEL 비교를 중복 생성하지 않는다.
+    response = client.post(URL, body(demo, fare_krw=324500) | {"custom_fare_krw": 324518})
+    assert [(r["source"], r["fare_krw"]) for r in response.data["scenarios"]] == [
+        ("CURRENT", 324500), ("CUSTOM", 324518),
+    ]
 
 
 def test_limits_permissions_untrusted_inputs_and_unknown_route(login, demo, settings):
