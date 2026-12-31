@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
@@ -97,7 +98,7 @@ export function ScheduleFormPage() {
     if (row) return <EditSchedule key={availabilityId} row={row} hubs={hubs.data} />
     return (
       <DriverPage title={title} back={back}>
-        <StatePanel title="운행 일정을 찾을 수 없습니다">이미 지운 일정일 수 있습니다. 내 정보에서 다시 골라 주세요.</StatePanel>
+        <StatePanel title="운행 일정을 찾을 수 없습니다">이미 삭제된 일정일 수 있습니다.{'\n'}내 정보에서 일정을 다시 선택해 주세요.</StatePanel>
       </DriverPage>
     )
   }
@@ -109,7 +110,7 @@ export function ScheduleFormPage() {
           title="먼저 차량을 등록해 주세요"
           action={<Button asChild className="w-full"><Link to="/driver/me/vehicles/new?next=schedule">차량 등록</Link></Button>}
         >
-          일정마다 운행할 차량을 골라야 합니다. 차량을 저장하면 이 화면으로 돌아옵니다.
+          일정마다 운행할 차량을 선택해야 합니다.{'\n'}차량을 등록하면 이 화면으로 돌아옵니다.
         </StatePanel>
       </DriverPage>
     )
@@ -125,7 +126,7 @@ function AddSchedule({ vehicles, codes, hubs, copy }: { vehicles: MyVehicle[]; c
   return (
     <ScheduleForm
       title={copy ? '운행 일정 복사' : '운행 일정 추가'}
-      note={copy ? '같은 조건을 다음 날로 옮겼습니다. 날짜를 확인해 주세요.' : undefined}
+      note={copy ? '기존 운행 일정을 다음 날로 복사했습니다. 날짜를 확인해 주세요.' : undefined}
       first={first}
       vehicles={vehicles}
       codes={codes}
@@ -191,7 +192,7 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
   function submit(event: FormEvent) {
     event.preventDefault()
     if (form.to <= form.from) {
-      setOrder('근무 종료는 시작보다 늦어야 합니다.')
+      setOrder('근무 종료 시각은 시작 시각보다 늦어야 합니다.')
       return
     }
     setOrder(null)
@@ -204,7 +205,7 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
       back={back}
       foot={<Button type="submit" form="schedule" className="w-full" disabled={save.isPending || !online}>저장</Button>}
     >
-      {note && <p className="px-1 text-[15px] text-sub">{note}</p>}
+      {note && <p className="px-1 text-[15px] text-sub whitespace-pre-line">{sentenceLines(note)}</p>}
       <form id="schedule" onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-4">
         <Field label="근무 시작" error={errorOf('available_from')}>
           <Input type="datetime-local" required min={editing ? undefined : toLocalInput(serverNow())} {...field('from')} />
@@ -234,7 +235,7 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
         </Field>
         <Field
           label="상차지까지 거리(km)"
-          hint={{ id: 'deadhead-hint', text: '시연 값입니다. 나중에는 위치로 자동 계산합니다.' }}
+          hint={{ id: 'deadhead-hint', text: '시연용 입력값입니다. 실제 자동 계산 기능은 아직 연결되지 않았습니다.' }}
           error={errorOf('deadhead_km')}
         >
           <Input type="number" inputMode="decimal" required min={0} step={0.001} aria-describedby="deadhead-hint" {...field('deadhead')} />
@@ -242,7 +243,7 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
         <Field label="상차지까지 이동 시간(분)" error={errorOf('approach_min')}>
           <Input type="number" inputMode="numeric" required min={0} max={1440} step={1} {...field('approach')} />
         </Field>
-        {general && <p role="alert" className="text-[15px] font-medium text-brake">{general}</p>}
+        {general && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(general)}</p>}
       </form>
     </DriverPage>
   )

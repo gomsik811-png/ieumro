@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { useSignup, useUsernameCheck } from '@/features/session'
@@ -10,8 +11,8 @@ import { AuthFrame } from './AuthFrame'
 import type { JoinedState } from './LoginPage'
 
 // 서버의 검사와 같은 조건이다. 바꾸면 backend/config/settings.py와 SignupSerializer도 함께 본다.
-const USERNAME_RULE = '영문, 숫자, @ . + - _ 만 쓸 수 있습니다. 150자까지.'
-const PASSWORD_RULE = '8자 이상. 숫자로만 만들거나 흔히 쓰는 비밀번호는 쓸 수 없습니다.'
+const USERNAME_RULE = '영문, 숫자, @ . + - _만 사용할 수 있습니다. 최대 150자입니다.'
+const PASSWORD_RULE = '8자 이상 입력해 주세요. 숫자로만 구성하거나 흔히 쓰는 비밀번호는 사용할 수 없습니다.'
 
 const ROLES: { role: Role; label: string; name: string }[] = [
   { role: 'DRIVER', label: '기사', name: '이름' },
@@ -75,7 +76,7 @@ export function SignupPage() {
   return (
     <AuthFrame>
       <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-5">
-        <h2 className="text-xl font-bold">가입</h2>
+        <h2 className="text-xl font-bold">회원가입</h2>
         <div className="grid grid-cols-2 gap-1 rounded-lg bg-road p-1" role="group" aria-label="가입 유형">
           {ROLES.map((item) => (
             <button
@@ -132,7 +133,7 @@ export function SignupPage() {
             aria-invalid={Boolean(errorOf('password'))}
           />
         </Field>
-        <Field label="비밀번호 확인" error={mismatch ? '비밀번호가 서로 다릅니다.' : undefined}>
+        <Field label="비밀번호 확인" error={mismatch ? '비밀번호가 일치하지 않습니다.' : undefined}>
           <Input name="password_again" type="password" autoComplete="new-password" required aria-invalid={mismatch} />
         </Field>
         <Field label={name} error={errorOf('display_name')}>
@@ -142,8 +143,8 @@ export function SignupPage() {
           <Input name="phone" type="tel" inputMode="tel" autoComplete="tel" maxLength={20} placeholder="010-0000-0000" />
         </Field>
         {signup.error && !placed && (
-          <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c]">
-            {signup.error.message}
+          <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] whitespace-pre-line">
+            {sentenceLines(signup.error.message)}
           </p>
         )}
         <Button type="submit" disabled={signup.isPending}>

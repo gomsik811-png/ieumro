@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useRef } from 'react'
 import { useAcceptCall } from '@/features/calls'
 import { useConnection } from '@/features/connection'
@@ -38,12 +39,12 @@ export function AcceptDialog({ call, closed, onClose }: { call: Call; closed: bo
             { label: '운임', value: won(call.fare_krw), strong: true },
           ]}
         />
-        <AlertDialogDescription className="mb-3 text-sm text-sub" aria-live="polite">
-          {checking
-            ? '수락됐는지 확인하고 있습니다. 잠시만 기다려 주세요.'
+        <AlertDialogDescription className="mb-3 text-sm text-sub whitespace-pre-line" aria-live="polite">
+          {sentenceLines(checking
+            ? '수락 결과를 확인하고 있습니다. 잠시만 기다려 주세요.'
             : gone
-              ? '방금 마감된 콜입니다. 콜 목록에서 다른 콜을 확인해 주세요.'
-              : '수락하면 배차가 확정되고 계약서가 만들어집니다. 시간이 겹치는 다른 콜은 받을 수 없습니다.'}
+              ? '이미 마감된 콜입니다. 콜 목록에서 다른 화물을 확인해 주세요.'
+              : '수락하면 배차가 확정되고 계약서가 발급됩니다. 운행 시간이 겹치는 콜은 수락할 수 없습니다.')}
         </AlertDialogDescription>
         <div className="grid grid-cols-[96px_1fr] gap-2">
           <Button variant="outline" disabled={accept.isPending} onClick={onClose}>닫기</Button>

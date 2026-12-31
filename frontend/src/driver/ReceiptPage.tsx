@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAssignment } from '@/features/assignments'
@@ -62,7 +63,7 @@ function ReceiptBody({ assignment }: { assignment: Assignment }) {
       {exception?.status === 'PENDING' ? (
         <StatePanel title="화주의 승인을 기다리고 있습니다">
           {clock(exception.requested_at)}에 보낸 사유: {exception.reason}
-          {code && ' 그사이 번호를 받으면 위에 입력해 바로 끝낼 수 있습니다.'}
+          {code && '\n인수 번호를 받으면 입력하여 하차를 완료할 수 있습니다.'}
         </StatePanel>
       ) : (
         <ApprovalForm key={receipt.receiver_name ? 'code' : 'photo'} assignmentId={assignment_id} noReceiver={!receipt.receiver_name} hasPhoto={proofs.length > 0} />
@@ -73,8 +74,8 @@ function ReceiptBody({ assignment }: { assignment: Assignment }) {
 
 const BLOCKED: Record<string, string | null> = {
   SENT: null,
-  EXPIRED: '번호의 유효 시간이 지났습니다. 번호를 다시 보내 주세요.',
-  LOCKED: '번호를 5번 틀려 잠겼습니다. 번호를 다시 보내 주세요.',
+  EXPIRED: '인수 번호의 유효 시간이 지났습니다. 번호를 다시 보내 주세요.',
+  LOCKED: '인수 번호를 5회 잘못 입력해 잠겼습니다. 번호를 다시 보내 주세요.',
 }
 
 const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : null)
@@ -88,7 +89,7 @@ function CodeForm({ assignmentId, receipt, code: sent }: { assignmentId: string;
   const blocked = BLOCKED[sent.status]
   const limit = codeOf(resend.error) === 'RESEND_LIMIT'
   // 막힌 뒤에는 막힌 이유만 보여 준다. 남은 횟수는 거절된 뒤 다시 조회한 값이다.
-  const wrong = codeOf(verify.error) === 'CODE_MISMATCH' ? ` ${sent.remaining_attempts}번 더 입력할 수 있습니다.` : ''
+  const wrong = codeOf(verify.error) === 'CODE_MISMATCH' ? `\n${sent.remaining_attempts}번 더 입력할 수 있습니다.` : ''
   const error = blocked ?? (verify.error && verify.error.message + wrong) ?? undefined
 
   function submit(event: FormEvent) {
@@ -98,12 +99,12 @@ function CodeForm({ assignmentId, receipt, code: sent }: { assignmentId: string;
 
   return (
     <form onSubmit={submit} className="grid gap-3 rounded-xl bg-white p-4">
-      <p className="text-[15px] text-sub">
-        <b className="text-ink">{receipt.receiver_name}</b> 님({receipt.receiver_phone})에게 인수 번호를 보냈습니다. 화물을 확인한 뒤 번호를 알려 달라고 요청해 주세요.
+      <p className="text-[15px] text-sub whitespace-pre-line">
+        <b className="text-ink">{receipt.receiver_name}</b> 님({receipt.receiver_phone})에게 인수 번호를 보냈습니다.{'\n'}화물을 확인한 뒤 번호를 알려 달라고 요청해 주세요.
       </p>
       <Field
         label="인수 번호 6자리"
-        hint={blocked ? undefined : { id: 'code-hint', text: `${clock(sent.expires_at)}까지 쓸 수 있는 번호입니다.` }}
+        hint={blocked ? undefined : { id: 'code-hint', text: `${clock(sent.expires_at)}까지 사용할 수 있는 번호입니다.` }}
         error={error}
       >
         <Input
@@ -128,7 +129,7 @@ function CodeForm({ assignmentId, receipt, code: sent }: { assignmentId: string;
         <Button type="submit" disabled={verify.isPending || resend.isPending || !online}>{verify.isPending ? '확인하는 중' : '확인하고 하차 완료'}</Button>
       )}
       {limit ? (
-        <p className="text-sm text-sub">번호를 더 보낼 수 없습니다. 아래에서 화주에게 승인을 요청해 주세요.</p>
+        <p className="text-sm text-sub whitespace-pre-line">인수 번호를 더 보낼 수 없습니다.{'\n'}아래에서 화주에게 하차 승인을 요청해 주세요.</p>
       ) : (
         <>
           <Button
@@ -139,7 +140,7 @@ function CodeForm({ assignmentId, receipt, code: sent }: { assignmentId: string;
           >
             {resend.isPending ? '보내는 중' : '번호 다시 보내기'}
           </Button>
-          <p className="text-sm text-sub">{waiting && '1분 뒤에 다시 보낼 수 있습니다. '}다시 보내면 이전 번호는 쓸 수 없습니다.</p>
+          <p className="text-sm text-sub whitespace-pre-line">{waiting && '1분 뒤에 다시 보낼 수 있습니다.\n'}다시 보내면 이전 인수 번호는 사용할 수 없습니다.</p>
         </>
       )}
     </form>
@@ -173,7 +174,7 @@ function ApprovalForm({ assignmentId, noReceiver, hasPhoto }: { assignmentId: st
   const ask = useRequestApproval(assignmentId)
   const { online } = useConnection()
 
-  if (!open) return <Button variant="outline" onClick={() => setOpen(true)}>인수 번호를 받을 수 없어요</Button>
+  if (!open) return <Button variant="outline" onClick={() => setOpen(true)}>인수 번호를 받지 못했나요?</Button>
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -184,8 +185,8 @@ function ApprovalForm({ assignmentId, noReceiver, hasPhoto }: { assignmentId: st
     <form onSubmit={submit} className="grid gap-4 rounded-xl bg-white p-4">
       <div>
         <h2 className="text-lg font-bold">화주에게 하차 승인 요청</h2>
-        <p className="mt-1 text-[15px] text-sub">
-          {noReceiver && '받는 사람이 등록되지 않아 인수 번호를 보낼 수 없습니다. '}내린 화물의 사진과 사유를 보내면, 화주가 승인한 뒤 하차가 완료됩니다.
+        <p className="mt-1 text-[15px] text-sub whitespace-pre-line">
+          {noReceiver && '받는 사람이 등록되지 않아 인수 번호를 보낼 수 없습니다.\n'}하차한 화물의 사진과 사유를 보내 주세요.{'\n'}화주가 승인하면 하차가 완료됩니다.
         </p>
       </div>
       <ChipRadio label="사유" name="reason" options={REASONS} value={why} onChange={setWhy} />
@@ -204,7 +205,7 @@ function ApprovalForm({ assignmentId, noReceiver, hasPhoto }: { assignmentId: st
           }}
         />
       </Field>
-      {ask.error && <p role="alert" className="text-[15px] font-medium text-brake">{ask.error.message}</p>}
+      {ask.error && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(ask.error.message)}</p>}
       <Button type="submit" variant={noReceiver ? 'default' : 'outline'} disabled={ask.isPending || !online}>
         {ask.isPending ? '보내는 중' : '화주에게 보내기'}
       </Button>

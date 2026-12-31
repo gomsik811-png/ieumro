@@ -15,7 +15,7 @@ test('화물 크기·수량을 바꿔도 세 운임과 등록 전 미리보기�
   const pickup = page.getByLabel('희망 상차 시각')
   const at = (await pickup.inputValue()).slice(0, 10) + 'T11:00'
   await pickup.fill(at)
-  await page.getByLabel('늦어도 이때까지').fill(at)
+  await page.getByLabel('최종 상차 허용 시각').fill(at)
   await page.getByLabel('차종').selectOption('COLD')
   await page.getByLabel('중량(kg)').fill('800')
   await page.getByLabel('받는 사람', { exact: true }).fill('김인수')

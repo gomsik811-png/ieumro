@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { previewFare } from '@/features/recommendation'
@@ -48,12 +49,12 @@ export function FareField({ conditions, value, onChange, error, comparison, disa
         <Input type="number" inputMode="numeric" required min={0} max={MAX_FARE} step={1} value={value}
           onChange={(event) => { setApplied(undefined); onChange(event.target.value) }} />
       </Field>
-      {applied && <p role="status" className="text-sm font-medium text-sign-deep">
-        {applied === 'custom' ? '추가 비교액을 운임에 적용했습니다.' : applied === key ? '추천 운임을 적용했습니다. 금액은 직접 수정할 수 있습니다.'
-          : '비교 조건이 바뀌었습니다. 이전에 적용한 운임을 다시 확인해 주세요.'}
+      {applied && <p role="status" className="text-sm font-medium text-sign-deep whitespace-pre-line">
+        {sentenceLines(applied === 'custom' ? '추가 비교액을 운임에 적용했습니다.' : applied === key ? '추천 운임을 적용했습니다. 필요한 경우 금액을 직접 수정할 수 있습니다.'
+          : '비교 조건이 바뀌었습니다. 이전에 적용한 운임을 다시 확인해 주세요.')}
       </p>}
       {open && <section aria-label="추천 운임" className="grid gap-3 rounded-xl bg-road/60 p-3.5">
-        <p className="text-sm text-sub">운임을 비교할 차량을 고르세요. 적재함과 톤급은 배차 조건에 추가되지 않습니다.</p>
+        <p className="text-sm text-sub whitespace-pre-line">운임 비교에 사용할 차량을 선택해 주세요.{'\n'}선택한 적재함과 톤급은 배차 조건에 추가되지 않습니다.</p>
         <CompareVehicle key={conditions.required_type} type={conditions.required_type} value={selection} onChange={setVehicle} />
         {!validRoute || !validWeight ? (
           <p className="text-sm text-sub">상차지와 하차지를 고르고 중량을 1kg 이상 정수로 입력해 주세요.</p>
@@ -123,8 +124,8 @@ function FareResult({ input, disabled, comparison, apply }: {
       }}>
         {quote.isPending ? '운임을 확인하는 중' : '추천 운임 확인'}
       </Button>
-      {quote.isError && <p role="alert" className="text-sm text-brake">
-        {quote.error.message} 운임을 직접 입력하거나 다시 확인해 주세요.
+      {quote.isError && <p role="alert" className="text-sm text-brake whitespace-pre-line">
+        {sentenceLines(quote.error.message)}{'\n'}운임을 직접 입력하거나 다시 확인해 주세요.
       </p>}
       <div aria-live="polite" className="empty:hidden">
         {result && (amount !== null && Number.isSafeInteger(amount) && amount > 0 && amount <= MAX_FARE ? (
@@ -135,7 +136,7 @@ function FareResult({ input, disabled, comparison, apply }: {
             </div>
             <FareEvidence result={result} />
           </div>
-        ) : <p className="text-sm text-sub">{result.message || '추천 운임을 확인할 수 없습니다.'} 운임을 직접 입력해 주세요.</p>)}
+        ) : <p className="text-sm text-sub whitespace-pre-line">{sentenceLines(result.message || '추천 운임을 확인할 수 없습니다.')}{'\n'}운임을 직접 입력해 주세요.</p>)}
       </div>
       {comparison && <FareComparison {...comparison} bodyType={input.body_type} tonnage={input.tonnage_class}
         revision={revision} disabled={disabled} onStart={quote.reset} apply={apply} />}

@@ -66,7 +66,7 @@ it('끝까지 응답이 없으면 실패로 단정하지 않고 내 운송에서
   const tried = vi.fn(() => HttpResponse.error())
   server.use(http.post(ACCEPT, tried))
   await userEvent.click(await openDialog())
-  expect(await screen.findByText('수락됐는지 확인하지 못했습니다. 내 운송에서 확인해 주세요.')).toBeTruthy()
+  expect(await screen.findByText('수락 결과를 확인하지 못했습니다. 내 운송에서 배차 여부를 확인해 주세요.')).toBeTruthy()
   expect(await screen.findByRole('heading', { name: '내 운송' })).toBeTruthy()
   expect(tried).toHaveBeenCalledTimes(4)
 })

@@ -58,7 +58,7 @@ export function SettlementPage() {
             <h2 className="mb-2 text-lg font-bold">추가 비용</h2>
             {data.fare_items.length > 0
               ? <CostList items={data.fare_items} />
-              : <p className="text-[15px] text-sub">올린 추가 비용이 없습니다. 대기료, 수작업비, 통행료가 생기면 화주에게 보내 승인받으세요.</p>}
+              : <p className="text-[15px] text-sub whitespace-pre-line">등록한 추가 비용이 없습니다.{'\n'}대기료, 수작업비, 통행료가 발생하면 화주에게 승인을 요청해 주세요.</p>}
           </section>
         </>
       )}

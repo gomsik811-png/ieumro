@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { cn } from 'cn'
 import { Link } from 'react-router'
 import type { Call } from '@/shared/api/types'
@@ -23,8 +24,8 @@ export function OrderCard({ call, to }: { call: Call; to: string }) {
       <span className="flex items-center justify-between gap-2 px-2 pt-1 pb-1.5 text-sm text-sub">
         <span className="whitespace-nowrap"><VehicleBadge type={call.required_type} />{kg(call.weight_kg)}</span>
         {call.can_accept
-          ? fit && <span className={cn(fit.remaining_min < 30 && 'font-semibold text-brake')}>근무 끝까지 {duration(fit.remaining_min)} 여유</span>
-          : <span className="text-right font-semibold text-brake">{call.reasons.map((reason) => reason.message).join(' ')}</span>}
+          ? fit && <span className={cn(fit.remaining_min < 30 && 'font-semibold text-brake')}>근무 종료까지 {duration(fit.remaining_min)} 여유</span>
+          : <span className="text-right font-semibold text-brake whitespace-pre-line">{sentenceLines(call.reasons.map((reason) => reason.message).join(' '))}</span>}
       </span>
     </>
   )

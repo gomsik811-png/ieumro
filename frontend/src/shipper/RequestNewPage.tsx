@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useRef, useState, type FormEvent } from 'react'
 import { useLocation } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
@@ -185,7 +186,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
     <TwoColumns
       side={
         <section>
-          <h2 className="mb-2 text-[17px] font-bold">기사에게 이렇게 보입니다</h2>
+          <h2 className="mb-2 text-[17px] font-bold">기사 화면 미리보기</h2>
           {origin && destination ? (
             <div className="grid gap-3 rounded-2xl bg-white p-2 ring-1 ring-road-line">
               <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} />
@@ -205,7 +206,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             <p className="text-[15px] text-sub">상차지와 하차지를 고르면 콜 카드를 미리 볼 수 있습니다.</p>
           )}
           <p className="mt-3 text-sm text-sub">
-            {byAddress ? '배차되기 전에는 기사에게 동네까지만 보이고, 배차되면 전체 주소가 보입니다.' : '거리와 시간은 등록하면 서버가 채웁니다.'}
+            {byAddress ? '배차 전에는 기사에게 대략적인 위치만 표시하며, 배차 후에는 전체 주소를 표시합니다.' : '화물 등록 후 거리와 이동 시간이 표시됩니다.'}
           </p>
         </section>
       }
@@ -231,12 +232,12 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
                   {route.data.toll_krw !== null && `, 통행료 ${won(route.data.toll_krw)}`}
                 </p>
                 {route.data.problem
-                  ? <p role="alert" className="mt-1 font-medium text-brake">{route.data.problem} 예상 운임은 확인할 수 있습니다.</p>
+                  ? <p role="alert" className="mt-1 font-medium text-brake whitespace-pre-line">{sentenceLines(route.data.problem)}{'\n'}예상 운임은 확인할 수 있습니다.</p>
                   : <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
               </>
             ) : route.isError ? (
-              <p role="alert" className="flex flex-wrap items-center gap-2 text-brake">
-                {route.error.message}
+              <p role="alert" className="flex flex-wrap items-center gap-2 text-brake whitespace-pre-line">
+                {sentenceLines(route.error.message)}
                 <Button variant="outline" size="sm" onClick={() => void route.refetch()}>다시 확인</Button>
               </p>
             ) : (
@@ -247,7 +248,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="희망 상차 시각" error={errorOf('preferred_at')}>
           <Input type="datetime-local" required min={toLocalInput(serverNow())} {...field('preferred')} />
         </Field>
-        <Field label="늦어도 이때까지" error={errorOf('latest_at')}>
+        <Field label="최종 상차 허용 시각" error={errorOf('latest_at')}>
           <Input type="datetime-local" required min={form.preferred} {...field('latest')} />
         </Field>
         <Field label="차종" error={errorOf('required_type')}>
@@ -319,7 +320,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.isCopy && form.sizeMode !== 'DIMENSIONS' && quantityField}
         {form.sizeMode === 'VOLUME' && (
           <Field label="부피(m³)" error={errorOf('volume_m3')}
-            hint={{ id: 'volume-help', text: '전체 부피만 확인합니다. 개별 화물이 들어가는지 확인하려면 크기와 수량을 입력해 주세요.' }}>
+            hint={{ id: 'volume-help', text: '전체 부피만 검사합니다. 개별 화물의 적재 가능 여부를 확인하려면 치수와 수량을 입력해 주세요.' }}>
             <Input type="number" inputMode="decimal" required min={0.0001} max={99999999.9999} step={0.0001}
               aria-describedby="volume-help" {...field('volume')} />
           </Field>
@@ -327,7 +328,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.sizeMode === 'DIMENSIONS' && (
           <fieldset className="min-w-0 sm:col-span-2">
             <legend className="font-semibold">포장한 화물 한 개의 크기</legend>
-            <p className="mb-2 text-sm text-sub">같은 크기의 화물만 묶어 입력해 주세요. 중량은 전체 기준입니다.</p>
+            <p className="mb-2 text-sm text-sub whitespace-pre-line">크기가 같은 화물만 묶어서 입력해 주세요.{'\n'}중량은 전체 화물 기준입니다.</p>
             <div className="grid grid-cols-2 gap-3">
               {([['length', '가로'], ['width', '세로'], ['height', '높이']] as const).map(([name, label]) => (
                 <Field key={name} label={`${label}(cm)`} error={errorOf(`${name}_cm`)}>
@@ -362,12 +363,12 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           disabled={!online || create.isPending}
           choose={(pickup) => setForm((before) => ({ ...before, preferred: toLocalInput(new Date(pickup)) }))}
         />}
-        <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
-          {form.mode === 'DIRECT' ? '직접 배차로 올립니다. 기사가 콜 목록에서 보고 수락합니다.' : '등록과 함께 최신 운행 조건으로 기사 찾기를 진행합니다.'}
+        <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2 whitespace-pre-line">
+          {sentenceLines(form.mode === 'DIRECT' ? '직접 배차로 등록합니다. 조건에 맞는 기사가 콜 목록에서 수락할 수 있습니다.' : '등록과 동시에 최신 운행 조건에 맞는 기사를 찾습니다.')}
         </p>
         {create.error && (
-          <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] sm:col-span-2">
-            {create.error.message}
+          <p role="alert" className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] sm:col-span-2 whitespace-pre-line">
+            {sentenceLines(create.error.message)}
           </p>
         )}
         <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || Boolean(byAddress && route.data?.problem)}>
@@ -390,7 +391,7 @@ function CandidatePreview({ request, disabled, choose }: {
       <Button type="button" variant="outline" disabled={preview.isPending || disabled} onClick={(event) => {
         if (event.currentTarget.form?.reportValidity()) preview.mutate(request)
       }}>등록 전 후보 수 확인</Button>
-      {preview.isError && <p role="alert">후보를 확인하지 못했습니다. {preview.error.message}</p>}
+      {preview.isError && <p className="whitespace-pre-line" role="alert">후보를 확인하지 못했습니다.{'\n'}{sentenceLines(preview.error.message)}</p>}
       {preview.data && <SlotRows slots={preview.data.slots} choose={choose} />}
     </section>
   )

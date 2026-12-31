@@ -47,7 +47,7 @@ it('가입하면 아이디를 채운 로그인 화면으로 돌아가고, 그 �
   await userEvent.type(screen.getByLabelText('연락처 (선택)'), '010-1234-5678')
   await submit()
 
-  expect(await screen.findByText('가입했습니다. 로그인해 주세요.')).toBeTruthy()
+  expect(await screen.findByText('가입이 완료되었습니다. 로그인해 주세요.')).toBeTruthy()
   expect(screen.getByLabelText('아이디')).toHaveProperty('value', 'newdriver')
   expect(sent).toEqual([{ role: 'DRIVER', username: 'newdriver', password: 'road-2026!', display_name: '김이음', phone: '010-1234-5678' }])
 
@@ -83,7 +83,7 @@ it('비밀번호 확인이 다르면 보내지 않는다', async () => {
   await userEvent.click(await screen.findByRole('link', { name: '가입하기' }))
   await fill({ username: 'newdriver', password: 'road-2026!', again: 'road-2027!', name: '김이음' })
   await submit()
-  expect(await screen.findByText('비밀번호가 서로 다릅니다.')).toBeTruthy()
+  expect(await screen.findByText('비밀번호가 일치하지 않습니다.')).toBeTruthy()
   expect(called).toBe(false)
 })
 

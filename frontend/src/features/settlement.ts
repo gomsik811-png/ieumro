@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -46,7 +47,7 @@ export function useDecideFareItem(fareItemId: string) {
       call<FareItem>(api.POST('/api/fare-items/{fare_item_id}/decide/', { params: { path: { fare_item_id: fareItemId } }, body })),
     retry: (count, error) => isNoReply(error) && count < 2,
     onSuccess: (item) => toast.success(item.status === 'APPROVED' ? '추가 비용을 승인했습니다.' : '추가 비용을 반려했습니다.'),
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'assignments', 'requests'),
   })
 }
@@ -64,7 +65,7 @@ export function usePay(assignmentId: string, payments: Payment[]) {
       ),
     retry: (count, error) => isNoReply(error) && count < 2,
     onError: (error) =>
-      toast.error(isNoReply(error) ? '결제됐는지 확인하지 못했습니다. 다시 누르면 같은 결제의 결과를 확인합니다.' : error.message),
+      toast.error(sentenceLines(isNoReply(error) ? '결제 결과를 확인하지 못했습니다. 다시 누르면 같은 결제의 결과를 확인합니다.' : error.message)),
     onSettled: () => refetch(client, 'assignments', 'requests'),
   })
   const waiting = payments.find((payment) => payment.status === 'REQUESTED')

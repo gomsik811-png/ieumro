@@ -24,11 +24,11 @@ export function tripView(assignment: Assignment): TripView {
       return { message: '계약서에 서명해 주세요', step: 0, action: { kind: 'sign' } }
     // 버튼 하나가 상차와 출발을 이어서 보낸다. 출발만 실패했거나 예전 화면에서 상차한 때에만 여기서 멈춘다.
     case 'LOADED':
-      return { message: '짐을 모두 실었습니다. 출발해 주세요', step: 1, action: { kind: 'move', to: 'IN_TRANSIT', label: '출발하기' } }
+      return { message: '상차를 완료했습니다. 출발해 주세요', step: 1, action: { kind: 'move', to: 'IN_TRANSIT', label: '출발하기' } }
     case 'IN_TRANSIT':
       return {
         message: assignment.receipt?.arrived_at
-          ? '하차지에 도착했습니다. 인수 번호를 받아 입력해 주세요'
+          ? '하차지에 도착했습니다. 받는 사람에게 인수 번호를 받아 입력해 주세요'
           : `${assignment.request.destination.area} 하차지로 이동 중입니다`,
         step: 2,
         // 기사 혼자서는 하차를 완료할 수 없다. 받는 사람의 번호나 화주의 승인이 필요하다(#72).

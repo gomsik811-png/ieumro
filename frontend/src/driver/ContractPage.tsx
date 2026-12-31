@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { Link, useParams } from 'react-router'
 import { useAssignment } from '@/features/assignments'
 import { useConnection } from '@/features/connection'
@@ -36,12 +37,12 @@ export function ContractPage() {
       {!failed && !(assignment.data && contract.data) && <Loading rows={2} />}
       {assignment.data && contract.data && (
         <>
-          <p className="rounded-[10px] bg-sign-tint px-3.5 py-3 text-[15px] font-medium text-sign-deep">
-            {contract.data.status === 'SIGNED'
-              ? '두 사람이 모두 서명했습니다. 상차할 수 있습니다.'
+          <p className="rounded-[10px] bg-sign-tint px-3.5 py-3 text-[15px] font-medium text-sign-deep whitespace-pre-line">
+            {sentenceLines(contract.data.status === 'SIGNED'
+              ? '화주와 기사 모두 서명했습니다. 이제 상차할 수 있습니다.'
               : signed
-                ? '서명했습니다. 화주가 서명하면 상차할 수 있습니다.'
-                : '배차가 확정되었습니다. 두 사람이 서명하면 상차할 수 있습니다.'}
+                ? '기사 서명을 완료했습니다. 화주가 서명하면 상차할 수 있습니다.'
+                : '배차가 확정되었습니다. 화주와 기사 모두 서명하면 상차할 수 있습니다.')}
           </p>
           <ContractPaper contract={contract.data} order={assignment.data.request} />
         </>

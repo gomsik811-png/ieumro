@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import type { ReactNode } from 'react'
 
 /**
@@ -37,9 +38,9 @@ export function Field({
       ) : (
         control
       )}
-      {hint && <span id={hint.id} className="text-sm text-sub">{hint.text}</span>}
-      {ok && <span role="status" className="text-sm font-medium text-sign-deep">{ok}</span>}
-      {error && <span role="alert" className="text-sm font-medium text-brake">{error}</span>}
+      {hint && <span id={hint.id} className="text-sm text-sub whitespace-pre-line">{sentenceLines(hint.text)}</span>}
+      {ok && <span role="status" className="text-sm font-medium text-sign-deep whitespace-pre-line">{sentenceLines(ok)}</span>}
+      {error && <span role="alert" className="text-sm font-medium text-brake whitespace-pre-line">{sentenceLines(error)}</span>}
     </div>
   )
 }

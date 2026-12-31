@@ -19,7 +19,7 @@ export type HoldAdvice = {
 const BY_REASON: Record<string, (request: ShipperRequest) => Pick<HoldAdvice, 'reason' | 'body' | 'actions'>> = {
   ROUTE: ({ origin, destination }) => ({
     reason: `${origin.area} → ${destination.area} 구간을 운행하는 기사가 없습니다.`,
-    body: '시각만 바꿔서는 찾기 어렵습니다. 콜 목록에 올려 두고 이 구간의 기사를 기다려 보세요.',
+    body: '상차 시각만 바꿔서는 배차가 어렵습니다. 콜 목록에 등록하고 해당 구간의 기사를 기다려 보세요.',
     actions: ['board', 'edit'],
   }),
   TYPE: ({ required_type }) => ({
@@ -48,7 +48,7 @@ const BY_REASON: Record<string, (request: ShipperRequest) => Pick<HoldAdvice, 'r
     actions: ['edit', 'board'],
   }),
   OVERLAP: () => ({
-    reason: '기사들의 다른 운행과 시간이 겹칩니다.',
+    reason: '기사의 다른 운행 일정과 시간이 겹칩니다.',
     body: '운행이 끝난 뒤에 실을 수 있도록 허용 시각을 넓혀 보세요.',
     actions: ['later', 'board'],
   }),
@@ -99,7 +99,7 @@ export function holdAdvice(request: ShipperRequest, now: Date, currentCount?: nu
     return {
       title: `${clock(request.pickup_at)}에는 가능한 기사가 없습니다`,
       reason: found?.reason,
-      body: `다른 시각에는 가능한 기사가 있습니다. 아래에서 시각을 골라 주세요. 고르기 전까지 상차 시각은 그대로 ${clock(request.pickup_at)}입니다.`,
+      body: `다른 시간대에는 배차 가능한 기사가 있습니다. 아래에서 원하는 시각을 선택해 주세요. 선택 전까지 상차 시각은 ${clock(request.pickup_at)}입니다.`,
       actions: ['edit'],
       findBelow: true,
     }

@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
@@ -43,7 +44,7 @@ export function useChangeStatus(assignmentId: string) {
       await move(assignmentId, { status, ...(await here?.()) })
       return move(assignmentId, { status: 'IN_TRANSIT' })
     },
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(sentenceLines(error.message)),
     onSettled: () => refetch(client, 'assignments', 'me'),
   })
 }

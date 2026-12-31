@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useEffect, useState, type ReactNode } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import { serverNow } from '@/shared/api/clock'
@@ -36,7 +37,7 @@ export function TrackingPanel({ tracking, order, waiting, children }: {
       ) : (
         <Loading rows={1} />
       )}
-      {tracking.data && !fresh && <p className="text-[15px] text-sub">{waiting}</p>}
+      {tracking.data && !fresh && <p className="text-[15px] text-sub whitespace-pre-line">{sentenceLines(waiting)}</p>}
       {fresh && (
         <p className="flex flex-wrap justify-between gap-x-4 text-[15px]">
           <b>{left === null ? '남은 거리를 알 수 없습니다' : `하차지까지 약 ${left < 1 ? '1km 미만' : `${Math.round(left)}km`}`}</b>

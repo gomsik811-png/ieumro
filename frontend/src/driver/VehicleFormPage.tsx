@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { useConnection } from '@/features/connection'
@@ -115,7 +116,7 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
       back={back}
       foot={
         <div className="grid w-full gap-2">
-          {general && <p role="alert" className="text-[15px] font-medium text-brake">{general}</p>}
+          {general && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(general)}</p>}
           <Button type="submit" form="vehicle" className="w-full" disabled={save.isPending || !online}>저장</Button>
         </div>
       }
@@ -128,7 +129,7 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
         <ChipRadio label="톤급" name="tonnage_class" options={codes.tonnage_classes} value={form.tonnage} onChange={pickTonnage} error={errorOf('tonnage_class')} />
         <Field
           label="적재 한도(kg)"
-          hint={{ id: 'capacity-hint', text: '톤급을 고르면 자동으로 채워집니다. 실제 한도와 다르면 고쳐 주세요.' }}
+          hint={{ id: 'capacity-hint', text: '톤급을 선택하면 자동으로 입력됩니다. 실제 적재 한도와 다르면 수정해 주세요.' }}
           error={errorOf('capacity_kg')}
         >
           <Input type="number" inputMode="numeric" required min={1} step={1} aria-describedby="capacity-hint" {...field('capacity')} />
@@ -142,7 +143,7 @@ function VehicleForm({ title, vehicle, codes, next }: { title: string; vehicle?:
           <Input type="number" inputMode="decimal" min={0.0001} step={0.0001} aria-describedby="volume-hint" {...field('volume')} />
         </Field>
         <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-[15px] font-semibold">적재함 안쪽 크기(m) · 선택</legend>
+          <legend className="mb-1.5 text-[15px] font-semibold">적재함 내부 치수(m) · 선택</legend>
           <div className="grid grid-cols-3 gap-2">
             <Field label="길이" error={errorOf('cargo_bay_length_m')}>
               <Input type="number" inputMode="decimal" min={0.001} step={0.001} required={Boolean(form.width || form.height)} {...field('length')} />

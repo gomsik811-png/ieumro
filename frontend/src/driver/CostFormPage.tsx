@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useConnection } from '@/features/connection'
@@ -55,7 +56,7 @@ export function CostFormPage() {
       )}
       foot={
         <div className="grid w-full gap-2">
-          {failure && failure.code !== 'INVALID_INPUT' && <p role="alert" className="text-[15px] font-medium text-brake">{failure.message}</p>}
+          {failure && failure.code !== 'INVALID_INPUT' && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(failure.message)}</p>}
           <Button type="submit" form="cost" className="w-full" disabled={add.isPending || !online}>{add.isPending ? '보내는 중' : '화주에게 보내기'}</Button>
         </div>
       }
@@ -68,7 +69,7 @@ export function CostFormPage() {
         <Field label="사유" hint={{ id: 'reason-hint', text: '화주가 이 내용을 보고 승인합니다.' }} error={errorOf('reason')}>
           <Input required maxLength={500} pattern=".*\S.*" placeholder="예: 상차지에서 1시간 대기" aria-describedby="reason-hint" value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>
-        <p className="text-sm text-sub">보낸 비용은 고치거나 지울 수 없습니다. 잘못 보냈으면 화주에게 반려를 요청한 뒤 새로 올려 주세요.</p>
+        <p className="text-sm text-sub whitespace-pre-line">화주에게 보낸 추가 비용은 수정하거나 삭제할 수 없습니다.{'\n'}잘못 등록했다면 화주에게 반려를 요청한 후 다시 등록해 주세요.</p>
       </form>
     </DriverPage>
   )

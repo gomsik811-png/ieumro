@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); server.resetHandlers() })
 afterAll(() => server.close())
 
 const PATH = '*/api/hubs/path/'
-const NO_ROAD = '도로 경로를 보여 줄 수 없어 상차지와 하차지만 표시합니다.'
+const NO_ROAD = '도로 경로를 확인할 수 없어 상차지와 하차지만 표시합니다.'
 const open = () => renderAs('d3', '/driver/calls/1041', <Routes><Route path="/driver/*" element={<DriverRoutes />} /></Routes>)
 
 it('수락하기 전에 이 콜의 구간을 지도로 보여 준다', async () => {

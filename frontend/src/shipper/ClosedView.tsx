@@ -10,10 +10,10 @@ export function ClosedView({ request, view }: { request: ShipperRequest; view: S
   return (
     <RequestFrame request={request} step={view.step} title="취소한 요청입니다">
       <StatePanel
-        title="다시 보내야 하나요?"
+        title="같은 조건으로 다시 등록할까요?"
         action={<Button asChild variant="outline" size="sm"><Link to="/shipper/requests/new" state={{ copy: request }}>같은 조건으로 등록</Link></Button>}
       >
-        입력했던 조건을 채운 등록 화면을 엽니다.
+        기존 화물 조건을 불러와 등록 화면을 엽니다.
       </StatePanel>
     </RequestFrame>
   )

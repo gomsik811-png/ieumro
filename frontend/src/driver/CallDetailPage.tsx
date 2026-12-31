@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useCalls } from '@/features/calls'
@@ -31,14 +32,14 @@ export function CallDetailPage() {
           title="마감되었거나 찾을 수 없는 콜입니다"
           action={<Button asChild variant="outline" size="sm"><Link to="/driver/calls">콜 목록으로 돌아가기</Link></Button>}
         >
-          다른 기사에게 배차되었거나 화주가 취소했을 수 있습니다.
+          다른 기사에게 배차되었거나 화주가 요청을 취소했을 수 있습니다.
         </StatePanel>
       )}
       {call && (
         <CallCard call={call}>
           {!call.can_accept && (
-            <p className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c]">
-              {call.reasons.map((reason) => reason.message).join(' ')}
+            <p className="rounded-lg bg-brake-tint px-3.5 py-3 text-[15px] text-[#7d1d0c] whitespace-pre-line">
+              {sentenceLines(call.reasons.map((reason) => reason.message).join(' '))}
             </p>
           )}
         </CallCard>

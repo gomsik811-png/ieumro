@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import type { ReactNode } from 'react'
 import { Button } from './base/button'
 
@@ -6,7 +7,7 @@ export function StatePanel({ title, children, action }: { title: string; childre
   return (
     <section className="rounded-xl bg-white p-5">
       <h2 className="text-lg font-bold">{title}</h2>
-      {children && <p className="mt-1 text-[15px] text-sub">{children}</p>}
+      {children && <p className="mt-1 text-[15px] text-sub whitespace-pre-line">{typeof children === 'string' ? sentenceLines(children) : children}</p>}
       {action && <div className="mt-4">{action}</div>}
     </section>
   )

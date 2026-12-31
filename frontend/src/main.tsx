@@ -30,7 +30,7 @@ createRoot(document.getElementById('root')!).render(
       <BrowserRouter>
         <App />
       </BrowserRouter>
-      <Toaster position="top-center" duration={6000} toastOptions={{ style: { fontFamily: 'inherit', fontSize: 15 } }} />
+      <Toaster position="top-center" duration={6000} toastOptions={{ style: { fontFamily: 'inherit', fontSize: 15, whiteSpace: 'pre-line' } }} />
     </QueryClientProvider>
   </StrictMode>,
 )

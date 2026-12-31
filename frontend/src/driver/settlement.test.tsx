@@ -77,7 +77,7 @@ it('적던 내용이 있으면 나가기 전에 묻는다', async () => {
   expect(await screen.findByRole('heading', { name: '정산' })).toBeTruthy()
 })
 
-it('끝난 운송을 누르면 정산이 열린다', async () => {
+it('완료된 운송을 누르면 정산이 열린다', async () => {
   open('/driver/trip')
   await userEvent.click(await screen.findByRole('link', { name: /110,000원/ }))
   expect(await screen.findByRole('heading', { name: '정산' })).toBeTruthy()

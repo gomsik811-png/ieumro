@@ -106,7 +106,7 @@ it('내 정보에서 동의를 거둘 수 있다', async () => {
   writeDb(db)
   await userEvent.click(await screen.findByRole('button', { name: '동의 거두기' }))
   await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '동의 거두기' }))
-  expect(await screen.findByRole('button', { name: '내용 보고 동의하기' })).toBeTruthy()
+  expect(await screen.findByRole('button', { name: '내용 확인 및 동의' })).toBeTruthy()
   expect(readDb().consents.d3).toBeUndefined()
 })
 

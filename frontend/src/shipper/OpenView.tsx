@@ -10,7 +10,7 @@ export function OpenView({ request, view }: { request: ShipperRequest; view: Shi
   return (
     <RequestFrame request={request} step={view.step} title="기사가 수락하기를 기다리고 있습니다">
       <StatePanel title={request.dispatch_mode === 'AUTO' ? '추천 콜을 공개하고 있습니다' : '콜 목록에 올렸습니다'} action={<CancelRequest request={request} />}>
-        기사가 수락하면 바로 배차됩니다. 이 화면은 자동으로 바뀝니다.
+        기사가 수락하면 배차가 확정됩니다.{'\n'}진행 상태는 자동으로 갱신됩니다.
       </StatePanel>
       {request.dispatch_mode === 'AUTO' && <SlotPanel request={request} />}
     </RequestFrame>

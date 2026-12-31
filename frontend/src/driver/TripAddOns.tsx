@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { canAnswer, hasConsistentCost, useAddOns, type AddOnOffer, type Answer } from '@/features/addOns'
@@ -73,24 +74,24 @@ function Offers({ tripId }: { tripId: string }) {
       <Button variant="outline" disabled={busy || offers.isError} onClick={() => { answer.reset(); search.mutate(newId()) }}>
         {search.isPending ? '찾는 중' : searched ? '다시 찾기' : '함께 실을 화물 찾기'}
       </Button>
-      {search.isError && <p role="alert" className="text-brake">{search.error.message}</p>}
+      {search.isError && <p role="alert" className="text-brake whitespace-pre-line">{sentenceLines(search.error.message)}</p>}
       {answer.isPending && <p role="status">응답을 보내고 있습니다.</p>}
       {answer.isError && (
-        <p role="alert" className="text-brake">
-          {isNoReply(answer.error) ? '처리 결과를 받지 못했습니다. 내 운송에서 배차 여부를 확인해 주세요.' : answer.error.message}
-          {answer.error instanceof ApiError && answer.error.code === 'INELIGIBLE' && ' 혼적 제안을 다시 찾아 주세요.'}
+        <p role="alert" className="text-brake whitespace-pre-line">
+          {sentenceLines(isNoReply(answer.error) ? '응답 결과를 확인하지 못했습니다. 내 운송에서 배차 여부를 확인해 주세요.' : answer.error.message)}
+          {answer.error instanceof ApiError && answer.error.code === 'INELIGIBLE' && '\n혼적 제안을 다시 찾아 주세요.'}
         </p>
       )}
       {result && ('assignment_id' in result ? (
         <div role="status" className="grid gap-2 rounded-xl bg-sign-tint p-3 text-sign-deep">
-          <strong>혼적이 확정됐습니다. 추가 계약서를 확인해 주세요.</strong>
+          <strong className="whitespace-pre-line">혼적이 확정되었습니다.{'\n'}추가 계약서를 확인해 주세요.</strong>
           <Button asChild variant="outline" size="sm">
             <Link to={`/driver/assignments/${result.assignment_id}/contract`}>추가 계약서 보기</Link>
           </Button>
         </div>
       ) : <p role="status">혼적 제안을 거절했습니다.</p>)}
       {!offers.isError && search.isSuccess && !rows.length && answer.isIdle && (
-        <p role="status">{search.data.offer_count === 0 ? '지금 함께 실을 수 있는 제안이 없습니다.' : '제안이 마감됐습니다.'}</p>
+        <p role="status">{search.data.offer_count === 0 ? '지금 함께 실을 수 있는 제안이 없습니다.' : '혼적 제안이 마감되었습니다.'}</p>
       )}
       {!offers.isError && !search.isPending && rows.map((offer) => (
         <AddOnCard key={offer.offer_id} offer={offer} disabled={busy}
@@ -112,11 +113,11 @@ function AddOnCard({ offer, disabled, onAnswer }: { offer: AddOnOffer; disabled:
     const timer = setInterval(() => setNow(serverNow()), 1_000)
     return () => clearInterval(timer)
   }, [])
-  if (!canAnswer(offer, now)) return <p role="status">제안이 마감됐습니다. 다시 찾아 주세요.</p>
+  if (!canAnswer(offer, now)) return <p className="whitespace-pre-line" role="status">혼적 제안이 마감되었습니다.{'\n'}다시 찾아 주세요.</p>
 
   const { add_on: extra, fit } = offer
   const { additional_cost_krw: cost, additional_profit_krw: profit, operating_costs: parts } = extra
-  if (!hasConsistentCost(offer)) return <p role="alert">운임이나 추가 운행비를 확인할 수 없습니다. 다시 찾아 주세요.</p>
+  if (!hasConsistentCost(offer)) return <p className="whitespace-pre-line" role="alert">운임 또는 추가 운행비를 확인할 수 없습니다.{'\n'}혼적 제안을 다시 찾아 주세요.</p>
   const warning = profit < 0 ? '예상 손실이 발생합니다.' : profit === 0 ? '추가로 남는 수익이 없습니다.' : ''
   const costTime = extra.cost_calculated_at && Number.isFinite(Date.parse(extra.cost_calculated_at)) ? dayClock(extra.cost_calculated_at) : null
   const unknown = !extra.cost_source?.trim() || extra.cost_source === 'UNKNOWN' || !costTime
@@ -136,8 +137,8 @@ function AddOnCard({ offer, disabled, onAnswer }: { offer: AddOnOffer; disabled:
         <p className="mt-1 text-sm">추가 운임 {won(offer.fare_krw)} − 추가 운행비 {won(cost)}</p>
         {warning && <p className="font-bold text-brake">{warning}</p>}
       </div>
-      <p className="text-sm text-sub">{unknown ? '비용 근거가 없어 다시 찾아야 수락할 수 있습니다.' :
-        extra.cost_source === 'DEMO' ? '시연용 고정 운행비를 적용했습니다.' : '예상 운행비를 적용했습니다.'} 실제 정산액과 다를 수 있습니다.</p>
+      <p className="text-sm text-sub whitespace-pre-line">{unknown ? '비용 근거가 없어 다시 찾아야 수락할 수 있습니다.' :
+        extra.cost_source === 'DEMO' ? '시연용 고정 운행비를 적용했습니다.' : '예상 운행비를 적용했습니다.'}{'\n'}실제 정산액과 다를 수 있습니다.</p>
       <div>
         <p>상차 {dayClock(extra.load_at)} · 하차 {dayClock(fit.expected_unload_at)}</p>
         <p>운행 종료 {dayClock(extra.trip_ends_at)} · {duration(extra.detour_min)} 추가</p>
@@ -171,7 +172,7 @@ function AddOnCard({ offer, disabled, onAnswer }: { offer: AddOnOffer; disabled:
           onConfirm={() => !disabled && onAnswer('REJECTED')}
           trigger={(open) => <Button variant="outline" disabled={disabled} onClick={open}>거절</Button>} />
         <ConfirmDialog title="이 조건으로 함께 실을까요?" confirm="수락 확정"
-          description={`요청 ${offer.request_id} · 예상 추가 순수익 ${won(profit)} · 운행 종료 ${dayClock(extra.trip_ends_at)}. ${warning} 수락하면 기존 운행에 화물이 추가되고 새 계약서가 발급됩니다.`}
+          description={`요청 ${offer.request_id} · 예상 추가 순수익 ${won(profit)} · 운행 종료 ${dayClock(extra.trip_ends_at)}.\n${warning ? `${warning}\n` : ''}수락하면 기존 운행에 화물이 추가되고 새 계약서가 발급됩니다.`}
           onConfirm={() => !disabled && !unknown && onAnswer('ACCEPTED')}
           trigger={(open) => <Button disabled={disabled || unknown} onClick={open}>혼적 수락</Button>} />
       </div>

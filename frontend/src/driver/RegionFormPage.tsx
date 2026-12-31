@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { useConnection } from '@/features/connection'
@@ -44,9 +45,9 @@ function RegionForm({ regions, chosen }: { regions: Region[]; chosen: Region[] }
     >
       <form id="regions" onSubmit={submit} className="grid gap-3 rounded-xl bg-white p-4">
         <fieldset aria-describedby="regions-hint">
-          <legend className="text-[17px] font-bold">자주 가고 싶은 지역을 모두 골라 주세요</legend>
-          <p id="regions-hint" className="mt-1 text-[15px] text-sub">
-            고르지 않은 지역의 콜도 받을 수 있습니다. 추천 순서에는 아직 반영되지 않습니다.
+          <legend className="text-[17px] font-bold">선호하는 운행 지역을 선택해 주세요</legend>
+          <p id="regions-hint" className="mt-1 text-[15px] text-sub whitespace-pre-line">
+            선호 지역은 상차지와 하차지의 일치 여부에 따라 추천 점수에 반영됩니다.{'\n'}선택하지 않은 지역의 콜도 받을 수 있습니다.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {options.map((region) => (
@@ -66,7 +67,7 @@ function RegionForm({ regions, chosen }: { regions: Region[]; chosen: Region[] }
             ))}
           </div>
         </fieldset>
-        {save.isError && <p role="alert" className="text-[15px] font-medium text-brake">{save.error.message}</p>}
+        {save.isError && <p role="alert" className="text-[15px] font-medium text-brake whitespace-pre-line">{sentenceLines(save.error.message)}</p>}
       </form>
     </DriverPage>
   )

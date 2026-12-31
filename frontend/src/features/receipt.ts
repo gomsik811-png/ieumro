@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { api } from '@/shared/api/client'
@@ -14,7 +15,7 @@ function useReceiptChange<T>(assignmentId: string, send: (input: T) => Promise<A
     mutationFn: send,
     retry: (count, error) => options.again === true && isNoReply(error) && count < 2,
     onSuccess: (assignment) => client.setQueryData(keys.assignment(assignmentId), assignment),
-    onError: (error) => { if (!options.quiet) toast.error(error.message) },
+    onError: (error) => { if (!options.quiet) toast.error(sentenceLines(error.message)) },
     onSettled: () => refetch(client, 'assignments', 'requests', 'me'),
   })
 }

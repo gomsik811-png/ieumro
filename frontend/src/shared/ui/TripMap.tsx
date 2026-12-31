@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useEffect, useRef, useState } from 'react'
 import type { Hub } from '@/shared/api/types'
 import type { Point } from '@/shared/state/route'
@@ -103,7 +104,7 @@ export function TripMap({ origin, destination, path, truck, live = true, name = 
   return (
     <div role="region" aria-label={name} className="relative isolate h-64 w-full overflow-hidden rounded-lg bg-road lg:h-96">
       <div ref={box} className="size-full" />
-      {failed && <p className="absolute inset-0 grid place-items-center p-4 text-center text-[15px] text-sub">{failure}</p>}
+      {failed && <p className="absolute inset-0 grid place-items-center p-4 text-center text-[15px] text-sub whitespace-pre-line">{sentenceLines(failure)}</p>}
     </div>
   )
 }

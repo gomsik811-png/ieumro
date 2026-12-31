@@ -33,7 +33,7 @@ export function useSaveVehicle(id: string | undefined, next: string) {
     onSuccess: async () => {
       // 다음 화면이 새 차량을 바로 고를 수 있도록 목록을 먼저 다시 불러온다.
       await refetch(client, 'vehicles')
-      toast.success(id === undefined ? '차량을 등록했습니다.' : '차량 정보를 고쳤습니다.')
+      toast.success(id === undefined ? '차량을 등록했습니다.' : '차량 정보를 수정했습니다.')
       await navigate(next)
     },
     // 제원이 바뀌면 일정에 붙은 차량과 콜의 수락 가능 여부도 바뀐다.

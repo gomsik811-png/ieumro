@@ -19,9 +19,9 @@ export function CallRouteMap({ call }: { call: Call }) {
         name="가는 길 지도"
         failure="지도를 불러오지 못했습니다. 콜은 그대로 수락할 수 있습니다."
       />
-      {call.by_address && <p className="text-[15px] text-sub">배차되기 전이라 대략의 위치만 표시합니다. 배차되면 정확한 주소와 도로 경로가 보입니다.</p>}
+      {call.by_address && <p className="text-[15px] text-sub whitespace-pre-line">배차 전에는 대략적인 위치만 표시합니다.{'\n'}배차가 확정되면 정확한 주소와 도로 경로를 확인할 수 있습니다.</p>}
       {!route.isPending && path.length === 0 && (
-        <p className="text-[15px] text-sub">도로 경로를 보여 줄 수 없어 상차지와 하차지만 표시합니다.</p>
+        <p className="text-[15px] text-sub">도로 경로를 확인할 수 없어 상차지와 하차지만 표시합니다.</p>
       )}
     </section>
   )

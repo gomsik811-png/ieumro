@@ -71,7 +71,7 @@ function RequestList() {
   return (
     <nav aria-label="요청 목록" className="ui-list grid content-start gap-2.5">
       <Button asChild variant="outline"><Link to="/shipper/requests/new">새 화물 등록</Link></Button>
-      <div className="grid grid-cols-5 gap-1" role="group" aria-label="상태로 거르기">
+      <div className="grid grid-cols-5 gap-1" role="group" aria-label="요청 상태 필터">
         {Object.keys(FILTERS).map((name) => (
           <button
             key={name}

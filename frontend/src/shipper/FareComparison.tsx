@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { compareFares } from '@/features/recommendation'
@@ -31,7 +32,7 @@ export function FareEvidence({ result }: { result: Result['fare_preview'] }) {
       {result.price_month} 기준 · 해당 차량 검증 표본 {result.sample_count.toLocaleString('ko-KR')}건
       {result.mae_krw !== null && <span className="block">평균 절대 오차 {won(result.mae_krw)}</span>}
     </p>
-    <p className="text-sm text-sub">{result.message}</p>
+    <p className="text-sm text-sub whitespace-pre-line">{sentenceLines(result.message)}</p>
   </>
 }
 
@@ -47,7 +48,7 @@ export function FareComparison({ request, formKey, bodyType, tonnage, revision, 
   return (
     <section aria-label="운임별 추천 비교" className="grid min-w-0 gap-2 border-t border-road-line pt-3">
       <h3 className="text-lg font-bold">운임별 추천 비교</h3>
-      <p className="text-sm text-sub">현재 운임과 모델의 참고 운임을 한 번에 비교합니다. 금액을 하나 더 넣어도 됩니다.</p>
+      <p className="text-sm text-sub whitespace-pre-line">현재 운임과 모델이 계산한 참고 운임을 비교합니다.{'\n'}다른 금액을 추가해 비교할 수도 있습니다.</p>
       <Field label="추가 비교액(원, 선택)" error={invalid ? '0원부터 10억 원까지 숫자만 입력해 주세요.' : undefined}>
         {/* 비교 전용 값이다. 오타가 있어도 화물 등록과 기존 후보 미리보기는 막지 않는다. */}
         <Input inputMode="numeric" value={custom} placeholder="예: 350000" aria-invalid={invalid}
@@ -81,7 +82,7 @@ function CompareRequest({ input, invalid, disabled, onStart, apply }: Actions & 
     }}>
       {comparison.isPending ? '같은 시각 기준으로 비교하는 중' : '운임별 추천 비교하기'}
     </Button>
-    {comparison.isError && <p role="alert" className="text-sm text-brake">{comparisonError(comparison.error)}</p>}
+    {comparison.isError && <p role="alert" className="text-sm text-brake whitespace-pre-line">{sentenceLines(comparisonError(comparison.error))}</p>}
     <div aria-live="polite" className="empty:hidden">
       {comparison.data && <ComparisonRows result={comparison.data} input={input} disabled={disabled} apply={apply} />}
     </div>
@@ -96,7 +97,7 @@ function ComparisonRows({ result, input, disabled, apply }: Actions & { result: 
   const prices = { CURRENT: input.request.fare_krw, MODEL: estimate, CUSTOM: custom }
   // 입력과 다른 금액이 돌아오면 잘못된 운임을 적용할 수 없도록 결과 전체를 보류한다.
   if (!current || scenarios.some((row) => !validFare(row.fare_krw) || row.fare_krw !== prices[row.source])) {
-    return <p role="alert">비교할 운임이 일치하지 않습니다. 다시 조회해 주세요.</p>
+    return <p className="whitespace-pre-line" role="alert">비교할 운임이 일치하지 않습니다.{'\n'}다시 조회해 주세요.</p>
   }
   const duplicate = estimate === current.fare_krw || custom === current.fare_krw || custom === estimate
   return (
@@ -112,14 +113,13 @@ function ComparisonRows({ result, input, disabled, apply }: Actions & { result: 
         ))}
       </div>
       {estimate === null
-        ? <p className="text-sm text-sub">참고 운임을 확인할 수 없습니다. {quote.message}</p>
+        ? <p className="text-sm text-sub whitespace-pre-line">참고 운임을 확인할 수 없습니다.{'\n'}{sentenceLines(quote.message)}</p>
         : <FareEvidence result={quote} />}
       {duplicate && <p className="text-sm text-sub">같은 금액은 한 번만 표시합니다.</p>}
       {scenarios.length === 1 && <p className="text-sm font-semibold">다른 금액을 추가하면 현재 운임과 비교할 수 있습니다.</p>}
       {current.slots.length === 0 ? <p>비교할 시간대가 없습니다.</p> : <>
-        <p className="text-sm text-sub">
-          각 금액의 적격 기사 수와 1순위 추천 지수를 표시합니다.
-          지수는 가상 기사 응답으로 학습한 점수이며, 증감은 같은 시각의 현재 운임 기준입니다.
+        <p className="text-sm text-sub whitespace-pre-line">
+          운임별로 배차 조건을 충족하는 기사 수와 1순위 추천 지수를 표시합니다.{'\n'}추천 지수는 가상 기사 응답으로 학습한 모델의 점수입니다.{'\n'}증감은 같은 시각의 현재 운임을 기준으로 계산합니다.
           <span className="block">모델의 학습 범위 안에서는 모든 후보에 같은 운임이 반영돼 기사 순위는 대체로 유지되고 지수가 달라집니다.</span>
         </p>
         <ul className="grid gap-3">

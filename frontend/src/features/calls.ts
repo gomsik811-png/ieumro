@@ -1,3 +1,4 @@
+import { sentenceLines } from '@/shared/ui/sentenceLines'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
@@ -33,12 +34,12 @@ export function useAcceptCall() {
     onSuccess: (assignment) => navigate(`/driver/assignments/${assignment.assignment_id}/contract`, { replace: true }),
     onError: async (error) => {
       if (isNoReply(error)) {
-        toast.error('수락됐는지 확인하지 못했습니다. 내 운송에서 확인해 주세요.')
+        toast.error(sentenceLines('수락 결과를 확인하지 못했습니다. 내 운송에서 배차 여부를 확인해 주세요.'))
         await navigate('/driver/trip')
         return
       }
       const reasons = error instanceof ApiError ? error.reasons.map((reason) => reason.message).join(' ') : ''
-      toast.error(error.message, { description: reasons })
+      toast.error(sentenceLines(error.message), { description: reasons ? sentenceLines(reasons) : undefined })
       await navigate('/driver/calls')
     },
     onSettled: () => refetch(client, 'calls', 'assignments'),

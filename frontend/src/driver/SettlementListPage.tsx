@@ -20,7 +20,7 @@ export function SettlementListPage() {
         <LoadFailed message={assignments.error.message} onRetry={() => void assignments.refetch()} />
       )}
       {assignments.data && rows.length === 0 && (
-        <StatePanel title="정산할 운송이 없습니다">계약서에 서명을 마친 운송이 여기에 보입니다.</StatePanel>
+        <StatePanel title="정산할 운송이 없습니다">계약서 서명을 마친 운송이 여기에 표시됩니다.</StatePanel>
       )}
       {rows.map((assignment) => <SettlementCard key={assignment.assignment_id} assignment={assignment} />)}
     </DriverPage>

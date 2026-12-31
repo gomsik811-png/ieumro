@@ -82,7 +82,7 @@ it('근무 종료가 시작보다 이르면 보내지 않는다', async () => {
   // 종료 칸의 최솟값 검사를 지나도록 같은 시각으로 맞춘다.
   fireEvent.change(screen.getByLabelText('근무 종료'), { target: { value: `${TOMORROW}T09:00` } })
   await save()
-  expect(await screen.findByText('근무 종료는 시작보다 늦어야 합니다.')).toBeTruthy()
+  expect(await screen.findByText('근무 종료 시각은 시작 시각보다 늦어야 합니다.')).toBeTruthy()
   expect(sent).toHaveLength(0)
 })
 
@@ -280,7 +280,7 @@ it('일정을 지우기 전에 한 번 더 묻고, 지우면 목록에서 뺀다
   await userEvent.click(await screen.findByRole('button', { name: '닫기' }))
   expect(readDb().availability.d3).toHaveLength(1)
   await userEvent.click((await schedule()).getByRole('button', { name: /일정 삭제$/ }))
-  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 삭제' }))
   expect(await screen.findByText('근무 시간을 등록해야 콜을 받을 수 있습니다.')).toBeTruthy()
   expect(readDb().availability.d3).toHaveLength(0)
 })
@@ -297,7 +297,7 @@ it('확정된 배차가 있는 일정은 수정과 삭제를 막고 이유와 �
   expect(approach.value).toBe('20')
   await userEvent.click(screen.getByRole('link', { name: '내 정보로' }))
   await userEvent.click(await (await schedule()).findByRole('button', { name: /일정 삭제$/ }))
-  await userEvent.click(await screen.findByRole('button', { name: '일정 지우기' }))
+  await userEvent.click(await screen.findByRole('button', { name: '일정 삭제' }))
   expect(await screen.findByText('확정된 배차가 있어 바꿀 수 없습니다.')).toBeTruthy()
   expect((await schedule()).getByText(/08:00~12:00$/)).toBeTruthy()
 })
