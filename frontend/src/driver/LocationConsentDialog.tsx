@@ -7,15 +7,15 @@ import { FactList } from '@/shared/ui/FactList'
 const TERMS = [
   { label: '보내는 정보', value: '이 휴대폰의 현재 위치' },
   { label: '보는 사람', value: '이 화물을 맡긴 화주' },
-  { label: '쓰는 곳', value: '화주 화면의 운송 지도' },
-  { label: '보여 주는 때', value: '운송 시작부터 하차 완료까지' },
+  { label: '쓰는 곳', value: '운송 지도, 상차한 곳 확인' },
+  { label: '보여 주는 때', value: '상차 완료부터 하차 완료까지' },
   { label: '보관', value: '서버에 저장하고, 동의를 거두면 지움' },
 ]
 
 type Props = {
   onClose: () => void
   onAgreed?: () => void
-  /** 운송을 시작하면서 물을 때만 있다. 동의하지 않아도 운송할 수 있다. */
+  /** 출발하면서 물을 때만 있다. 동의하지 않아도 운송할 수 있다. */
   onDecline?: () => void
 }
 
@@ -32,10 +32,10 @@ export function LocationConsentDialog({ onClose, onAgreed, onDecline }: Props) {
         </AlertDialogDescription>
         <div className="mt-4 grid gap-2">
           <Button disabled={change.isPending} onClick={agree}>
-            {change.isPending ? '보내는 중' : onDecline ? '동의하고 운송 시작' : '동의하기'}
+            {change.isPending ? '보내는 중' : onDecline ? '동의하고 출발' : '동의하기'}
           </Button>
           <Button variant="outline" disabled={change.isPending} onClick={() => { onClose(); onDecline?.() }}>
-            {onDecline ? '동의하지 않고 운송 시작' : '닫기'}
+            {onDecline ? '동의하지 않고 출발' : '닫기'}
           </Button>
         </div>
       </AlertDialogContent>

@@ -6,7 +6,7 @@ import type { LocationConsent } from '@/shared/api/types'
 import { keys } from './keys'
 
 /** 화면에 보여 주는 동의 문구의 버전. 문구를 바꾸면 서버의 CONSENT_VERSION과 함께 올린다. */
-export const CONSENT_VERSION = 'LOC-v1'
+export const CONSENT_VERSION = 'LOC-v2'
 const PATH = '/api/driver/location-consent/'
 
 /** A45 위치 제공 동의. agreed_at이 null이면 동의하지 않은 상태다. */

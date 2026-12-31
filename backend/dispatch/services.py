@@ -1,5 +1,6 @@
 """배차 처리. 화면(views.py)과 SQL 함수 사이의 순서를 여기에서만 정한다."""
 
+import math
 import uuid
 from datetime import timedelta
 
@@ -383,14 +384,22 @@ NEXT_STATUS = {"ASSIGNED": "LOADED", "LOADED": "IN_TRANSIT", "IN_TRANSIT": "COMP
 
 
 @transaction.atomic
-def change_status(assignment, status):
-    """상차 완료 → 운송 시작 → 하차 완료. 서명 전 상차는 SQL 트리거가 막는다."""
+def change_status(assignment, status, lat=None, lon=None):
+    """상차 완료 → 운송 시작 → 하차 완료. 서명 전 상차는 SQL 트리거가 막는다.
+
+    lat, lon은 상차 완료를 누른 곳이다. 위치 때문에 상차를 막지 않으므로, 동의하지 않은 기사의 위치는 버린다.
+    """
     request = Request.objects.select_for_update().get(pk=assignment.request_id)
     if request.status == status:
         return request
     if NEXT_STATUS.get(request.status) != status:
         raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
     if status == "LOADED":
+        if lat is not None:
+            # 동의를 거두는 처리와 겹치지 않게 record_location과 같은 순서로 잠근다.
+            Driver.objects.select_for_update(no_key=True).get(pk=assignment.driver_id)
+            if location_consent(assignment.driver_id) is None:
+                lat = lon = None
         # 혼적 수락도 운행을 잠그므로, 상차를 시작한 운행에 화물이 추가되지 않는다.
         Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
@@ -401,6 +410,8 @@ def change_status(assignment, status):
         assignment=assignment,
         event_type=status,
         occurred_at=now,
+        lat=lat,
+        lon=lon,
         data_mode=request.data_mode,
     )
     request.status = status
@@ -422,8 +433,8 @@ def change_status(assignment, status):
 
 
 SIMULATED = "시연 주행"
-# 기사 화면의 동의 문구(LocationConsent.tsx)를 바꾸면 함께 올린다. 예전 문구에 동의한 기사에게 다시 묻는다.
-CONSENT_VERSION = "LOC-v1"
+# 기사 화면의 동의 문구(LocationConsentDialog.tsx)를 바꾸면 함께 올린다. 예전 문구에 동의한 기사에게 다시 묻는다.
+CONSENT_VERSION = "LOC-v2"
 
 
 def location_consent(driver_id):
@@ -453,6 +464,7 @@ def withdraw_location(driver):
     Driver.objects.select_for_update(no_key=True).get(pk=driver.pk)
     LocationConsent.objects.filter(driver=driver, withdrawn_at=None).update(withdrawn_at=db_now())
     TransportEvent.objects.filter(assignment__driver=driver, event_type="LOCATION", note=None).delete()
+    TransportEvent.objects.filter(assignment__driver=driver, event_type="LOADED").update(lat=None, lon=None)
 
 
 @transaction.atomic
@@ -477,8 +489,26 @@ def record_location(assignment, lat, lon, simulated=False):
     )
 
 
-def tracking(assignment, status, lane):
+def distance_km(lat1, lon1, lat2, lon2):
+    """두 좌표의 직선거리."""
+    lat1, lon1, lat2, lon2 = (math.radians(float(x)) for x in (lat1, lon1, lat2, lon2))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * math.asin(min(1, math.sqrt(h)))
+
+
+def loading_gap_km(assignment, status, origin):
+    """상차 완료를 누른 곳에서 상차지까지의 직선거리. 막는 조건이 아니라 화주에게 보여 줄 값이다."""
+    if status not in ("LOADED", "IN_TRANSIT") or origin.lat is None or origin.lon is None:
+        return None
+    event = assignment.events.filter(event_type="LOADED", lat__isnull=False).first()
+    if event is None or location_consent(assignment.driver_id) is None:
+        return None
+    return round(distance_km(event.lat, event.lon, origin.lat, origin.lon), 1)
+
+
+def tracking(assignment, status, revision):
     """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
+    lane = (revision.origin_hub_id, revision.destination_hub_id)
     position, sharing = None, location_consent(assignment.driver_id) is not None
     if status == "IN_TRANSIT":
         found = assignment.events.filter(event_type="LOCATION")
@@ -490,6 +520,7 @@ def tracking(assignment, status, lane):
         "path": PATHS.get(lane, []),
         "position": position,
         "sharing": sharing or position is not None,
+        "loading_gap_km": loading_gap_km(assignment, status, revision.origin_hub),
     }
 
 

@@ -682,8 +682,24 @@ class AssignmentSerializer(SigningSerializer):
         return ProofSerializer(rows, many=True).data
 
 
+def point(data):
+    """DB의 numeric(9,6)에 맞춘 위도와 경도. 브라우저는 더 긴 소수를 보낸다."""
+    if not all(math.isfinite(data[name]) for name in ("lat", "lon")):
+        raise serializers.ValidationError("위도와 경도를 확인해 주세요.")
+    return {name: round(Decimal(str(data[name])), 6) for name in ("lat", "lon")}
+
+
 class StatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(["LOADED", "IN_TRANSIT", "COMPLETED"])
+    lat = serializers.FloatField(min_value=-90, max_value=90, required=False, help_text="상차 완료를 누른 곳. LOADED에만")
+    lon = serializers.FloatField(min_value=-180, max_value=180, required=False)
+
+    def validate(self, data):
+        if "lat" not in data and "lon" not in data:
+            return data
+        if data["status"] != "LOADED" or not {"lat", "lon"} <= data.keys():
+            raise serializers.ValidationError("위치는 상차 완료에만, 위도와 경도를 함께 보내 주세요.")
+        return data | point(data)
 
 
 class PositionSerializer(serializers.Serializer):
@@ -704,6 +720,9 @@ class TrackingSerializer(serializers.Serializer):
     )
     position = PositionSerializer(allow_null=True, help_text="기사의 마지막 위치. 운송 중(IN_TRANSIT)이 아니면 null")
     sharing = serializers.BooleanField(help_text="기사가 위치 제공에 동의했는지. false면 위치가 오지 않는다")
+    loading_gap_km = serializers.FloatField(
+        allow_null=True, help_text="상차 완료를 누른 곳에서 상차지까지의 직선거리. 모르거나 하차를 마쳤으면 null"
+    )
 
 
 class LocationAgreeSerializer(serializers.Serializer):
@@ -726,10 +745,7 @@ class LocationSerializer(serializers.Serializer):
         return value
 
     def validate(self, data):
-        if not all(math.isfinite(data[name]) for name in ("lat", "lon")):
-            raise serializers.ValidationError("위도와 경도를 확인해 주세요.")
-        # DB의 numeric(9,6)에 맞춘다. 브라우저는 더 긴 소수를 보낸다.
-        return data | {name: round(Decimal(str(data[name])), 6) for name in ("lat", "lon")}
+        return data | point(data)
 
 
 class SignatureSerializer(serializers.Serializer):

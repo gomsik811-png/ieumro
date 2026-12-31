@@ -43,3 +43,15 @@ test('1042 시간대 비교와 자동 추천 콜 일시 중단·수락', async (
   await expect(driver).toHaveURL(/driver\/trip/)
   await expect(shipper.getByText('서명 필요', {exact:true}).first()).toBeVisible()
 })
+
+test('1043 배차 보류: 막힌 이유를 보고 콜 목록에 올려 기다릴 수 있다', async ({ context }) => {
+  const shipper = await login(context, 'shipper')
+  await shipper.goto('/shipper/requests/1043')
+  await shipper.getByRole('button', { name: '현재 시각으로 다시 찾기' }).click()
+  await expect(shipper.getByRole('heading', { name: '가능한 기사가 없어 배차를 보류했습니다' })).toBeVisible()
+  await expect(shipper.getByText('광주 북구 → 강릉 구간을 운행하는 기사가 없습니다.')).toBeVisible()
+  await expect(shipper.getByRole('link', { name: /요청 1043/ })).toContainText('배차 보류')
+  await shipper.getByRole('link', { name: '콜 목록에 올려 기다리기' }).click()
+  await expect(shipper.getByLabel('배차 방식')).toHaveValue('DIRECT')
+  await expect(shipper.getByLabel('운임(원)')).toHaveValue('500000')
+})

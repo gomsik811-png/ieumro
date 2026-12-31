@@ -132,7 +132,7 @@ test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간�
   await test.step('한 명만 서명하면 상차할 수 없고, 둘 다 서명하면 열린다', async () => {
     await d3.getByRole('button', { name: '계약서에 서명하기' }).click()
     await d3.getByRole('link', { name: '내 운송으로 가기' }).click()
-    await expect(d3.getByRole('button', { name: '상차 완료하기' })).toBeDisabled()
+    await expect(d3.getByRole('button', { name: '상차 완료하고 출발' })).toBeDisabled()
     await expect(d3.getByText('화주와 기사가 모두 서명해야 상차를 완료할 수 있습니다.')).toBeVisible()
     await shipper.getByRole('button', { name: '계약서에 서명하기' }).click()
     await expect(shipper.getByRole('heading', { name: '두 사람이 서명했습니다. 상차를 기다립니다' })).toBeVisible()
@@ -142,11 +142,8 @@ test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간�
   await test.step('콜 받기를 꺼도 운송은 이어지고 두 화면의 단계가 같다', async () => {
     await d3.getByRole('switch', { name: '콜 받기' }).click()
     await expect(d3.getByRole('switch', { name: '콜 받기' })).toHaveAttribute('aria-checked', 'false')
-    await d3.getByRole('button', { name: '상차 완료하기' }).click()
-    await expect(shipper.getByRole('heading', { name: '기사가 짐을 모두 실었습니다' })).toBeVisible()
-    await d3.getByRole('button', { name: '운송 시작하기' }).click()
-    // 신규 시연 기사에게 위치 제공을 먼저 묻는다. 거절해도 운송은 계속되어야 한다.
-    await d3.getByRole('button', { name: '동의하지 않고 운송 시작' }).click()
+    await d3.getByRole('button', { name: '상차 완료하고 출발' }).click()
+    await d3.getByRole('button', { name: '동의하지 않고 출발' }).click()
     await expect(shipper.getByRole('heading', { name: '하차지로 이동하고 있습니다' })).toBeVisible()
     await d3.reload()
     await expect(d3.getByText('화성 하차지로 이동 중입니다')).toBeVisible()

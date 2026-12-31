@@ -493,6 +493,8 @@ ON으로 바뀌면 최신 차수와 운행 조건을 검증해 유효 콜만 OFF
 
 배차에는 `trip_id`, `contract_status`, `signed_roles`, `depart_at`(상차지로 출발해야 하는 시각), `expected_unload_at`(예상 하차 완료)이 들어 있습니다. 단계별로 실제 처리한 시각은 `loaded_at`(상차 완료), `in_transit_at`(운송 시작), `completed_at`(하차 완료)이며, 아직이면 `null`입니다. 수락 응답도 같은 모양입니다.
 
+`LOADED`에는 상차 완료를 누른 곳의 `lat`, `lon`을 함께 보낼 수 있습니다. 위치 제공에 동의하지 않은 기사의 위치는 저장하지 않고 상차만 처리합니다. 화주는 운송 지도의 `loading_gap_km`(상차지까지의 직선거리)로 봅니다.
+
 순서를 건너뛰면 `INVALID_STATUS`, 양쪽이 서명하기 전에 상차하면 `CONTRACT_NOT_SIGNED`로 막습니다.
 
 ### 인수증 사진 (기획서 D-8, 권장 기능)
