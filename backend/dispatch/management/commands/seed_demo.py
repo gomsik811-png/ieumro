@@ -1,6 +1,7 @@
 import csv
 import io
 import re
+import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -86,8 +87,10 @@ class Command(BaseCommand):
     help = "팀 시연 자료(거점 6곳, 기사 8명, 요청 1041~1043)를 넣는다."
 
     def add_arguments(self, parser):
-        parser.add_argument("--date", type=date.fromisoformat, default=CSV_DATE, help="시연일. 기본값 2026-12-24")
+        parser.add_argument("--date", type=date.fromisoformat, help="시연일. 기본값은 내일")
         parser.add_argument("--reset", action="store_true", help="업무 데이터를 모두 지우고 다시 넣는다. 되돌릴 수 없다.")
+        parser.add_argument("--no-input", action="store_true", help="--reset에서 지울 자료를 보여 준 뒤 확인을 묻지 않는다.")
+        parser.add_argument("--delete-public", action="store_true", help="--reset에서 공공 자료(APC 거점)도 지운다. 다시 적재해야 한다.")
 
         parser.add_argument("--add-ons", action="store_true", help="혼적 시연(시나리오 6)의 기사 G, 운행 1건, 요청 8건도 넣는다.")
 
@@ -98,12 +101,15 @@ class Command(BaseCommand):
             raise CommandError("DATA_MODE가 DEMO일 때만 실행할 수 있습니다.")
         if not settings.DEMO_PASSWORD:
             raise CommandError(".env의 DEMO_PASSWORD를 입력하세요.")
+        options["date"] = options["date"] or timezone.localdate() + timedelta(days=1)
         if (options["add_ons"] or options["showcase"]) and options["date"] <= timezone.localdate():
             raise CommandError("이 자료는 출발 전 운행이 필요합니다. --date에 내일 이후를 적으세요.")
         self.shift = options["date"] - CSV_DATE
+        if options["reset"]:
+            self.confirm_reset(options)
         with transaction.atomic():
             if options["reset"]:
-                self.reset()
+                self.reset(options["delete_public"])
             elif Request.objects.filter(request_id__in=["1041", "1042", "1043"]).exists():
                 raise CommandError("이미 시연 자료가 있습니다. 처음부터 다시 넣으려면 --reset을 붙이세요.")
             self.seed()
@@ -119,23 +125,64 @@ class Command(BaseCommand):
         if options["date"] <= timezone.localdate():
             self.stdout.write(self.style.WARNING("시연일이 오늘이거나 지났습니다. 지난 상차 시각의 콜은 수락할 수 없습니다."))
 
-    def reset(self):
-        if Driver.objects.filter(data_mode="REAL").exists() or Request.objects.filter(data_mode="REAL").exists():
-            raise CommandError("실제 데이터가 있어 지우지 않았습니다.")
-        accounts = [
-            *Shipper.objects.exclude(account_id=None).values_list("account_id", flat=True),
-            *Driver.objects.exclude(account_id=None).values_list("account_id", flat=True),
-        ]
-        photos = list(DeliveryProof.objects.values_list("file_path", flat=True))
+    def stored(self):
+        """초기화하면 비울 테이블마다 (전체, 실제 자료, 공공 자료) 건수."""
         with connection.cursor() as cursor:
             # 코드표와 혼적 규칙은 마이그레이션이 채우므로 남긴다.
             cursor.execute(
-                "SELECT string_agg(format('freight.%I', tablename), ',') FROM pg_tables"
-                " WHERE schemaname='freight' AND tablename NOT IN"
-                " ('cargo_categories','cargo_compatibility','body_types','tonnage_classes','regions')"
+                "SELECT t.tablename, EXISTS (SELECT FROM information_schema.columns c WHERE c.table_schema='freight'"
+                " AND c.table_name=t.tablename AND c.column_name='data_mode') FROM pg_tables t"
+                " WHERE t.schemaname='freight' AND t.tablename NOT IN"
+                " ('cargo_categories','cargo_compatibility','body_types','tonnage_classes','regions') ORDER BY 1"
             )
-            cursor.execute(f"TRUNCATE {cursor.fetchone()[0]}")
-        User.objects.filter(pk__in=[int(a) for a in accounts if a.isdigit()]).delete()
+            parts = []
+            for table, marked in cursor.fetchall():
+                kinds = [f"count(*) FILTER (WHERE data_mode='{mode}')" if marked else "0" for mode in ("REAL", "PUBLIC")]
+                parts.append(f"SELECT '{table}', count(*), {', '.join(kinds)} FROM freight.\"{table}\"")
+            cursor.execute(" UNION ALL ".join(parts))
+            return {table: counts for table, *counts in cursor.fetchall()}
+
+    def check_reset(self, stored, delete_public):
+        """시연 자료가 아닌 것이 섞여 있으면 하나도 지우지 않는다."""
+        if real := [f"{table} {n}건" for table, (_, n, _) in stored.items() if n]:
+            raise CommandError(f"실제 데이터가 있어 지우지 않았습니다: {', '.join(real)}")
+        public = [f"{table} {n}건" for table, (_, _, n) in stored.items() if n]
+        if public and not delete_public:
+            raise CommandError(
+                f"공공 자료가 있어 지우지 않았습니다: {', '.join(public)}. "
+                "지우고 APC를 다시 적재하려면 --delete-public을 붙이세요."
+            )
+
+    def confirm_reset(self, options):
+        stored = self.stored()
+        self.check_reset(stored, options["delete_public"])
+        if options["verbosity"] == 0:
+            return
+        filled = [f"  {table} {total}건" for table, (total, *_) in stored.items() if total]
+        database = connection.settings_dict
+        self.stdout.write(f"DB {database['NAME']} ({database['HOST'] or '로컬'}), 사진 폴더 {settings.MEDIA_ROOT}")
+        self.stdout.write("\n".join(["지울 자료:", *filled, f"  로그인 계정 {len(self.accounts())}개"] if filled else ["지울 자료가 없습니다."]))
+        # 터미널에서 사람이 실행할 때만 묻는다. 시험과 스크립트는 멈추지 않는다.
+        if filled and not options["no_input"] and sys.stdin.isatty():
+            if input("모두 지우고 다시 넣을까요? 되돌릴 수 없습니다. [y/N] ").strip().lower() != "y":
+                raise CommandError("취소했습니다. 지운 자료는 없습니다.")
+
+    @staticmethod
+    def accounts():
+        found = [
+            *Shipper.objects.exclude(account_id=None).values_list("account_id", flat=True),
+            *Driver.objects.exclude(account_id=None).values_list("account_id", flat=True),
+        ]
+        return [int(a) for a in found if a.isdigit()]
+
+    def reset(self, delete_public):
+        stored = self.stored()
+        self.check_reset(stored, delete_public)  # 확인을 기다리는 사이에 들어온 자료
+        accounts = self.accounts()
+        photos = list(DeliveryProof.objects.values_list("file_path", flat=True))
+        with connection.cursor() as cursor:
+            cursor.execute("TRUNCATE " + ",".join(f'freight."{table}"' for table in stored))
+        User.objects.filter(pk__in=accounts).delete()
         # DB 변경이 확정된 뒤에 지운다. 되돌려지면 사진도 남는다.
         transaction.on_commit(lambda: [proofs.storage().delete(path) for path in photos])
 

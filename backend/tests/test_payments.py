@@ -345,3 +345,50 @@ def test_request_list_shows_finished_settlement(delivered):
     rows = {r["request_id"]: r["settlement"] for r in shipper.get("/api/requests/").data}
     assert dict(rows["1041"]) == {"status": "COMPLETED", "pending_fare_item_count": 0, "last_payment_status": "APPROVED"}
     assert rows["1042"] is None
+
+
+def set_mode(mode):
+    """요청부터 배차까지 모두 REAL로 만드는 대신, 정산 한 건만 바꾼다."""
+    execute("ALTER TABLE settlements DISABLE TRIGGER settlement_check")
+    execute("UPDATE settlements SET data_mode=%s", mode)
+    execute("ALTER TABLE settlements ENABLE TRIGGER settlement_check")
+
+
+def test_database_refuses_mock_payment_of_real_settlement(delivered, scalar):
+    """서버의 PAYMENT_UNAVAILABLE 검사를 거치지 않아도 DB가 막는다."""
+    set_mode("REAL")
+    try:
+        with pytest.raises(DatabaseError, match="payments_mock_demo_only"), transaction.atomic():
+            execute(
+                "INSERT INTO payments(payment_id,settlement_id,payment_key,method,settlement_krw,fee_rate,fee_krw,total_krw,data_mode)"
+                " SELECT 'p1',settlement_id,'k1','APPROVE',amount_krw,0.05,%s,%s,'REAL' FROM settlements",
+                FEE, TOTAL,
+            )
+        assert scalar("SELECT count(*) FROM payments") == 0
+        assert scalar("SELECT status FROM settlements") == "PENDING"
+    finally:
+        set_mode("DEMO")
+
+
+def test_old_real_payment_does_not_stop_migration_but_cannot_be_approved(delivered, scalar):
+    """0028 전에 접수된 실제 거래의 결제가 있어도 이관은 되고, 그 결제는 승인으로 바꿀 수 없다."""
+    from importlib import import_module
+
+    sql = import_module("dispatch.migrations.0028_mock_payment_demo_only").SQL.read_text(encoding="utf-8")
+    execute("ALTER TABLE payments DROP CONSTRAINT payments_mock_demo_only")
+    set_mode("REAL")
+    try:
+        execute(
+            "INSERT INTO payments(payment_id,settlement_id,payment_key,method,settlement_krw,fee_rate,fee_krw,total_krw,data_mode)"
+            " SELECT 'p1',settlement_id,'k1','APPROVE',amount_krw,0.05,%s,%s,'REAL' FROM settlements",
+            FEE, TOTAL,
+        )
+        execute(sql)
+        execute(sql)
+        with pytest.raises(DatabaseError, match="payments_mock_demo_only"), transaction.atomic():
+            execute("UPDATE payments SET status='APPROVED',transaction_id='t',responded_at=clock_timestamp()")
+        assert scalar("SELECT status FROM settlements") == "PENDING"
+    finally:
+        execute(sql)
+        execute("TRUNCATE payments")
+        set_mode("DEMO")
