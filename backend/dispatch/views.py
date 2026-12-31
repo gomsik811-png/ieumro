@@ -19,6 +19,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from . import add_ons, eligibility, fare_items, offers, payments, proofs, recommend, services
+from . import model_fares
 from . import serializers as s
 from .errors import Conflict
 from .lanes import PATHS
@@ -1086,6 +1087,33 @@ class PaymentView(APIView):
         payment, created = payments.pay(find_assignment(request, assignment_id), **data)
         status = 202 if payment.status == "REQUESTED" else 201 if created else 200
         return Response(s.PaymentSerializer(payment).data, status=status)
+
+
+class FarePreviewView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="차량 조건과 서버 구간 거리로 시장 예상 운임 비교",
+                   request=s.FarePreviewInputSerializer,
+                   responses={200: s.FarePreviewSerializer, **errors({400: "INVALID_INPUT, INVALID_HUB"})})
+    def post(self, request):
+        data = parse(s.FarePreviewInputSerializer, request)
+        check_hubs(data)
+        return Response(s.FarePreviewSerializer(model_fares.preview(data)).data)
+
+
+class FareCompareView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(tags=["화주"], summary="같은 기사와 시각으로 운임별 추천 결과 비교",
+                   request=s.FareCompareInputSerializer,
+                   responses={200: s.FareCompareSerializer, **errors({
+                       400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS",
+                       503: "LOOKUP_UNAVAILABLE",
+                   })})
+    def post(self, request):
+        data = parse(s.FareCompareInputSerializer, request)
+        check_hubs(data["request"])
+        return Response(s.FareCompareSerializer(recommend.compare_fares(data)).data)
 
 
 class RequestSlotsPreviewView(APIView):

@@ -1,0 +1,25 @@
+{
+  "model": {
+    "version": "driver-logit-sim-v1",
+    "synthetic": true,
+    "features": [
+      "distance_km",
+      "fee_per_km",
+      "short_slack",
+      "heavy_load",
+      "preference"
+    ],
+    "slack_cut": 44.5,
+    "load_cut": 0.85,
+    "rows": 94082,
+    "weights": [
+      -0.05690035588345501,
+      0.0015512100276620523,
+      -1.1462193974101815,
+      -0.5127604349128122,
+      0.7973425934071748
+    ],
+    "intercept": -2.0882000892606705
+  },
+  "sha256": "8f03a79bc4655962ee6a8009301b22092a747effa9944826526f0006b4983636"
+}

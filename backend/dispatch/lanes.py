@@ -28,3 +28,9 @@ ADD_ON_COST_KRW = {
     ("DG", "BS"): 3000,
     ("DG", "DJ"): 5000,
 }
+
+# 시나리오 6의 두 제안만 기존 총액을 예시로 나눴다. 실측이나 별도 청구액이 아니다.
+ADD_ON_COST_PARTS = {
+    ("CA", "DG"): {"fuel_krw": 3500, "toll_krw": 0, "other_krw": 1500},
+    ("DG", "BS"): {"fuel_krw": 2200, "toll_krw": 0, "other_krw": 800},
+}
