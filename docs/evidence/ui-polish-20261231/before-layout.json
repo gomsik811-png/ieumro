@@ -1,0 +1,317 @@
+{
+  "viewports": [
+    {
+      "url": "/login",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "login",
+      "size": "mobile"
+    },
+    {
+      "url": "/shipper",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "shipper-home",
+      "size": "mobile"
+    },
+    {
+      "url": "/shipper/requests/new",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "request-new",
+      "size": "mobile"
+    },
+    {
+      "url": "/shipper/requests/1041",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "request-detail",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/calls",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-calls",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/offers",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-offers",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/calls/1041",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-detail",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/trip",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-trip",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/settlement",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-settlement",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/me",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-info",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/me/schedule/new",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-schedule",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/me/vehicles/new",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-vehicle",
+      "size": "mobile"
+    },
+    {
+      "url": "/driver/me/regions",
+      "width": 390,
+      "scrollWidth": 390,
+      "overflow": 0,
+      "name": "driver-regions",
+      "size": "mobile"
+    },
+    {
+      "url": "/login",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "login",
+      "size": "desktop"
+    },
+    {
+      "url": "/shipper/requests/1043",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "shipper-home",
+      "size": "desktop"
+    },
+    {
+      "url": "/shipper/requests/new",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "request-new",
+      "size": "desktop"
+    },
+    {
+      "url": "/shipper/requests/1041",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "request-detail",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/calls",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-calls",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/offers",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-offers",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/calls/1041",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-detail",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/trip",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-trip",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/settlement",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-settlement",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/me",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-info",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/me/schedule/new",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-schedule",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/me/vehicles/new",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-vehicle",
+      "size": "desktop"
+    },
+    {
+      "url": "/driver/me/regions",
+      "width": 1280,
+      "scrollWidth": 1280,
+      "overflow": 0,
+      "name": "driver-regions",
+      "size": "desktop"
+    },
+    {
+      "url": "/login",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "login",
+      "size": "compact"
+    },
+    {
+      "url": "/shipper",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "shipper-home",
+      "size": "compact"
+    },
+    {
+      "url": "/shipper/requests/new",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "request-new",
+      "size": "compact"
+    },
+    {
+      "url": "/shipper/requests/1041",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "request-detail",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/calls",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-calls",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/offers",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-offers",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/calls/1041",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-detail",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/trip",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-trip",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/settlement",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-settlement",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/me",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-info",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/me/schedule/new",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-schedule",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/me/vehicles/new",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-vehicle",
+      "size": "compact"
+    },
+    {
+      "url": "/driver/me/regions",
+      "width": 360,
+      "scrollWidth": 360,
+      "overflow": 0,
+      "name": "driver-regions",
+      "size": "compact"
+    }
+  ],
+  "errors": []
+}
