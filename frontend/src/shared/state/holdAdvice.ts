@@ -27,6 +27,11 @@ const BY_REASON: Record<string, (request: ShipperRequest) => Pick<HoldAdvice, 'r
     body: '다른 차종에 실어도 되는 화물인지 확인해 주세요.',
     actions: ['edit', 'board'],
   }),
+  CARGO_DIMENSIONS: () => ({
+    reason: '화물 한 개의 크기가 적재함보다 큽니다.',
+    body: '포장 후 가로·세로·높이와 입력 단위(cm)를 확인해 주세요. 수량을 줄여도 한 개의 크기는 달라지지 않습니다.',
+    actions: ['edit', 'board'],
+  }),
   CAPACITY: () => ({
     reason: '이 화물을 모두 실을 수 있는 차량이 없습니다.',
     body: '화물을 나눠 여러 건으로 등록하면 받을 수 있는 차량이 늘어납니다.',
