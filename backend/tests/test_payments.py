@@ -11,7 +11,7 @@ from django.utils import timezone
 from dispatch import mock_pg, payments
 
 from .test_api import login_as, signup
-from .test_dispatch import ACCEPT
+from .test_dispatch import ACCEPT, confirm_receipt
 from .test_matching import answer, at, cards, find
 
 # 1041의 계약 운임 110,000원, 수수료 5%
@@ -44,6 +44,8 @@ def body(key="k1", card="APPROVE", total=TOTAL):
 
 def move(d3, base, *statuses):
     for status in statuses:
+        if status == "COMPLETED":
+            confirm_receipt(base)
         assert d3.post(f"{base}/status/", {"status": status}).status_code == 200
 
 

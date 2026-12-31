@@ -6,12 +6,26 @@ from threading import Barrier
 
 import pytest
 from django.db import connection
+from django.db.models import F
 from django.utils import timezone
 
 from dispatch import services
-from dispatch.models import Availability, Vehicle
+from dispatch.models import Assignment, Availability, DeliveryApproval, DeliveryConfirmation, Vehicle
 
 ACCEPT = "/api/calls/1041/accept/"
+
+
+def confirm_receipt(base):
+    """화주가 인수를 승인한 것으로 만든다. 인수 확인이 없으면 DB가 하차 완료를 막는다(0024)."""
+    row = Assignment.objects.get(pk=base.rsplit("/", 1)[-1])
+    if DeliveryConfirmation.objects.filter(assignment=row).exists():
+        return
+    # 시계를 돌리는 시험에서도 완료 시각이 도착보다 빠르지 않게 배차 시각을 쓴다.
+    Assignment.objects.filter(pk=row.pk).update(arrived_at=F("assigned_at"))
+    DeliveryApproval.objects.create(approval_id=f"ok-{row.pk}", assignment=row, reason="받는 사람 부재")
+    asked = DeliveryApproval.objects.filter(assignment=row)
+    asked.update(status="APPROVED", decided_at=F("requested_at"))
+    DeliveryConfirmation.objects.create(assignment=row, method="SHIPPER", approval=asked.get())
 
 
 def codes_of(data):
@@ -173,6 +187,8 @@ def test_status_needs_both_signatures_and_goes_in_order(login, scalar):
     assert move("LOADED").status_code == 200
     assert d3.get("/api/me/").data["driver_status"] == "DRIVING"
     assert move("IN_TRANSIT").data["status"] == "IN_TRANSIT"
+    assert move("COMPLETED").data["code"] == "RECEIPT_REQUIRED"
+    confirm_receipt(base)
     done = move("COMPLETED").data
     assert done["status"] == "COMPLETED" and done["completed_at"]
     assert d3.get("/api/me/").data["driver_status"] == "READY"
@@ -255,6 +271,8 @@ def test_early_completion_keeps_the_reserved_time(login, demo):
     for client in (d3, shipper):
         client.post(f"{base}/contract/sign/", sha)
     for status in ("LOADED", "IN_TRANSIT", "COMPLETED"):
+        if status == "COMPLETED":
+            confirm_receipt(base)
         assert d3.post(f"{base}/status/", {"status": status}).status_code == 200
     request_id = new_request(shipper, demo).data["request_id"]
     assert codes_of(d3.get("/api/calls/").data[0]) == ["OVERLAP"]

@@ -1139,7 +1139,6 @@ COMMENT ON COLUMN freight.location_consents.policy_version IS '기사가 읽은 
 COMMENT ON COLUMN freight.location_consents.withdrawn_at IS '동의를 거둔 시각. 비어 있으면 동의 중이다.';
 
 -- 인수 번호 확인(이슈 #72). 받는 사람, 하차지 도착 시각, 인수 번호, 화주 승인, 확인 기록, 모의 메시지를 저장한다.
--- 확인 없이 하차 완료를 막는 검사는 여기에 없다. 서버의 인수 번호 API와 함께 병합한다.
 
 -- 받는 사람. 배차된 뒤에도 화주가 고칠 수 있게 요청 차수가 아니라 요청에 둔다. 예전 요청은 비어 있다.
 ALTER TABLE freight.requests ADD COLUMN IF NOT EXISTS receiver_name text;
@@ -1371,5 +1370,59 @@ END $$;
 CREATE OR REPLACE TRIGGER cargo_route_check BEFORE UPDATE ON freight.route_revisions
     FOR EACH ROW WHEN (NEW.confirmed AND NOT OLD.confirmed AND NEW.route_revision>1)
     EXECUTE FUNCTION freight.check_add_on_codes();
+
+-- 화주가 입력한 상차지·하차지의 주소와 좌표를 요청 차수에 저장한다. 매칭은 지금처럼 거점으로 한다.
+-- 거점을 바로 고른 요청과 예전 요청은 비어 있다. 상차지와 하차지 중 한쪽만 있어도 된다.
+-- 자동 계산 컬럼(geography)은 두지 않는다. begin_pickup_change()가 행 전체를 복사해 새 차수를 만들 때 오류가 난다.
+-- 공간 조회에서는 ST_SetSRID(ST_MakePoint(경도,위도),4326)::geography로 바꿔 쓴다.
+ALTER TABLE freight.request_revisions
+    ADD COLUMN IF NOT EXISTS origin_address text,
+    ADD COLUMN IF NOT EXISTS origin_lat numeric(9,6),
+    ADD COLUMN IF NOT EXISTS origin_lon numeric(9,6),
+    ADD COLUMN IF NOT EXISTS destination_address text,
+    ADD COLUMN IF NOT EXISTS destination_lat numeric(9,6),
+    ADD COLUMN IF NOT EXISTS destination_lon numeric(9,6);
+
+-- 주소, 위도, 경도는 함께 입력하거나 함께 비운다.
+ALTER TABLE freight.request_revisions DROP CONSTRAINT IF EXISTS request_origin_address_check;
+ALTER TABLE freight.request_revisions ADD CONSTRAINT request_origin_address_check CHECK (
+    num_nonnulls(origin_address,origin_lat,origin_lon) IN (0,3) AND btrim(origin_address)<>''
+    AND origin_lat BETWEEN -90 AND 90 AND origin_lon BETWEEN -180 AND 180);
+ALTER TABLE freight.request_revisions DROP CONSTRAINT IF EXISTS request_destination_address_check;
+ALTER TABLE freight.request_revisions ADD CONSTRAINT request_destination_address_check CHECK (
+    num_nonnulls(destination_address,destination_lat,destination_lon) IN (0,3) AND btrim(destination_address)<>''
+    AND destination_lat BETWEEN -90 AND 90 AND destination_lon BETWEEN -180 AND 180);
+
+COMMENT ON COLUMN freight.request_revisions.origin_address IS '화주가 입력한 상차지 주소. 비어 있으면 상차 거점의 주소를 쓴다.';
+COMMENT ON COLUMN freight.request_revisions.origin_lat IS '상차지 주소의 위도(WGS84)';
+COMMENT ON COLUMN freight.request_revisions.origin_lon IS '상차지 주소의 경도(WGS84)';
+COMMENT ON COLUMN freight.request_revisions.destination_address IS '화주가 입력한 하차지 주소. 비어 있으면 하차 거점의 주소를 쓴다.';
+COMMENT ON COLUMN freight.request_revisions.destination_lat IS '하차지 주소의 위도(WGS84)';
+COMMENT ON COLUMN freight.request_revisions.destination_lon IS '하차지 주소의 경도(WGS84)';
+
+-- 인수 확인 없이는 하차 완료를 저장하지 않는다(이슈 #72). 서버의 인수 번호 API와 함께 병합한다.
+-- 결제는 하차를 완료한 배차만 받으므로(guard_payment) 함께 막힌다. 이미 완료된 예전 배차는 그대로 둔다.
+CREATE OR REPLACE FUNCTION freight.require_receipt() RETURNS trigger
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE aid text;
+BEGIN
+    IF TG_TABLE_NAME='requests' THEN
+        SELECT assignment_id INTO aid FROM assignments WHERE request_id=NEW.request_id;
+    ELSE
+        aid := NEW.assignment_id;
+    END IF;
+    IF NOT EXISTS (SELECT FROM delivery_confirmations WHERE assignment_id=aid) THEN
+        RAISE EXCEPTION 'RECEIPT_REQUIRED 받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.';
+    END IF;
+    RETURN NEW;
+END $$;
+
+-- 하차 완료가 남는 세 곳을 모두 막는다. 어느 하나만 막으면 나머지를 직접 고쳐 완료한 것처럼 보일 수 있다.
+CREATE OR REPLACE TRIGGER receipt_check BEFORE UPDATE OF status ON freight.requests FOR EACH ROW
+    WHEN (NEW.status='COMPLETED' AND OLD.status<>'COMPLETED') EXECUTE FUNCTION freight.require_receipt();
+CREATE OR REPLACE TRIGGER receipt_check BEFORE UPDATE OF completed_at ON freight.assignments FOR EACH ROW
+    WHEN (NEW.completed_at IS NOT NULL AND OLD.completed_at IS NULL) EXECUTE FUNCTION freight.require_receipt();
+CREATE OR REPLACE TRIGGER receipt_check BEFORE INSERT OR UPDATE OF event_type ON freight.transport_events FOR EACH ROW
+    WHEN (NEW.event_type='COMPLETED') EXECUTE FUNCTION freight.require_receipt();
 
 COMMIT;

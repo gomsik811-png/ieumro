@@ -10,7 +10,7 @@ from dispatch.models import Availability, Driver
 from model import dispatch as rules
 
 from .test_api import login_as, signup
-from .test_dispatch import ACCEPT, at, race
+from .test_dispatch import ACCEPT, at, confirm_receipt, race
 from .test_matching import answer, cards, clock, find  # noqa: F401
 
 LIST = "/api/driver/availability/"
@@ -40,6 +40,8 @@ def finish(driver, shipper, assignment_id):
     for client in (driver, shipper):
         client.post(f"{base}/contract/sign/", sha)
     for status in ("LOADED", "IN_TRANSIT", "COMPLETED"):
+        if status == "COMPLETED":
+            confirm_receipt(base)
         assert driver.post(f"{base}/status/", {"status": status}).status_code == 200
 
 

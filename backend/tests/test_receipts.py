@@ -264,3 +264,25 @@ def test_previews_accept_the_receiver_the_form_sends(login, demo):
     compared = shipper.post(URL, form)
     assert compared.status_code == 200, compared.data
     assert PHONE not in str(slots.data) + str(compared.data)
+
+
+@pytest.mark.parametrize("by", ["CODE", "SHIPPER"])
+def test_clock_moved_back_after_arrival_does_not_block_completion(arrived, scalar, by):
+    """도착을 누른 뒤 서버 시계가 뒤로 보정된 상황. 완료 시각이 도착 시각보다 빨라지면 DB가 저장을 막는다."""
+    d3, shipper, base = arrived
+    code = latest_code()
+    execute("UPDATE assignments SET arrived_at=clock_timestamp()+interval '5 sec'")
+    if by == "CODE":
+        done = d3.post(f"{base}/receipt-code/verify/", {"code": code})
+    else:
+        send(d3, f"{base}/proofs/")
+        d3.post(f"{base}/receipt-exception/", {"reason": "연락 안 됨"})
+        done = shipper.post(f"{base}/receipt-exception/decide/", {"status": "APPROVED"})
+    assert (done.status_code, done.data["status"]) == (200, "COMPLETED")
+    assert scalar("SELECT completed_at>=arrived_at FROM assignments")
+
+
+def test_driver_cannot_skip_the_arrival(riding):
+    d3, _, base = riding
+    assert result(d3.post(f"{base}/status/", {"status": "COMPLETED"})) == (409, "RECEIPT_REQUIRED")
+    assert d3.get(f"{base}/").data["status"] == "IN_TRANSIT"
