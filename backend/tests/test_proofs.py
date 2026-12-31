@@ -11,7 +11,7 @@ from PIL import Image
 from dispatch import proofs as proofs_module
 
 from .test_api import login_as, signup
-from .test_dispatch import ACCEPT, race
+from .test_dispatch import ACCEPT, confirm_receipt, race
 
 
 @pytest.fixture(autouse=True)
@@ -42,6 +42,8 @@ def delivered(login):
     for client in (d3, shipper):
         client.post(f"{base}/contract/sign/", sha)
     for status in ("LOADED", "IN_TRANSIT", "COMPLETED"):
+        if status == "COMPLETED":
+            confirm_receipt(base)
         d3.post(f"{base}/status/", {"status": status})
     return d3, shipper, base
 

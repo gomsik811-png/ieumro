@@ -19,6 +19,7 @@ from .models import (
     CargoItem,
     Contract,
     ContractSignature,
+    DeliveryConfirmation,
     Driver,
     DriverVehicle,
     LocationConsent,
@@ -395,8 +396,7 @@ def change_status(assignment, status, lat=None, lon=None):
         return request
     if NEXT_STATUS.get(request.status) != status:
         raise Conflict("INVALID_STATUS", f"{request.status} 상태에서 {status}(으)로 바꿀 수 없습니다.")
-    unconfirmed = Assignment.objects.filter(pk=assignment.pk, arrived_at__isnull=False, delivery_confirmation=None)
-    if status == "COMPLETED" and unconfirmed.exists():
+    if status == "COMPLETED" and not DeliveryConfirmation.objects.filter(assignment=assignment).exists():
         raise Conflict("RECEIPT_REQUIRED", "받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.")
     if status == "LOADED":
         if lat is not None:
@@ -408,7 +408,8 @@ def change_status(assignment, status, lat=None, lon=None):
         Trip.objects.select_for_update(no_key=True).get(pk=assignment.trip_id)
     # 서버 시계가 뒤로 보정돼도 앞 단계보다 이른 시각을 남기지 않는다.
     steps = assignment.events.filter(event_type__in=NEXT_STATUS.values())
-    now = max(db_now(), assignment.assigned_at, *steps.values_list("occurred_at", flat=True))
+    before = [assignment.assigned_at, assignment.arrived_at, *steps.values_list("occurred_at", flat=True)]
+    now = max(db_now(), *filter(None, before))
     TransportEvent.objects.create(
         event_id=new_id("event"),
         assignment=assignment,
