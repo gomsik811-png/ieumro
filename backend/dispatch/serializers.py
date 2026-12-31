@@ -1,4 +1,5 @@
 import math
+import re
 from decimal import ROUND_UP, Decimal
 
 from django.conf import settings
@@ -9,6 +10,7 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from . import receipts
 from .mock_pg import CARDS
 from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
 
@@ -108,6 +110,17 @@ def total_volume_m3(length_cm, width_cm, height_cm, quantity):
     return (length_cm * width_cm * height_cm * quantity / 1_000_000).quantize(Decimal("0.0001"), ROUND_UP)
 
 
+class ReceiverSerializer(serializers.Serializer):
+    receiver_name = serializers.CharField(max_length=50, help_text="받는 사람의 이름")
+    receiver_phone = serializers.CharField(max_length=20, help_text="받는 사람의 휴대폰. 010-1234-5678로 저장한다")
+
+    def validate_receiver_phone(self, value):
+        digits = re.sub(r"[\s-]", "", value)
+        if not re.fullmatch(r"01[016789][0-9]{7,8}", digits):
+            raise serializers.ValidationError("휴대폰 번호를 확인해 주세요.")
+        return f"{digits[:3]}-{digits[3:-4]}-{digits[-4:]}"
+
+
 class RequestCreateSerializer(serializers.Serializer):
     origin_hub_id = serializers.CharField()
     destination_hub_id = serializers.CharField()
@@ -153,6 +166,10 @@ class RequestCreateSerializer(serializers.Serializer):
         required=False,
         help_text="등록 화면을 열 때 만든 고유 번호. 같은 번호로 다시 보내면 처음 등록한 요청을 돌려준다",
     )
+    receiver_name = serializers.CharField(max_length=50, required=False, help_text="받는 사람의 이름. 휴대폰과 함께 보낸다")
+    receiver_phone = serializers.CharField(max_length=20, required=False, help_text="인수 번호를 받을 휴대폰")
+
+    validate_receiver_phone = ReceiverSerializer.validate_receiver_phone
 
     def validate(self, data):
         if data["preferred_at"] <= timezone.now():
@@ -165,6 +182,9 @@ class RequestCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({"payment_due_on": "오늘 이후의 날짜를 입력해 주세요."})
         if data.get("loading_requester_phone") and not data.get("loading_requester_name"):
             raise serializers.ValidationError({"loading_requester_name": "화물적재요청자의 이름을 입력해 주세요."})
+        if missing := {"receiver_name", "receiver_phone"} - data.keys():
+            if len(missing) == 1:
+                raise serializers.ValidationError({missing.pop(): "받는 사람의 이름과 휴대폰을 함께 입력해 주세요."})
         return self.with_volume(data)
 
     def validate_category_code(self, code):
@@ -222,10 +242,55 @@ class OrderSerializer(serializers.Serializer):
     payment_due_on = serializers.DateField(allow_null=True, help_text="지급 예정일. 화주가 정하지 않았으면 null")
 
 
+class ReceiptCodeSerializer(serializers.Serializer):
+    status = serializers.CharField(help_text="SENT, EXPIRED, LOCKED")
+    expires_at = serializers.DateTimeField()
+    remaining_attempts = serializers.IntegerField(help_text="더 틀릴 수 있는 횟수. 0이면 잠김")
+    resend_at = serializers.DateTimeField(help_text="이 시각부터 다시 보낼 수 있다")
+
+
+class ReceiptExceptionSerializer(serializers.Serializer):
+    status = serializers.CharField(help_text="PENDING, APPROVED, REJECTED")
+    reason = serializers.CharField()
+    requested_at = serializers.DateTimeField()
+    reject_reason = serializers.CharField(allow_null=True)
+
+
+class ReceiptSerializer(serializers.Serializer):
+    """인수 확인 상태. 인수 번호는 기사와 화주 누구에게도 여기로 보내지 않는다."""
+
+    receiver_name = serializers.CharField(allow_null=True)
+    receiver_phone = serializers.CharField(allow_null=True)
+    arrived_at = serializers.DateTimeField(allow_null=True, help_text="하차지에 도착한 시각")
+    code = ReceiptCodeSerializer(allow_null=True, help_text="보낸 번호가 없으면 null")
+    exception = ReceiptExceptionSerializer(allow_null=True, help_text="화주 승인 요청. 사진은 배차의 proofs")
+    confirmed_at = serializers.DateTimeField(allow_null=True)
+    confirmed_by = serializers.CharField(allow_null=True, help_text="CODE 번호로 확인, SHIPPER 화주가 승인")
+
+
+class ReceiptCodeInputSerializer(serializers.Serializer):
+    code = serializers.RegexField(r"^[0-9]{6}\Z", help_text="받는 사람이 알려 준 숫자 6자리")
+
+
+class ReceiptAskSerializer(serializers.Serializer):
+    reason = serializers.CharField(max_length=200, help_text="번호를 받지 못한 사유")
+
+
+class DemoMessageSerializer(serializers.Serializer):
+    receiver_phone = serializers.CharField(source="to_phone")
+    body = serializers.CharField()
+    sent_at = serializers.DateTimeField()
+
+
 class SigningSerializer(serializers.Serializer):
     assignment_id = serializers.CharField()
     contract_status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
     signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
+    receipt = serializers.SerializerMethodField()
+
+    @extend_schema_field(ReceiptSerializer)
+    def get_receipt(self, assignment):
+        return ReceiptSerializer(receipts.summary(assignment)).data
 
 
 class FarePreviewInputSerializer(serializers.Serializer):
@@ -374,6 +439,8 @@ class CargoInputSerializer(serializers.Serializer):
 
 
 class RequestSerializer(OrderSerializer):
+    receiver_name = serializers.CharField(source="request.receiver_name", allow_null=True)
+    receiver_phone = serializers.CharField(source="request.receiver_phone", allow_null=True)
     cargo_input = CargoInputSerializer(allow_null=True, help_text="단일 품목의 입력값. 원본을 특정하지 못하면 null")
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")

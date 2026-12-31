@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw/http'
 import type { components } from '@/shared/api/schema'
 import type { Assignment, Availability, Call, Contract, FareItem, FareItemCreate, FareItemDecide, LocationInput, Me, MyVehicle, Order, Payment, PaymentCreate, RequestCreate, Role, Settlement, ShipperRequest, Signup, Tracking, VehicleInput } from '@/shared/api/types'
 import { addMinutes, CATEGORIES, HUBS, LANES, order, readDb, REGIONS, VEHICLE_CODES, writeDb, type Db, type StoredAssignment } from './db'
+import { orderOf, receiptHandlers, receiptOf } from './receipt'
 
 type Reason = components['schemas']['Reason']
 
@@ -16,7 +17,7 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
   return {
     ...item,
     assignment: found
-      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles }
+      ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles, receipt: receiptOf(db, found) }
       : null,
     settlement: found && item.status === 'COMPLETED' ? leftToSettle(db, found) : null,
   }
@@ -31,9 +32,10 @@ function leftToSettle(db: Db, item: StoredAssignment): ShipperRequest['settlemen
   }
 }
 
-function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: StoredAssignment): Assignment {
-  const request = find(db, item.request_id) as Order
-  return { ...item, status: request.status, request }
+function assignmentOf(db: Db, stored: StoredAssignment): Assignment {
+  const { driver: _driver, terms: _terms, ...item } = stored
+  const request = orderOf(find(db, item.request_id)!)
+  return { ...item, status: request.status, request, receipt: receiptOf(db, stored) }
 }
 
 /** 모의 자료의 경로는 두 거점을 이은 선이다. 실제 도로 경로는 서버에만 있다. */
@@ -129,13 +131,14 @@ function rejectVehicle(db: Db, input: VehicleInput, id?: string) {
 /** 로그인한 회원을 확인하고, 처리한 뒤 바뀐 자료를 저장한다. */
 function as(role: Role | null, handle: (context: { db: Db; me: Me; id: string; body: unknown; query: URLSearchParams }) => Response) {
   return async ({ request, params }: { request: Request; params: Record<string, unknown> }) => {
+    // 본문을 다 받은 뒤에 읽고 쓴다. 그 사이에 기다리면 다른 탭이 바꾼 자료를 옛값으로 덮는다.
+    const text = await request.text()
     const db = readDb()
     const me = db.members[request.headers.get('Authorization')?.replace('Bearer ', '') ?? '']
     if (!me) return reject(401, 'TOKEN_NOT_VALID', '로그인이 만료되었습니다. 다시 로그인해 주세요.')
     if (role && me.role !== role) return reject(403, 'PERMISSION_DENIED', '사용할 수 없는 기능입니다.')
-    const text = await request.text()
     const response = handle({ db, me, id: String(params.id ?? ''), body: text ? JSON.parse(text) : null, query: new URL(request.url).searchParams })
-    writeDb(db)
+    if (request.method !== 'GET') writeDb(db)
     return response
   }
 }
@@ -340,7 +343,7 @@ export const handlers = [
       return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { category_code: ['목록에 없는 화물 종류입니다.'] } })
     const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
     const category_code = input.category_code ?? null
-    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at })
+    const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at, receiver_name: input.receiver_name ?? null, receiver_phone: input.receiver_phone ?? null })
     db.requests.unshift(created)
     db.submissions[submission_id] = id
     return HttpResponse.json(withAssignment(db, created), { status: 201 })
@@ -361,7 +364,7 @@ export const handlers = [
   http.get('*/api/calls/', as('DRIVER', ({ db, me }) => {
     const open = db.requests.filter((item) => item.status === 'OPEN' && item.dispatch_mode === 'DIRECT')
     const shifts = db.availability[me.username]?.length ?? 0
-    return HttpResponse.json(open.map((item) => callFor(me, mine(db, me).length > 0, item, shifts)))
+    return HttpResponse.json(open.map((item) => callFor(me, mine(db, me).length > 0, orderOf(item), shifts)))
   })),
   http.post('*/api/calls/:id/accept/', as('DRIVER', ({ db, me, id }) => {
     const item = find(db, id)
@@ -462,13 +465,14 @@ export const handlers = [
     const { status } = body as { status: string }
     if (request.status !== status) {
       if (NEXT[request.status] !== status) return reject(409, 'INVALID_STATUS', `${request.status} 상태에서 ${status}(으)로 바꿀 수 없습니다.`)
+      if (status === 'COMPLETED') return reject(409, 'RECEIPT_REQUIRED', '받는 사람의 인수 번호나 화주의 승인이 있어야 하차를 완료할 수 있습니다.')
       if (item.contract_status !== 'SIGNED') return reject(409, 'CONTRACT_NOT_SIGNED', '화주와 기사가 모두 서명해야 상차를 완료할 수 있습니다.')
       request.status = status
       const now = new Date().toISOString()
       if (status === 'LOADED') item.loaded_at = now
       if (status === 'IN_TRANSIT') item.in_transit_at = now
-      if (status === 'COMPLETED') item.completed_at = now
     }
     return HttpResponse.json(assignmentOf(db, item))
   })),
+  ...receiptHandlers({ as, mine, reject, assignmentOf }),
 ]

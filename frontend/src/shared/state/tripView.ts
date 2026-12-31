@@ -5,7 +5,7 @@ export type TripView = {
   message: string
   /** 진행 단계에서 지금 하는 일: 0 서명, 1 상차하고 출발, 2 하차, 3 끝 */
   step: number
-  action: { kind: 'sign' } | { kind: 'move'; to: TripStatus; label: string; locked?: string } | null
+  action: { kind: 'sign' } | { kind: 'unload'; arrived: boolean } | { kind: 'move'; to: TripStatus; label: string; locked?: string } | null
 }
 
 /** 기사의 내 운송 화면. 기능 명세서 2장의 P7 표를 따른다. */
@@ -27,9 +27,12 @@ export function tripView(assignment: Assignment): TripView {
       return { message: '짐을 모두 실었습니다. 출발해 주세요', step: 1, action: { kind: 'move', to: 'IN_TRANSIT', label: '출발하기' } }
     case 'IN_TRANSIT':
       return {
-        message: `${assignment.request.destination.area} 하차지로 이동 중입니다`,
+        message: assignment.receipt?.arrived_at
+          ? '하차지에 도착했습니다. 인수 번호를 받아 입력해 주세요'
+          : `${assignment.request.destination.area} 하차지로 이동 중입니다`,
         step: 2,
-        action: { kind: 'move', to: 'COMPLETED', label: '하차 완료하기' },
+        // 기사 혼자서는 하차를 완료할 수 없다. 받는 사람의 번호나 화주의 승인이 필요하다(#72).
+        action: { kind: 'unload', arrived: Boolean(assignment.receipt?.arrived_at) },
       }
     case 'COMPLETED':
       return { message: '운송을 마쳤습니다', step: 3, action: null }

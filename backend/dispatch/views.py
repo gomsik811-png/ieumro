@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import add_ons, eligibility, fare_items, offers, payments, proofs, recommend, services
+from . import add_ons, eligibility, fare_items, offers, payments, proofs, receipts, recommend, services
 from . import model_fares
 from . import serializers as s
 from .errors import Conflict
@@ -31,6 +31,7 @@ from .models import (
     CargoItem,
     Contract,
     DeliveryProof,
+    DemoMessage,
     Driver,
     DriverPreferredRegion,
     DriverVehicle,
@@ -78,7 +79,9 @@ def me_data(user):
 def with_signing(rows):
     """배차마다 지금 유효한 계약의 상태와 서명한 쪽을 붙인다."""
     current = Contract.objects.exclude(status="SUPERSEDED").prefetch_related("signatures")
-    return rows.prefetch_related(Prefetch("contracts", current, to_attr="current_contracts"))
+    return rows.select_related("request", "delivery_confirmation").prefetch_related(
+        Prefetch("contracts", current, to_attr="current_contracts"), "delivery_codes", "delivery_approvals"
+    )
 
 
 def add_signing(assignment):
@@ -875,7 +878,7 @@ class AssignmentStatusView(APIView):
         request=s.StatusSerializer,
         responses={
             200: s.AssignmentSerializer,
-            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED"}),
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED"}),
         },
     )
     def post(self, request, assignment_id):
@@ -920,6 +923,149 @@ class AssignmentLocationView(APIView):
         return Response(self.tracking(request, assignment_id), status=201)
 
 
+class ReceiverView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="받는 사람 고치기",
+        description="하차를 완료하기 전까지 화주만 고칩니다. 도착한 뒤 이름이나 휴대폰이 바뀌면 이전 인수 번호는 무효가 되고 새 번호로 다시 보냅니다.",
+        request=s.ReceiverSerializer,
+        responses={
+            200: s.RequestSerializer,
+            **errors({400: "INVALID_INPUT", 404: "REQUEST_NOT_FOUND", 409: "REQUEST_LOCKED"}),
+        },
+    )
+    def put(self, request, request_id):
+        data = parse(s.ReceiverSerializer, request)
+        receipts.set_receiver(request.member, request_id, data["receiver_name"], data["receiver_phone"])
+        return Response(one_request(request, request_id))
+
+
+class ReceiverMessageView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="받는 사람 휴대폰(시연)",
+        description="실제로 보내지 않은 문자를 보여 줍니다. 인수 번호가 그대로 있어 기사는 볼 수 없고, 시연이 아니면 404입니다.",
+        responses={200: s.DemoMessageSerializer(many=True), **errors({404: "REQUEST_NOT_FOUND"})},
+    )
+    def get(self, request, request_id):
+        mine = Request.objects.filter(pk=request_id, shipper=request.member)
+        if settings.DATA_MODE != "DEMO" or not mine.exists():
+            raise Conflict("REQUEST_NOT_FOUND", "요청을 찾을 수 없습니다.", status=404)
+        rows = DemoMessage.objects.filter(request_id=request_id).order_by("-sent_at")
+        return Response(s.DemoMessageSerializer(rows, many=True).data)
+
+
+class ArriveView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="하차지 도착",
+        description="받는 사람에게 인수 번호를 보냅니다. 다시 보내도 새 번호를 보내지 않습니다.",
+        request=None,
+        responses={200: s.AssignmentSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT"})},
+    )
+    def post(self, request, assignment_id):
+        receipts.arrive(find_assignment(request, assignment_id))
+        return Response(one_assignment(request, assignment_id))
+
+
+class ReceiptCodeSendView(APIView):
+    permission_classes = [IsMember]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="인수 번호 다시 보내기",
+        description="이전 번호는 무효가 됩니다. 1분 간격으로, 받는 휴대폰마다 처음 보낸 것을 포함해 5번까지 보냅니다.",
+        request=None,
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_ARRIVED, NO_RECEIVER, SEND_UNAVAILABLE, ALREADY_CONFIRMED",
+                429: "RESEND_TOO_SOON, RESEND_LIMIT",
+            }),
+        },
+    )
+    def post(self, request, assignment_id):
+        receipts.resend(find_assignment(request, assignment_id))
+        return Response(one_assignment(request, assignment_id))
+
+
+class ReceiptCodeVerifyView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="인수 번호 확인",
+        description="번호가 맞으면 하차를 완료합니다. 5번 틀리면 잠기고 새 번호를 보내야 합니다.",
+        request=s.ReceiptCodeInputSerializer,
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_ARRIVED, NO_RECEIVER, CODE_EXPIRED, CODE_LOCKED",
+                422: "CODE_MISMATCH. remaining_attempts를 함께 보낸다",
+            }),
+        },
+    )
+    def post(self, request, assignment_id):
+        code = parse(s.ReceiptCodeInputSerializer, request)["code"]
+        receipts.verify(find_assignment(request, assignment_id), code)
+        return Response(one_assignment(request, assignment_id))
+
+
+class ReceiptExceptionView(APIView):
+    permission_classes = [IsDriver]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="화주에게 승인 요청",
+        description="번호를 받지 못했을 때 씁니다. 사진을 먼저 올려야 합니다. 이미 기다리는 요청이 있으면 그대로 둡니다.",
+        request=s.ReceiptAskSerializer,
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_ARRIVED, PROOF_REQUIRED, ALREADY_CONFIRMED",
+            }),
+        },
+    )
+    def post(self, request, assignment_id):
+        reason = parse(s.ReceiptAskSerializer, request)["reason"]
+        receipts.ask_shipper(find_assignment(request, assignment_id), reason)
+        return Response(one_assignment(request, assignment_id))
+
+
+class ReceiptExceptionDecideView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["인수 확인"],
+        summary="승인 요청 처리",
+        description="승인하면 하차를 완료합니다. 반려하면 기사가 번호를 입력하거나 다시 요청할 수 있습니다.",
+        request=s.FareItemDecideSerializer,
+        responses={
+            200: s.AssignmentSerializer,
+            **errors({
+                400: "INVALID_INPUT",
+                404: "ASSIGNMENT_NOT_FOUND",
+                409: "NOT_ARRIVED, NO_PENDING_EXCEPTION, ALREADY_CONFIRMED",
+            }),
+        },
+    )
+    def post(self, request, assignment_id):
+        data = parse(s.FareItemDecideSerializer, request)
+        receipts.decide(find_assignment(request, assignment_id), **data)
+        return Response(one_assignment(request, assignment_id))
+
+
 class ProofListView(APIView):
     permission_classes = [IsDriver]
     parser_classes = [MultiPartParser]
@@ -927,7 +1073,7 @@ class ProofListView(APIView):
     @extend_schema(
         tags=["배차"],
         summary="인수증 사진 올리기",
-        description="하차를 완료한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.",
+        description="하차지에 도착한 배차에 한 장씩 올립니다. 배차마다 10장까지이며 촬영 위치 정보는 지우고 저장합니다.",
         request={"multipart/form-data": s.ProofUploadSerializer},
         responses={
             201: s.ProofSerializer,
@@ -935,7 +1081,7 @@ class ProofListView(APIView):
             **errors({
                 400: "INVALID_INPUT, INVALID_IMAGE, FILE_TOO_LARGE",
                 404: "ASSIGNMENT_NOT_FOUND",
-                409: "NOT_COMPLETED, TOO_MANY_PROOFS",
+                409: "NOT_ARRIVED, TOO_MANY_PROOFS",
             }),
         },
     )

@@ -8,7 +8,7 @@ import { useCargoCategories, useCreateRequest, useHubs } from '@/features/reques
 import { serverNow } from '@/shared/api/clock'
 import { ApiError } from '@/shared/api/error'
 import type { CargoCategory, Hub, RequestCreate, ShipperRequest } from '@/shared/api/types'
-import { fromLocalInput, newId, toLocalInput } from '@/shared/state/format'
+import { fromLocalInput, MOBILE, newId, phone, toLocalInput } from '@/shared/state/format'
 import { Button } from '@/shared/ui/base/button'
 import { Input, NativeSelect } from '@/shared/ui/base/input'
 import { CargoFare } from '@/shared/ui/CargoFare'
@@ -24,7 +24,7 @@ export function RequestNewPage() {
   const hubs = useHubs()
   const categories = useCargoCategories()
   const location = useLocation()
-  const copy = (location.state as { copy?: ShipperRequest } | null)?.copy
+  const copy = (location.state as { copy?: Copy } | null)?.copy
   if (hubs.isPending || categories.isPending) return <div className="p-4 lg:p-6"><Loading /></div>
   if (!hubs.data || !categories.data) {
     const retry = () => void Promise.all([hubs.refetch(), categories.refetch()])
@@ -33,14 +33,17 @@ export function RequestNewPage() {
   return <RequestForm key={location.key} hubs={hubs.data} categories={categories.data} copy={copy} />
 }
 
+/** 다시 등록할 때 채울 조건. 받는 사람은 화주의 요청에만 있다. */
+type Copy = Omit<ShipperRequest, 'assignment'>
+
 type Form = Record<
   | 'origin' | 'destination' | 'preferred' | 'latest' | 'type' | 'kind' | 'item' | 'weight' | 'fare' | 'load' | 'unload' | 'volume'
-  | 'deadline' | 'mode' | 'sizeMode' | 'length' | 'width' | 'height' | 'quantity',
+  | 'deadline' | 'mode' | 'receiver' | 'receiverPhone' | 'sizeMode' | 'length' | 'width' | 'height' | 'quantity',
   string
 > & { consolidation: boolean; isCopy: boolean }
 
 /** 총부피만으로는 원래 치수를 입력했는지 알 수 없다. 불명확한 요청은 화주가 다시 선택한다. */
-function initialSizeMode(copy?: ShipperRequest) {
+function initialSizeMode(copy?: Copy) {
   if (!copy) return 'NONE'
   const cargo = copy.cargo_input
   if (!cargo || !Number.isInteger(cargo.quantity) || cargo.quantity < 1 || cargo.quantity > 10000) return ''
@@ -49,7 +52,7 @@ function initialSizeMode(copy?: ShipperRequest) {
   return sides.every((side) => Number(side) > 0) ? 'DIMENSIONS' : ''
 }
 
-function initial(copy?: ShipperRequest): Form {
+function initial(copy?: Copy): Form {
   const tomorrow = `${toLocalInput(new Date(serverNow().getTime() + 86_400_000)).slice(0, 10)}T09:00`
   const time = (iso: string) => (new Date(iso) > serverNow() ? toLocalInput(new Date(iso)) : tomorrow)
   const cargo = copy?.cargo_input
@@ -77,6 +80,8 @@ function initial(copy?: ShipperRequest): Form {
     deadline: copy?.delivery_deadline_at ? time(copy.delivery_deadline_at) : '',
     consolidation: copy?.allow_consolidation ?? false,
     mode: copy?.dispatch_mode ?? 'DIRECT',
+    receiver: copy?.receiver_name ?? '',
+    receiverPhone: copy?.receiver_phone ?? '',
   }
 }
 
@@ -101,11 +106,13 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
     unload_min: Number(form.unload),
     allow_consolidation: form.consolidation,
     dispatch_mode: form.mode === 'AUTO' ? 'AUTO' : 'DIRECT',
+    receiver_name: form.receiver.trim(),
+    receiver_phone: phone(form.receiverPhone),
     ...(form.consolidation && { delivery_deadline_at: fromLocalInput(form.deadline) }),
   }
 }
 
-function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: ShipperRequest }) {
+function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Copy }) {
   const [form, setForm] = useState(() => initial(copy))
   const create = useCreateRequest()
   // 숫자로 바꾸기 전의 입력을 구분한다. 빈칸과 0원은 서버 본문으로 변환하면 둘 다 0이 된다.
@@ -277,6 +284,19 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             <Input type="datetime-local" required min={form.latest} {...field('deadline')} />
           </Field>
         )}
+        <Field label="받는 사람" error={errorOf('receiver_name')}>
+          <Input required pattern=".*\S.*" title="이름을 입력해 주세요." maxLength={50} autoComplete="off" {...field('receiver')} />
+        </Field>
+        <Field
+          label="받는 사람 휴대폰"
+          hint={{ id: 'receiver-hint', text: '기사가 하차지에 도착하면 이 번호로 인수 번호를 보냅니다.' }}
+          error={errorOf('receiver_phone')}
+        >
+          <Input
+            type="tel" inputMode="tel" required pattern={MOBILE} title="010-1234-5678처럼 휴대폰 번호를 입력해 주세요."
+            maxLength={13} placeholder="010-0000-0000" autoComplete="off" aria-describedby="receiver-hint" {...field('receiverPhone')}
+          />
+        </Field>
         {form.mode === 'AUTO' && <CandidatePreview
           key={formKey}
           request={toBody(form, categories)}

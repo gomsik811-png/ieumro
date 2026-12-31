@@ -56,6 +56,8 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await shipper.getByLabel('화물 종류').selectOption('AMBIENT_FOOD')
     await shipper.getByLabel('품명 (선택)').fill('식품')
     await shipper.getByLabel('운임(원)').fill('90000')
+    await shipper.getByLabel('받는 사람', { exact: true }).fill('김받음')
+    await shipper.getByLabel('받는 사람 휴대폰').fill('010-0000-0000')
     await shipper.getByRole('button', { name: '콜 목록에 올리기' }).click()
     await expect(shipper.getByRole('alert')).toContainText('아직 거리와 주행 시간이 등록되지 않은 구간입니다.')
     await shipper.getByLabel('상차지').selectOption('YI')
@@ -149,8 +151,37 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await expect(shipper.getByRole('heading', { name: '하차지로 이동하고 있습니다' })).toBeVisible()
     await d3.reload()
     await expect(d3.getByText('화성 하차지로 이동 중입니다')).toBeVisible()
-    await d3.getByRole('button', { name: '하차 완료하기' }).click()
-    await d3.getByRole('button', { name: '하차 완료', exact: true }).click()
+  })
+
+  await test.step('받는 사람에게 간 번호를 기사가 입력해야 하차가 완료된다', async () => {
+    if (!mock) {
+      // seed_demo의 1041에는 받는 사람이 없다. 화주가 운송 중에도 등록할 수 있어야 한다.
+      await shipper.getByRole('button', { name: '받는 사람 등록' }).click()
+      await shipper.getByLabel('받는 사람', { exact: true }).fill('김인수')
+      await shipper.getByLabel('받는 사람 휴대폰').fill('01012345678')
+      await shipper.getByRole('button', { name: '저장' }).click()
+      await expect(shipper.getByText('김인수, 010-1234-5678')).toBeVisible()
+    }
+    await shipper.getByRole('button', { name: '받는 사람 휴대폰 보기 (시연)' }).click()
+    const receiver = shipper.getByRole('region', { name: '받는 사람 휴대폰' })
+    await expect(receiver.getByText('기사가 하차지에 도착하면 메시지가 옵니다.')).toBeVisible()
+    await d3.getByRole('button', { name: '하차지 도착' }).click()
+    await d3.getByRole('button', { name: '도착했습니다' }).click()
+    await expect(d3.getByRole('heading', { name: '인수 번호 확인' })).toBeVisible()
+    await noSideScroll(d3)
+    const message = receiver.getByText(/인수 번호 \d{3} \d{3}/)
+    await expect(message).toBeVisible()
+    const code = (await message.innerText()).match(/인수 번호 (\d{3} \d{3})/)![1]!
+    await expect(d3.getByRole('main')).not.toContainText(code)
+    await expect(shipper.getByRole('heading', { name: '기사가 하차지에 도착했습니다' })).toBeVisible()
+
+    await d3.getByLabel('인수 번호 6자리').fill(code === '000 000' ? '111 111' : '000 000')
+    await d3.getByRole('button', { name: '확인하고 하차 완료' }).click()
+    await expect(d3.getByRole('alert')).toContainText('4번 더 입력할 수 있습니다.')
+    await d3.getByLabel('인수 번호 6자리').fill(code)
+    await d3.getByRole('button', { name: '확인하고 하차 완료' }).click()
+    await expect(d3.getByText('하차를 완료했습니다')).toBeVisible()
+    await d3.getByRole('link', { name: '내 운송으로 가기' }).click()
     await expect(d3.getByText('진행 중인 운송이 없습니다')).toBeVisible()
     await expect(shipper.getByRole('heading', { name: '운송을 마쳤습니다' })).toBeVisible()
     await expect(d3.getByRole('switch', { name: '콜 받기' })).toHaveAttribute('aria-checked', 'false')
@@ -188,6 +219,38 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await expect(d3.getByRole('main')).toContainText('130,000원')
     await expect(d3.getByRole('link', { name: '추가 비용 올리기' })).toHaveCount(0)
   })
+})
+
+test('번호를 받지 못하면 화주가 사진을 보고 승인해야 하차가 끝난다', async ({ context }) => {
+  // 실제 서버에서는 앞 시험이 1041을 이미 끝냈다.
+  test.skip(!mock, '모의 서버에서만 확인한다.')
+  const shipper = await login(context, 'shipper')
+  const d3 = await login(context, 'd3', true)
+  await d3.getByRole('link', { name: '요청 1041 자세히 보기' }).click()
+  await d3.getByRole('button', { name: '수락하기' }).click()
+  await d3.getByRole('button', { name: '수락 확정' }).click()
+  await d3.getByRole('button', { name: '계약서에 서명하기' }).click()
+  await shipper.goto('/shipper/requests/1041')
+  await shipper.getByRole('button', { name: '계약서에 서명하기' }).click()
+  await d3.getByRole('link', { name: '내 운송으로 가기' }).click()
+  await d3.getByRole('button', { name: '상차 완료하고 출발' }).click()
+  await d3.getByRole('button', { name: '동의하지 않고 출발' }).click()
+  await d3.getByRole('button', { name: '하차지 도착' }).click()
+  await d3.getByRole('button', { name: '도착했습니다' }).click()
+
+  await d3.getByRole('button', { name: '인수 번호를 받을 수 없어요' }).click()
+  await d3.getByRole('radio', { name: '받는 사람이 없음' }).check()
+  await d3.getByLabel('내린 화물 사진').setInputFiles({ name: 'box.png', mimeType: 'image/png', buffer: await d3.screenshot() })
+  await d3.getByRole('button', { name: '화주에게 보내기' }).click()
+  await expect(d3.getByText('화주의 승인을 기다리고 있습니다')).toBeVisible()
+  await noSideScroll(d3)
+
+  await expect(shipper.getByRole('img', { name: '기사가 올린 하차 사진' })).toBeVisible()
+  await expect(shipper.getByRole('link', { name: /요청 1041/ })).toContainText('하차 승인 필요')
+  await shipper.getByRole('button', { name: '승인하고 하차 완료' }).click()
+  await shipper.getByRole('button', { name: '하차 승인' }).click()
+  await expect(shipper.getByRole('heading', { name: '운송을 마쳤습니다' })).toBeVisible()
+  await expect(d3.getByText('하차를 완료했습니다')).toBeVisible()
 })
 
 test('서버가 답하지 않으면 콜이 없다고 하지 않는다', async ({ context }) => {

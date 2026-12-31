@@ -31,6 +31,7 @@ function assignment(id = '1041', trip = 'A'): Assignment {
     request: order(id, 'YI-HS', pickup, { ...settings, status: 'ASSIGNED' }),
     driver_name: '기사', plate_no: null, assigned_at: pickup, depart_at: pickup, expected_unload_at: unload,
     contract_status: 'PENDING_SIGN', signed_roles: [], loaded_at: null, in_transit_at: null, completed_at: null, proofs: [],
+    receipt: { receiver_name: null, receiver_phone: null, arrived_at: null, code: null, exception: null, confirmed_at: null, confirmed_by: null },
   }
 }
 const offer: AddOnOffer = {

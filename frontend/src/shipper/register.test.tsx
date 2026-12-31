@@ -28,6 +28,8 @@ async function fill() {
   await userEvent.selectOptions(screen.getByLabelText('화물 종류'), 'AMBIENT_FOOD')
   await userEvent.type(screen.getByLabelText('품명 (선택)'), '식품')
   await userEvent.type(screen.getByLabelText('운임(원)'), '110000')
+  await userEvent.type(screen.getByLabelText('받는 사람'), '김받음')
+  await userEvent.type(screen.getByLabelText('받는 사람 휴대폰'), '010-0000-0000')
 }
 const submit = () => userEvent.click(screen.getByRole('button', { name: '콜 목록에 올리기' }))
 
@@ -40,7 +42,7 @@ it('응답이 없으면 같은 번호로, 내용을 고치면 새 번호로 보�
   // 자동으로 두 번 더 보낸 것도 모두 같은 번호다.
   expect(sent).toHaveLength(3)
   expect(new Set(sent.map((body) => body.submission_id)).size).toBe(1)
-  expect(sent[0]).toMatchObject({ preferred_at: `${TOMORROW}T09:00:00+09:00`, weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15, category_code: 'AMBIENT_FOOD', cargo_category: '식품' })
+  expect(sent[0]).toMatchObject({ preferred_at: `${TOMORROW}T09:00:00+09:00`, weight_kg: 500, dispatch_mode: 'DIRECT', load_min: 15, category_code: 'AMBIENT_FOOD', cargo_category: '식품', receiver_name: '김받음', receiver_phone: '010-0000-0000' })
   expect(sent[0]).not.toHaveProperty('volume_m3')
 
   // 연결이 돌아오면 버튼이 열린다.
@@ -273,4 +275,16 @@ it('화물 종류를 고르지 않으면 보내지 않는다', async () => {
   await submit()
   expect(called).toBe(false)
   expect(screen.getByLabelText<HTMLSelectElement>('화물 종류').validity.valueMissing).toBe(true)
+})
+
+it('받는 사람의 휴대폰 번호가 아니면 보내지 않는다', async () => {
+  let called = false
+  server.use(http.post('*/api/requests/', () => { called = true; return HttpResponse.json({}, { status: 201 }) }))
+  await fill()
+  const phone = screen.getByLabelText<HTMLInputElement>('받는 사람 휴대폰')
+  await userEvent.clear(phone)
+  await userEvent.type(phone, '02-123-4567')
+  await submit()
+  expect(called).toBe(false)
+  expect(phone.validity.patternMismatch).toBe(true)
 })

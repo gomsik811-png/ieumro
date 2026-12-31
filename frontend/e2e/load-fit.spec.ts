@@ -18,6 +18,8 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   await page.getByLabel('늦어도 이때까지').fill(day + 'T11:00')
   await page.getByLabel('차종').selectOption('COLD')
   await page.getByLabel('중량(kg)').fill('800')
+  await page.getByLabel('받는 사람', { exact: true }).fill('김인수')
+  await page.getByLabel('받는 사람 휴대폰').fill('010-1234-5678')
   await page.getByLabel('화물 종류').selectOption('CHILLED_FOOD')
   await page.getByLabel('운임(원)').fill('312000')
   await page.getByLabel('배차 방식').selectOption('AUTO')

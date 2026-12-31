@@ -11,6 +11,11 @@ export type HubPath = Schemas['HubPath']
 /** 화주의 요청, 기사의 콜, 배차가 함께 쓰는 화물 정보 */
 export type Order = Schemas['Order']
 export type ShipperRequest = Schemas['Request']
+/** 배차마다 하나인 하차 확인. 인수 번호 자체는 기사와 화주 누구에게도 오지 않는다. */
+export type Receipt = Schemas['Receipt']
+export type Receiver = Schemas['Receiver']
+/** 시연용 받는 사람 휴대폰의 메시지. 최신 메시지가 먼저 온다. */
+export type ReceiverMessage = Pick<Schemas['DemoMessage'], 'body' | 'sent_at'>
 export type Call = Schemas['Call']
 export type Assignment = Schemas['Assignment']
 /** 운송 지도: 도로 경로와 기사의 마지막 위치 */

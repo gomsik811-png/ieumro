@@ -1,7 +1,8 @@
 import type { Assignment, Availability, CargoCategory, Contract, FareItem, Hub, Me, MyVehicle, Order, Payment, Region, ShipperRequest, Tracking, VehicleCodes } from '@/shared/api/types'
+import type { StoredReceipt } from './receipt'
 
 // 화면 개발용 가상 자료. 조건 검사 같은 업무 규칙은 다시 만들지 않고 정해 둔 결과를 돌려준다.
-export type StoredAssignment = Omit<Assignment, 'request' | 'status'> & { driver: string; terms: Contract['terms'] }
+export type StoredAssignment = Omit<Assignment, 'request' | 'status' | 'receipt'> & { driver: string; terms: Contract['terms'] }
 export type Db = {
   requests: Omit<ShipperRequest, 'assignment'>[]
   assignments: StoredAssignment[]
@@ -19,9 +20,11 @@ export type Db = {
   vehicles: Record<string, MyVehicle[]>
   /** 기사별 선호 지역 코드. 예전에 저장된 모의 자료에는 없다. */
   regions?: Record<string, string[]>
+  /** 배차별 하차 확인 */
+  receipts: Record<string, StoredReceipt>
 }
 
-const KEY = 'ieumro.mock.v9'
+const KEY = 'ieumro.mock.v11'
 
 const hub = (hub_id: string, area: string, name: string, lat: string, lon: string): Hub => ({ hub_id, area, name, address: `${area} 가상 주소`, lat, lon })
 export const HUBS = [
@@ -70,7 +73,7 @@ export const LANES: Record<string, { km: number; drive: number }> = {
 
 export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString()
 
-export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Order>): Omit<ShipperRequest, 'assignment'> {
+export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Omit<ShipperRequest, 'assignment'>>): Omit<ShipperRequest, 'assignment'> {
   const [from, to] = lane.split('-')
   const { km, drive } = LANES[lane]!
   const load = more.load_min ?? 15
@@ -100,6 +103,8 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     hold: null,
     settlement: null,
     payment_due_on: null,
+    receiver_name: '김인수',
+    receiver_phone: '010-0000-0000',
     ...more,
   }
 }
@@ -120,6 +125,7 @@ function seed(): Db {
     submissions: {},
     positions: {},
     consents: {},
+    receipts: {},
     // 서버 시연 자료(backend/dispatch/demo/drivers.csv)의 D1, D3와 같은 값
     availability: {
       d1: [shift('av-d1', at('08:00'), at('12:00'), v1, 3, 10)],

@@ -36,6 +36,8 @@ async function openQuote() {
   change('중량(kg)', '500')
   change('화물 종류', 'AMBIENT_FOOD')
   change('운임(원)', '110000')
+  change('받는 사람', '김인수')
+  change('받는 사람 휴대폰', '010-1234-5678')
   click('추천 운임 보기')
   await screen.findByLabelText('비교용 적재함')
   change('비교용 적재함', 'WING')

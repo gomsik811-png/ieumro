@@ -18,6 +18,8 @@ test('현재·참고·추가 운임을 한 번에 비교하고 화주가 선택�
   await page.getByLabel('차종').selectOption('COLD')
   await page.getByLabel('중량(kg)').fill('800')
   await page.getByLabel('화물 종류').selectOption('CHILLED_FOOD')
+  await page.getByLabel('받는 사람', { exact: true }).fill('김인수')
+  await page.getByLabel('받는 사람 휴대폰').fill('010-1234-5678')
   const amount = page.getByLabel('운임(원)')
   await amount.fill('312000')
   await page.getByLabel('배차 방식').selectOption('AUTO')
