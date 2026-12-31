@@ -52,6 +52,11 @@ describe('화주 화면 고르기 (명세서 P6)', () => {
   ] as const)('목록 묶음 %o → %s', (more, group) => {
     expect(shipperGroup(view(more as unknown as Partial<ShipperRequest>))).toBe(group)
   })
+  it('기사를 기다리는 동안은 할 일이 아니고, 상차 시각이 지나면 다시 할 일이 된다', () => {
+    const waiting = { status: 'ON_HOLD', hold: hold(0), waiting: true }
+    expect(view(waiting)).toMatchObject({ label: '기사 기다리는 중', todo: false })
+    expect(view(waiting, new Date(PICKUP))).toMatchObject({ label: '배차 보류', todo: true })
+  })
   it('모르는 상태는 조용히 넘기지 않는다', () => {
     expect(() => view({ status: 'UNKNOWN' })).toThrow('UNKNOWN')
   })

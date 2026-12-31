@@ -31,7 +31,7 @@ export function RequestNewPage() {
     const retry = () => void Promise.all([hubs.refetch(), categories.refetch()])
     return <div className="p-4 lg:p-6"><LoadFailed message={(hubs.error ?? categories.error)?.message ?? ''} onRetry={retry} /></div>
   }
-  return <RequestForm key={location.key} hubs={hubs.data} categories={categories.data} copy={copy} />
+  return <RequestForm key={location.key} hubs={hubs.data.filter((hub) => hub.lat && hub.lon)} categories={categories.data} copy={copy} />
 }
 
 /** 다시 등록할 때 채울 조건. 받는 사람은 화주의 요청에만 있다. */
@@ -137,7 +137,12 @@ function toBody(form: Form, categories: CargoCategory[]): Omit<RequestCreate, 's
 }
 
 function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: CargoCategory[]; copy?: Copy }) {
-  const [form, setForm] = useState(() => initial(copy))
+  const [form, setForm] = useState(() => {
+    const first = initial(copy)
+    // 위치가 없는 거점은 거리를 구할 수 없어 목록에 없다. 복사한 요청이 그런 거점이면 다시 고르게 한다.
+    const known = (id: string) => (hubs.some((hub) => hub.hub_id === id) ? id : '')
+    return { ...first, origin: known(first.origin), destination: known(first.destination) }
+  })
   const create = useCreateRequest()
   // 숫자로 바꾸기 전의 입력을 구분한다. 빈칸과 0원은 서버 본문으로 변환하면 둘 다 0이 된다.
   const formKey = JSON.stringify(form)
@@ -179,7 +184,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
 
   const byAddress = Boolean(form.originPlace || form.destinationPlace)
   const bothPlaces = Boolean((form.originPlace || form.origin) && (form.destinationPlace || form.destination))
-  const route = useRoutePreview(byAddress && bothPlaces ? placesOf(form) : null)
+  const route = useRoutePreview(bothPlaces ? placesOf(form) : null)
   const setPlace = (name: 'originPlace' | 'destinationPlace') => (place: Place | null) =>
     // 혼적은 거점을 기준으로 계산해서 주소로 등록하는 화물에는 아직 쓸 수 없다.
     setForm((before) => ({ ...before, [name]: place, consolidation: place ? false : before.consolidation }))
@@ -195,7 +200,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           <h2 className="mb-2 text-[17px] font-bold">기사에게 이렇게 보입니다</h2>
           {origin && destination ? (
             <div className="grid gap-3 rounded-2xl bg-white p-2 ring-1 ring-road-line">
-              <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} />
+              <RouteSign order={{ origin, destination, route_km: route.data?.route_km ?? null }} waiting={route.isError ? undefined : '거리 확인 중'} />
               <div className="px-2 pb-1.5">
                 <CargoFare
                   order={{
@@ -212,7 +217,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             <p className="text-[15px] text-sub">상차지와 하차지를 고르면 콜 카드를 미리 볼 수 있습니다.</p>
           )}
           <p className="mt-3 text-sm text-sub">
-            {byAddress ? '배차되기 전에는 기사에게 동네까지만 보이고, 배차되면 전체 주소가 보입니다.' : '거리와 시간은 등록하면 서버가 채웁니다.'}
+            {byAddress ? '배차되기 전에는 기사에게 동네까지만 보이고, 배차되면 전체 주소가 보입니다.' : '거리는 등록한 뒤에도 그대로 적용됩니다.'}
           </p>
         </section>
       }
@@ -229,7 +234,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
           onHub={(destination) => setForm((before) => ({ ...before, destination }))} onPlace={setPlace('destinationPlace')}
           error={errorOf('destination_hub_id') ?? errorOf('destination_address')}
         />
-        {byAddress && bothPlaces && (
+        {bothPlaces && (
           <div aria-live="polite" className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] sm:col-span-2">
             {route.data ? (
               <>
@@ -239,7 +244,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
                 </p>
                 {route.data.problem
                   ? <p role="alert" className="mt-1 font-medium text-brake">{route.data.problem} 예상 운임은 확인할 수 있습니다.</p>
-                  : <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
+                  : byAddress && <p className="mt-1 text-sub">가까운 거점({route.data.origin_hub!.area} → {route.data.destination_hub!.area})을 운행하는 기사에게 보냅니다.</p>}
               </>
             ) : route.isError ? (
               <p role="alert" className="flex flex-wrap items-center gap-2 text-brake">

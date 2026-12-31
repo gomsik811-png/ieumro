@@ -7,7 +7,7 @@ API 목록은 [docs/API_목록.md](../docs/API_목록.md)에 있습니다. 서�
 ## 시연용 추천 모델
 
 [운임별 동시 비교와 혼적 검증 결과](../model/reports/comparison.md)에서 실행 조건, 화면과 예상값을 확인할 수 있습니다.
-혼적 시연은 새 시연용 DB에 `python manage.py seed_demo --add-ons`로 준비합니다.
+혼적 시연은 새 시연용 DB에 `python manage.py seed_demo --add-ons`로 준비합니다. 발표에서는 `--showcase`를 함께 붙입니다. 진행 단계가 다른 요청 9건(1031~1039)과 기사 J~N을 더 넣고, 모든 요청에 받는 사람을 넣습니다. 1041~1043의 배차 결과는 그대로입니다.
 운임별 비교는 값을 저장하지 않고, 혼적 수락은 기존 운행에 배차와 계약을 추가합니다.
 
 [운임과 기사 추천 서비스](../model/reports/service.md)는 저장소의 `model/artifacts/`에 포함한 두 JSON 파일을 사용합니다.
@@ -82,7 +82,7 @@ cp .env.example .env
 .venv/bin/python manage.py seed_demo --reset --add-ons --date 2027-01-07
 ```
 
-**`--reset`은 요청, 배차, 계약, 인수증 사진, 화주·기사 계정을 모두 지웁니다.** `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
+**`--reset`은 요청, 배차, 계약, 인수증 사진, 화주·기사 계정을 모두 지웁니다.** 따로 넣은 거점과 자료 출처도 지워지므로 시연 전용 DB와 사진 폴더에서만 씁니다. `DATA_MODE=DEMO`이고 실제 데이터가 없을 때만 실행됩니다.
 
 ## 구조
 

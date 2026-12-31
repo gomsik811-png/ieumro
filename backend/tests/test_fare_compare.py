@@ -103,7 +103,9 @@ def test_limits_permissions_untrusted_inputs_and_unknown_route(login, demo, sett
     ]
     for case in invalid:
         assert client.post(URL, case).status_code == 400, case
-    assert client.post(URL, body(demo, destination_hub_id="HS")).status_code == 400
+    # 정해 둔 구간이 아니면 도로를 조회한다. 시험에는 길찾기 키가 없어 거리를 확인하지 못한다.
+    unknown = client.post(URL, body(demo, destination_hub_id="HS"))
+    assert (unknown.status_code, unknown.data["code"]) == (503, "ROUTE_UNAVAILABLE")
     settings.DATA_MODE = "REAL"
     assert client.post(URL, data).status_code == 400
 

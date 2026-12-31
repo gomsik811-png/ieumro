@@ -24,6 +24,7 @@ def test_shipper_sees_assignment_and_signing(login):
     )
     expected = {
         "assignment_id": assignment_id, "contract_status": "PENDING_SIGN", "signed_roles": [], "receipt": receipt,
+        "expected_unload_at": "2027-01-01T11:00:00+09:00",
     }
     assert shipper.get("/api/requests/1041/").data["assignment"] == expected
 
@@ -113,7 +114,9 @@ def test_submitting_twice_at_once_creates_one_request(login, demo, scalar, attem
     assert scalar("SELECT count(*) FROM requests") == 4
 
 
-def test_date_header_is_readable_and_login_error_is_korean(login):
+def test_date_header_is_readable_and_login_error_is_korean(login, settings):
+    # 같은 출처로 운영하는 서버는 허용 목록이 비어 있다. 설정과 상관없이 같은 결과가 나오게 이 시험에서만 정한다.
+    settings.CORS_ALLOWED_ORIGINS = ["http://localhost:5173"]
     wrong = APIClient().post(
         "/api/auth/login/",
         {"username": "d3", "password": "wrong"},

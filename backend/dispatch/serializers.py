@@ -362,6 +362,7 @@ class SigningSerializer(serializers.Serializer):
     assignment_id = serializers.CharField()
     contract_status = serializers.CharField(help_text="PENDING_SIGN, SIGNED")
     signed_roles = serializers.ListField(child=serializers.ChoiceField(ROLES), help_text="서명한 쪽")
+    expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="지금 예정된 하차 완료 시각. 혼적으로 계약서의 시각보다 늦어질 수 있다")
     receipt = serializers.SerializerMethodField()
 
     @extend_schema_field(ReceiptSerializer)
@@ -490,6 +491,10 @@ class HoldSerializer(serializers.Serializer):
     paused_until = serializers.DateTimeField(allow_null=True, help_text="OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null")
 
 
+class WaitingSerializer(serializers.Serializer):
+    waiting = serializers.BooleanField(help_text="true면 맞는 기사가 생겼을 때 서버가 추천 콜을 보낸다")
+
+
 class MatchingSerializer(serializers.Serializer):
     expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_INT, help_text="화면에서 보고 있던 차수")
     pickup_at = serializers.DateTimeField(required=False, help_text="새 상차 시각. 빼면 같은 시각으로 다시 찾기")
@@ -522,6 +527,7 @@ class RequestSerializer(AssignedOrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
     hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")
+    waiting = serializers.BooleanField(source="request.wait_for_driver", help_text="기사 기다리기를 켰는지")
     settlement = RequestSettlementSerializer(allow_null=True, help_text="하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다")
 
 
@@ -816,7 +822,9 @@ class AssignmentSerializer(SigningSerializer):
     in_transit_at = serializers.DateTimeField(allow_null=True, help_text="운송을 시작한 시각")
     completed_at = serializers.DateTimeField(allow_null=True, help_text="하차를 완료한 시각")
     depart_at = serializers.DateTimeField(source="reserved_from", help_text="상차지로 출발해야 하는 시각")
-    expected_unload_at = serializers.DateTimeField(source="reserved_to", help_text="예상 하차 완료 시각")
+    is_next = serializers.BooleanField(
+        default=True, help_text="같은 운행에서 지금 처리할 화물인지. 순서가 아니면 상태를 바꿀 수 없다. 화주에게는 늘 true"
+    )
     proofs = serializers.SerializerMethodField()
     request = AssignedOrderSerializer(source="revision")
 

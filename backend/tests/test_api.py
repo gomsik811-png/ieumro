@@ -148,7 +148,6 @@ def test_confirmed_request_cannot_be_cancelled(login):
 @pytest.mark.parametrize(
     "extra, code",
     [
-        ({"destination_hub_id": "BS"}, "LANE_NOT_SUPPORTED"),
         ({"destination_hub_id": "YI"}, "INVALID_HUB"),
         ({"destination_hub_id": "none"}, "INVALID_HUB"),
         ({"weight_kg": 0}, "INVALID_INPUT"),

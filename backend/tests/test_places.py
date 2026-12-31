@@ -8,6 +8,7 @@ from django.core.cache import cache
 from rest_framework.test import APIClient
 
 from dispatch import places
+from dispatch.models import Hub
 
 from .test_dispatch import at, new_request
 from .test_fare_compare import SLOTS, URL, body
@@ -69,6 +70,34 @@ def test_one_side_may_stay_a_hub(login, kakao):
     data = login("shipper").post(PREVIEW, YONGIN | {"destination_hub_id": "HS"}).data
     assert (data["destination_area"], data["destination_hub"]["hub_id"]) == ("화성", "HS")
     assert kakao.asked == [("127.32000,37.19000", "126.90003,37.15556")]
+
+
+def test_two_hubs_without_a_fixed_distance_use_the_road(login, demo, kakao, scalar):
+    """정해 둔 시연 구간이 아닌 거점끼리도 거리를 미리 보고 등록할 수 있다."""
+    shipper, ends = login("shipper"), {"origin_hub_id": "YI", "destination_hub_id": "BS"}
+    kakao.reply = answer(km=350.04, seconds=14_400)
+    assert shipper.post(PREVIEW, ends).data["route_km"] == 350.0
+    created = new_request(shipper, demo, **ends)
+    assert created.status_code == 201, created.data
+    assert (created.data["route_km"], created.data["drive_min"], created.data["by_address"]) == (350.0, 240, False)
+    assert shipper.get("/api/hubs/path/", ends).data["path"]
+    assert len(kakao.asked) == 1  # 한 번 구한 거리를 함께 쓴다.
+    assert scalar("SELECT time_source FROM request_revisions WHERE request_id=%s", created.data["request_id"]) == "KAKAO"
+
+
+def test_fixed_demo_distance_does_not_ask_kakao(login, demo, kakao):
+    found = login("shipper").post(PREVIEW, {"origin_hub_id": "YI", "destination_hub_id": "HS"}).data
+    assert (found["route_km"], found["drive_min"], found["toll_krw"], found["problem"], kakao.asked) == (55, 80, None, None, [])
+
+
+def test_hub_without_a_location_says_why(login, demo, kakao):
+    Hub.objects.create(hub_id="SE", hub_type="WAREHOUSE", name="서울 가상 거점", address="서울 (가상)", area="서울",
+                       region_id="11000", data_mode="DEMO")
+    shipper, ends = login("shipper"), {"origin_hub_id": "YI", "destination_hub_id": "SE"}
+    for refused in (shipper.post(PREVIEW, ends), new_request(shipper, demo, **ends)):
+        assert result(refused) == (400, "LANE_NOT_SUPPORTED")
+        assert "위치가 등록되지 않아" in refused.data["message"]
+    assert shipper.get("/api/hubs/path/", ends).data["path"] == [] and kakao.asked == []
 
 
 def test_far_address_shows_the_fare_but_cannot_be_registered(login, demo, kakao):
@@ -143,13 +172,14 @@ def test_map_still_works_when_kakao_is_down(login, demo, kakao, monkeypatch):
 
 
 def test_auto_match_uses_the_nearest_hub(login, demo, kakao):
-    """1042와 같은 냉장 구간을 주소로 등록하면 같은 기사들에게 콜이 간다."""
+    """1042와 같은 냉장 구간을 주소로 등록하면 가까운 거점의 기사에게 콜이 간다."""
     kakao.reply = answer(248.7, 178 * 60)
     shipper = login("shipper")
     form = body(demo, **DAEJEON, **BUSAN)
     slots = shipper.post(SLOTS, form["request"])
     assert slots.status_code == 200, slots.data
-    assert slots.data["slots"][-1]["eligible_count"] == 2
+    # 11시에 거점에 딱 맞춰 오는 기사 B는 거점에서 1km 떨어진 이 주소에는 늦는다.
+    assert slots.data["slots"][-1]["eligible_count"] == 1
     compared = shipper.post(URL, form)
     assert compared.status_code == 200, compared.data
     assert compared.data["fare_preview"]["route_km"] == 248.7

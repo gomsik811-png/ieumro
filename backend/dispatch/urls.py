@@ -39,6 +39,7 @@ urlpatterns = [
     path("requests/slots/preview/", v.RequestSlotsPreviewView.as_view()),
     path("requests/<str:request_id>/", v.RequestDetailView.as_view()),
     path("requests/<str:request_id>/slots/", v.RequestSlotsView.as_view()),
+    path("requests/<str:request_id>/waiting/", v.WaitingView.as_view()),
     path("requests/<str:request_id>/matchings/", v.RequestMatchingView.as_view()),
     path("requests/<str:request_id>/cancel/", v.RequestCancelView.as_view()),
     path("requests/<str:request_id>/receiver/", v.ReceiverView.as_view()),

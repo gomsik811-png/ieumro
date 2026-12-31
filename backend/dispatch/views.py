@@ -18,7 +18,7 @@ from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from . import add_ons, eligibility, fare_items, offers, payments, places, proofs, receipts, recommend, services
+from . import add_ons, eligibility, fare_items, offers, payments, places, proofs, receipts, recommend, services, trip_progress
 from . import model_fares
 from . import serializers as s
 from .errors import Conflict
@@ -129,7 +129,9 @@ def request_data(request, request_id=None):
         row.assignment = assignments.get(row.request_id)
         row.settlement = settlements.get(row.request_id)
         row.offering = offering.get(row.request_id)
-        row.hold = offers.hold_summary(row, request.member) if row.request.status == "ON_HOLD" else None
+        held = row.request.status == "ON_HOLD"
+        # 목록은 자주 다시 조회하므로 잠시 전의 결과를 쓴다. 상세는 늘 새로 확인한다.
+        row.hold = offers.hold_summary(row, request.member, fresh=request_id is not None) if held else None
     return s.RequestSerializer(rows, many=True).data
 
 
@@ -154,13 +156,13 @@ def check_hubs(data):
 
 
 def check_places(data, *, served=True):
-    """주소를 가까운 거점에 연결하고 도로 경로를 구한다. 거점만 골랐으면 경로는 None이다.
+    """주소를 가까운 거점에 연결하고 도로 경로를 구한다. 거리를 정해 둔 시연 구간이면 경로는 None이다.
 
     served가 False면 연결할 거점이 없어도 거리는 구한다. 운임은 어디든 확인할 수 있다.
     """
     if not places.has_address(data):
         check_hubs(data)
-        return None
+        return places.route_of(data)
     places.fill_hubs(data)
     if served and (error := places.problem(data)):
         raise error
@@ -279,7 +281,11 @@ class HubPathView(APIView):
         query = s.HubPathQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         lane = (query.validated_data["origin_hub_id"], query.validated_data["destination_hub_id"])
-        return Response(s.HubPathSerializer({"path": PATHS.get(lane, [])}).data)
+        path = PATHS.get(lane)
+        if path is None:
+            hubs = Hub.objects.in_bulk(lane)
+            path = places.path_between(*((hubs[key].lat, hubs[key].lon) for key in lane)) if len(hubs) == 2 else []
+        return Response(s.HubPathSerializer({"path": path}).data)
 
 
 class RoutePreviewView(APIView):
@@ -287,7 +293,7 @@ class RoutePreviewView(APIView):
 
     @extend_schema(
         tags=["거점"],
-        summary="입력한 주소의 거리와 연결할 거점",
+        summary="고른 거점이나 입력한 주소 사이의 거리와 연결할 거점",
         description=(
             "화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다."
         ),
@@ -342,13 +348,16 @@ class RequestListView(APIView):
         responses={
             201: s.RequestSerializer,
             200: s.RequestSerializer,
-            **errors({400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS"}),
+            **errors({400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS", 409: "SUBMISSION_CONFLICT"}),
         },
     )
     def post(self, request):
-        data = parse(s.RequestCreateSerializer, request)
-        row, created = services.create_request(request.member, data, check_places(data))
-        if row.status == "OPEN" and data["dispatch_mode"] == "AUTO":
+        row, created = services.registered_before(request.member, request.data), False
+        if row is None:
+            data = parse(s.RequestCreateSerializer, request)
+            row, created = services.create_request(request.member, data, check_places(data))
+        # 등록만 되고 기사 찾기가 끊긴 요청은 다시 보냈을 때 이어서 찾는다.
+        if row.status == "OPEN" and services.current_revision(row).dispatch_mode == "AUTO":
             offers.find_after_signup(row, request.member)
         return Response(one_request(request, row.request_id), status=201 if created else 200)
 
@@ -835,7 +844,7 @@ class CallListView(APIView):
         return Response(s.CallSerializer(rows, many=True).data)
 
 
-def assignment_data(assignments):
+def assignment_data(request, assignments):
     found = RequestRevision.objects.with_order().filter(
         request_id__in=[a.request_id for a in assignments]
     )
@@ -843,11 +852,19 @@ def assignment_data(assignments):
     for assignment in assignments:
         add_signing(assignment)
         assignment.revision = revisions[assignment.request_id, assignment.request_revision]
+        assignment.is_next = True
+    if isinstance(request.member, Driver):
+        # 다른 화주의 화물과 섞인 순서라 기사에게만 알린다.
+        for trip_id in trip_progress.shared_trips(a.trip_id for a in assignments):
+            next_id = trip_progress.next_request(trip_id)
+            for assignment in assignments:
+                if assignment.trip_id == trip_id and next_id:
+                    assignment.is_next = assignment.request_id == next_id
     return s.AssignmentSerializer(assignments, many=True).data
 
 
 def one_assignment(request, assignment_id):
-    return assignment_data([find_assignment(request, assignment_id)])[0]
+    return assignment_data(request, [find_assignment(request, assignment_id)])[0]
 
 
 class CallAcceptView(APIView):
@@ -897,7 +914,7 @@ class AssignmentListView(APIView):
         tags=["배차"], summary="내 배차 목록", description="화주는 자기 요청의 배차, 기사는 자기 운송", responses=s.AssignmentSerializer(many=True)
     )
     def get(self, request):
-        return Response(assignment_data(list(my_assignments(request).order_by("-assigned_at"))))
+        return Response(assignment_data(request, list(my_assignments(request).order_by("-assigned_at"))))
 
 
 class AssignmentDetailView(APIView):
@@ -926,7 +943,7 @@ class AssignmentStatusView(APIView):
         request=s.StatusSerializer,
         responses={
             200: s.AssignmentSerializer,
-            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED"}),
+            **errors({400: "INVALID_INPUT", 404: "ASSIGNMENT_NOT_FOUND", 409: "INVALID_STATUS, CONTRACT_NOT_SIGNED, RECEIPT_REQUIRED, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물"}),
         },
     )
     def post(self, request, assignment_id):
@@ -969,6 +986,27 @@ class AssignmentLocationView(APIView):
     def post(self, request, assignment_id):
         services.record_location(find_assignment(request, assignment_id), **parse(s.LocationSerializer, request))
         return Response(self.tracking(request, assignment_id), status=201)
+
+
+class WaitingView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["화주"],
+        summary="기사 기다리기 켜고 끄기",
+        description=(
+            "켜 두면 배차가 보류된 동안 서버가 새 기사를 찾아 같은 상차 시각으로 추천 콜을 보냅니다. "
+            "이미 콜을 받은 기사만 있으면 다시 보내지 않습니다."
+        ),
+        request=s.WaitingSerializer,
+        responses={
+            200: s.RequestSerializer,
+            **errors({400: "INVALID_INPUT", 404: "REQUEST_NOT_FOUND", 409: "NOT_AUTO, REQUEST_LOCKED"}),
+        },
+    )
+    def put(self, request, request_id):
+        offers.set_waiting(request.member, request_id, parse(s.WaitingSerializer, request)["waiting"])
+        return Response(one_request(request, request_id))
 
 
 class ReceiverView(APIView):
@@ -1015,7 +1053,7 @@ class ArriveView(APIView):
         summary="하차지 도착",
         description="받는 사람에게 인수 번호를 보냅니다. 다시 보내도 새 번호를 보내지 않습니다.",
         request=None,
-        responses={200: s.AssignmentSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT"})},
+        responses={200: s.AssignmentSerializer, **errors({404: "ASSIGNMENT_NOT_FOUND", 409: "NOT_IN_TRANSIT, WRONG_ROUTE_ACTION: 혼적에서 순서가 아닌 화물"})},
     )
     def post(self, request, assignment_id):
         receipts.arrive(find_assignment(request, assignment_id))
@@ -1294,6 +1332,7 @@ class PaymentView(APIView):
                 400: "INVALID_INPUT",
                 404: "ASSIGNMENT_NOT_FOUND",
                 409: "NOT_COMPLETED, FARE_ITEM_PENDING, AMOUNT_CHANGED, PAYMENT_IN_PROGRESS, SETTLED",
+                503: "PAYMENT_UNAVAILABLE: 시연이 아닌 요청",
             }),
         },
     )
@@ -1312,7 +1351,13 @@ class FarePreviewView(APIView):
                    responses={200: s.FarePreviewSerializer, **errors({400: "INVALID_INPUT, INVALID_HUB"})})
     def post(self, request):
         data = parse(s.FarePreviewInputSerializer, request)
-        route = check_places(data, served=False)
+        try:
+            route = check_places(data, served=False)
+        except Conflict as exc:
+            # 거점끼리의 거리를 모르면 오류 대신 '경로 확인 대기'로 알린다.
+            if places.has_address(data) or exc.payload["code"] == "INVALID_HUB":
+                raise
+            route = None
         return Response(s.FarePreviewSerializer(model_fares.preview(data, route)).data)
 
 

@@ -73,9 +73,9 @@ export const LANES: Record<string, { km: number; drive: number }> = {
 
 export const addMinutes = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString()
 
-export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Omit<ShipperRequest, 'assignment'>>): Omit<ShipperRequest, 'assignment'> {
+export function order(id: string, lane: string, at: string, more: Pick<Order, 'required_type' | 'weight_kg' | 'fare_krw' | 'dispatch_mode'> & Partial<Omit<ShipperRequest, 'assignment'>>, way = LANES[lane]!): Omit<ShipperRequest, 'assignment'> {
   const [from, to] = lane.split('-')
-  const { km, drive } = LANES[lane]!
+  const { km, drive } = way
   const load = more.load_min ?? 15
   const unload = more.unload_min ?? 15
   return {
@@ -101,6 +101,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     allow_consolidation: false,
     offering: null,
     hold: null,
+    waiting: false,
     settlement: null,
     payment_due_on: null,
     by_address: false,

@@ -3,6 +3,7 @@
 직접 배차에서 기사가 콜을 고를 때 쓴다. 최초 배차의 적재 검사는 자동 추천과 공유한다.
 """
 
+import math
 from dataclasses import dataclass, field
 from datetime import timedelta
 
@@ -14,7 +15,8 @@ from model.initial_load import load_reasons
 from model.schedule import slot_fields
 from model.timeline import constraints
 
-from . import initial_schedule
+from . import initial_schedule, places
+from .errors import Conflict
 from .models import Availability, CargoItem, DriverPreferredRegion, Hub, Trip
 
 REASONS = {
@@ -115,6 +117,36 @@ def region_preferences(driver_ids, revision, *, with_source=False):
     return result
 
 
+def hub_to_address(revision):
+    """거점에서 입력한 상차지까지 더 가야 하는 (km, 분). 거점을 골랐으면 (0, 0), 알 수 없으면 None이다.
+
+    기사가 등록한 거리는 거점까지다. 시연에서는 목록을 볼 때마다 도로를 조회하지 않게 직선거리에 #43에서 정한 계수와
+    속도를 쓴다. 실제 모드에서는 추정하지 않고 도로를 조회하며, 실패하면 거리를 모르는 기사로 본다.
+    거점을 지나는 길로 보므로 실제보다 멀 수 있다. 늦게 도착할 기사를 통과시키지 않는 쪽을 택했다.
+    """
+    if not revision.origin_address:
+        return 0.0, 0
+    hub = revision.origin_hub
+    if hub.lat is None or hub.lon is None:
+        return None
+    spot = places.point(revision, "origin")
+    if revision.request.data_mode != "DEMO":
+        try:
+            route = places.road((hub.lat, hub.lon), spot)
+        except Conflict:
+            return None
+        return route.km, route.minutes
+    km = places.distance_km(hub.lat, hub.lon, *spot) * 1.4
+    return round(km, 1), math.ceil(min(km, 10) / 25 * 60 + max(km - 10, 0))
+
+
+def approach_of(availability, extra):
+    """이 근무에서 상차지까지 가는 (km, 분). 앞 운행이 있으면 slot_fields가 그 하차지에서 다시 구한다."""
+    if extra is None or availability.deadhead_km is None or availability.approach_min is None:
+        return None, None
+    return round(float(availability.deadhead_km) + extra[0], 3), availability.approach_min + extra[1]
+
+
 def bay_size(vehicle):
     size = (vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m)
     return None if None in size else size
@@ -132,13 +164,14 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None, *, cate
     if trips is None:
         trips = reserved_trips(driver)
     cargo = sizes.get((revision.request_id, revision.revision), [])
+    extra = hub_to_address(revision)
     if categories is None:
         categories = cargo_category_codes([revision])
     codes = categories.get((revision.request_id, revision.revision), [])
     records = initial_schedule.typed_records(initial_schedule.read_reservations(
         revision, trips, now, snapshot=schedule_snapshot,
     ))
-    results = [_check_one(revision, driver, a, now, records, cargo, codes)
+    results = [_check_one(revision, driver, a, now, records, cargo, codes, extra)
                for a in availabilities if a.available_to > now]
     if not results:
         return Result(None, ["MISSING_DATA"])
@@ -157,11 +190,12 @@ def check(revision, driver, now, sizes, availabilities=None, trips=None, *, cate
     )
 
 
-def _check_one(revision, driver, a, now, records, cargo, codes=()):
+def _check_one(revision, driver, a, now, records, cargo, codes, extra):
     reasons = []
     vehicle = a.vehicle
     pickup = revision.selected_pickup_at
     finish = revision.expected_unload_at
+    deadhead_km, approach_min = approach_of(a, extra)
 
     if driver.approval_status != "APPROVED":
         reasons.append("NOT_APPROVED")
@@ -179,8 +213,7 @@ def _check_one(revision, driver, a, now, records, cargo, codes=()):
     ))
     fields = slot_fields(
         {"driver_id": driver.driver_id, "vehicle_id": a.vehicle_id,
-         "deadhead_km": None if a.deadhead_km is None else float(a.deadhead_km),
-         "approach_min": a.approach_min},
+         "deadhead_km": deadhead_km, "approach_min": approach_min},
         records, pickup, finish, now,
     )
     if fields["deadhead_km"] is not None and fields["deadhead_km"] > settings.MAX_DEADHEAD_KM:

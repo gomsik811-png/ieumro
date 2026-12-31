@@ -247,12 +247,18 @@ def test_expired_offers_are_closed(g, scenario, monkeypatch):
 
 
 def test_unloading_one_cargo_keeps_the_others(g, login, scenario):
-    """T23. 한 건을 내려도 나머지 화물의 상태는 그대로다."""
+    """T23. 한 건을 내려도 나머지 화물의 상태는 그대로다. 확정한 방문 순서대로 싣고 1052부터 내린다."""
     search(g, scenario)
-    added = respond(g, offers_of(g, scenario)["1061"]["offer_id"]).data["assignment_id"]
-    move(g, sign(g, login("shipper2"), added), "LOADED", "IN_TRANSIT", "COMPLETED")
+    respond(g, offers_of(g, scenario)["1061"]["offer_id"])
+    bases = {
+        a.request_id: sign(g, login("shipper2" if a.request_id == "1061" else "shipper"), a.pk)
+        for a in Assignment.objects.filter(trip=scenario)
+    }
+    for key in ("1051", "1052", "1061", "1053"):
+        move(g, bases[key], "LOADED", "IN_TRANSIT")
+    move(g, bases["1052"], "COMPLETED")
     states = dict(Request.objects.filter(pk__in=["1051", "1052", "1053", "1061"]).values_list("pk", "status"))
-    assert states == {"1051": "ASSIGNED", "1052": "ASSIGNED", "1053": "ASSIGNED", "1061": "COMPLETED"}
+    assert states == {"1051": "IN_TRANSIT", "1052": "COMPLETED", "1053": "IN_TRANSIT", "1061": "IN_TRANSIT"}
     scenario.refresh_from_db()
     assert scenario.status != "COMPLETED"
 

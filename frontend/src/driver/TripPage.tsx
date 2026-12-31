@@ -24,9 +24,10 @@ export function TripPage() {
   const [chosen, setChosen] = useState('')
   const active = (assignments.data ?? [])
     .filter((assignment) => assignment.status !== 'COMPLETED')
-    .toSorted((a, b) => nextStopAt(a) - nextStopAt(b))
+    // 함께 실은 화물은 서버가 확정한 방문 순서를 따르고, 서로 다른 운행끼리는 다음 시각이 빠른 쪽을 먼저 보여 준다.
+    .toSorted((a, b) => Number(b.is_next) - Number(a.is_next) || nextStopAt(a) - nextStopAt(b))
   const done = (assignments.data ?? []).filter((assignment) => assignment.status === 'COMPLETED')
-  // 실제 방문 순서가 예정과 다를 수 있어 기사가 다른 화물을 고를 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
+  // 다른 운행의 화물은 기사가 골라 먼저 처리할 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
   const current = active.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? active[0]
   const later = active.filter((assignment) => assignment !== current)
 
@@ -141,7 +142,7 @@ function TripList({ title, rows, onChoose }: { title: string; rows: Assignment[]
             {onChoose && (
               <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
                 <span className="text-[15px] font-semibold text-sign-deep">{tripLabel(row)}</span>
-                <Button variant="outline" size="sm" aria-label={`요청 ${request.request_id} 먼저 처리`} onClick={() => onChoose(row)}>먼저 처리</Button>
+                {row.is_next && <Button variant="outline" size="sm" aria-label={`요청 ${request.request_id} 먼저 처리`} onClick={() => onChoose(row)}>먼저 처리</Button>}
               </div>
             )}
           </div>

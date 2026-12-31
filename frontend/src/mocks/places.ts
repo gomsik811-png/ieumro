@@ -24,11 +24,12 @@ export function routeOf(input: PlacesInput): RoutePreview {
   const from = end('origin'), to = end('destination')
   const lane = LANES[`${from.hub?.hub_id}-${to.hub?.hub_id}`]
   const byAddress = Boolean(input.origin_address || input.destination_address)
-  const route_km = byAddress ? Math.round(Math.hypot((from.lat - to.lat) * 111, (from.lon - to.lon) * 88) * 13) / 10 : (lane?.km ?? 0)
+  const byRoad = byAddress || !lane
+  const route_km = byRoad ? Math.round(Math.hypot((from.lat - to.lat) * 111, (from.lon - to.lon) * 88) * 13) / 10 : lane.km
   const missing = !from.hub ? '상차지' : !to.hub ? '하차지' : null
   return {
     origin_area: from.area, destination_area: to.area, origin_hub: from.hub, destination_hub: to.hub,
-    route_km, drive_min: byAddress ? Math.ceil(route_km * 0.9) : (lane?.drive ?? 0), toll_krw: byAddress ? 5_800 : null,
+    route_km, drive_min: byRoad ? Math.ceil(route_km * 0.9) : lane.drive, toll_krw: byRoad ? 5_800 : null,
     problem: missing && byAddress ? `${missing} 근처에는 아직 운행하는 기사가 없습니다. 거점에서 ${RADIUS_KM}km 안의 주소를 입력해 주세요.` : null,
   }
 }
