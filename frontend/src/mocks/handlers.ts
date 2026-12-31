@@ -30,10 +30,10 @@ function assignmentOf(db: Db, { driver: _driver, terms: _terms, ...item }: Store
 function trackingOf(db: Db, item: StoredAssignment): Tracking {
   const { status, origin, destination } = find(db, item.request_id)!
   const path = [origin, destination].map(({ lat, lon }) => [Number(lat), Number(lon)])
-  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null, sharing: item.driver in db.consents }
+  return { status, path, position: status === 'IN_TRANSIT' ? (db.positions[item.assignment_id] ?? null) : null, sharing: item.driver in db.consents, loading_gap_km: null }
 }
 
-const consentOf = (db: Db, me: Me) => HttpResponse.json({ version: 'LOC-v1', agreed_at: db.consents[me.username] ?? null })
+const consentOf = (db: Db, me: Me) => HttpResponse.json({ version: 'LOC-v2', agreed_at: db.consents[me.username] ?? null })
 
 function contractOf(item: StoredAssignment): Contract {
   return {

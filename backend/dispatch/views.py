@@ -848,7 +848,8 @@ class AssignmentStatusView(APIView):
     @extend_schema(
         tags=["배차"],
         summary="운송 상태 변경",
-        description="LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다.",
+        description="LOADED → IN_TRANSIT → COMPLETED 순서로만 바꿉니다. 양쪽이 서명하기 전에는 CONTRACT_NOT_SIGNED로 막습니다."
+        " LOADED에는 누른 곳의 lat, lon을 함께 보낼 수 있습니다. 위치 제공에 동의하지 않았으면 저장하지 않고 상차만 처리합니다.",
         request=s.StatusSerializer,
         responses={
             200: s.AssignmentSerializer,
@@ -856,8 +857,8 @@ class AssignmentStatusView(APIView):
         },
     )
     def post(self, request, assignment_id):
-        status = parse(s.StatusSerializer, request)["status"]
-        services.change_status(find_assignment(request, assignment_id), status)
+        data = parse(s.StatusSerializer, request)
+        services.change_status(find_assignment(request, assignment_id), **data)
         return Response(one_assignment(request, assignment_id))
 
 
@@ -868,11 +869,10 @@ class AssignmentLocationView(APIView):
     @staticmethod
     def tracking(request, assignment_id):
         assignment = find_assignment(request, assignment_id)
-        revision = RequestRevision.objects.get(
+        revision = RequestRevision.objects.select_related("origin_hub").get(
             request_id=assignment.request_id, revision=assignment.request_revision
         )
-        lane = (revision.origin_hub_id, revision.destination_hub_id)
-        return s.TrackingSerializer(services.tracking(assignment, assignment.request.status, lane)).data
+        return s.TrackingSerializer(services.tracking(assignment, assignment.request.status, revision)).data
 
     @extend_schema(
         tags=["배차"],
