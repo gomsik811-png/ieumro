@@ -59,7 +59,7 @@ test('화물 한 변과 부피의 경계에서 후보와 제외 안내가 바뀐
   await page.getByLabel('높이(cm)').fill('50')
   await page.getByLabel('수량(개)').fill('2')
   await page.getByRole('button', { name: '자동 추천 요청 등록' }).click()
-  await expect(page.getByText('화물 한 개의 크기가 적재함보다 큽니다.', { exact: true })).toBeVisible()
+  await expect(page.getByText('가장 많이 막힌 이유: 화물 한 개의 크기가 적재함보다 큽니다.', { exact: true })).toBeVisible()
   await expect(page.getByText(/수량을 줄여도 한 개의 크기는 달라지지 않습니다/)).toBeVisible()
   await page.getByRole('link', { name: '조건을 바꿔 새로 등록' }).click()
   await expect(mode).toHaveValue('DIMENSIONS')
