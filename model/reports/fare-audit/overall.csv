@@ -1,0 +1,2 @@
+scope,all_rows,rows,supported,heldout_served,unsupported_vehicle,heldout_out_of_range,full_model_out_of_range,full_model_served,mae_krw,p90_krw,bias_krw,within10_pct,underest_pct,baseline_mae_krw,rounded_mae_krw,round_max_delta_krw,mean_target_krw
+overall,total,164989,77180,77124,87809,56,0,77180,25354.8013,54659.2448,96.1106,61.7694,47.4509,30340.5079,25354.9933,50.0000,297519.9938

@@ -1,0 +1,212 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="1436" viewBox="0 0 1140 1436">
+<rect width="100%" height="100%" fill="#fff"/>
+<g font-family="Arial, Malgun Gothic, sans-serif" fill="#14243c">
+<text x="28" y="38" font-size="24" font-weight="bold">Fare-v1 | 2026년 11월 카고링크 시장 예상 운임</text>
+<text x="28" y="65" font-size="14">지역 분리 검증 · 지원 차종 및 학습 거리 범위 · 실제 계약 운임 아님</text>
+<rect x="28" y="80" width="16" height="12" fill="#20749b"/><text x="50" y="91" font-size="13">도로거리 회귀 MAE</text>
+<rect x="250" y="80" width="16" height="12" fill="#aab3be"/><text x="272" y="91" font-size="13">직선거리 회귀 MAE</text>
+<text x="28" y="120" font-size="20" font-weight="bold">차량 조합별 (지역 분리 평가)</text>
+<text x="28" y="158" font-size="13">11톤 윙바디</text>
+<rect x="270" y="145" width="449.3" height="10" fill="#20749b"/>
+<rect x="270" y="157" width="520.0" height="10" fill="#aab3be"/>
+<text x="805" y="154" font-size="12">43,582원 (n=5,487)</text>
+<text x="805" y="167" font-size="12">50,442원 (직선)</text>
+<text x="28" y="186" font-size="13">11톤 카고</text>
+<rect x="270" y="173" width="381.8" height="10" fill="#20749b"/>
+<rect x="270" y="185" width="447.2" height="10" fill="#aab3be"/>
+<text x="805" y="182" font-size="12">37,040원 (n=5,488)</text>
+<text x="805" y="195" font-size="12">43,382원 (직선)</text>
+<text x="28" y="214" font-size="13">5톤 카고</text>
+<rect x="270" y="201" width="351.8" height="10" fill="#20749b"/>
+<rect x="270" y="213" width="412.5" height="10" fill="#aab3be"/>
+<text x="805" y="210" font-size="12">34,122원 (n=5,520)</text>
+<text x="805" y="223" font-size="12">40,014원 (직선)</text>
+<text x="28" y="242" font-size="13">5톤 윙바디</text>
+<rect x="270" y="229" width="343.9" height="10" fill="#20749b"/>
+<rect x="270" y="241" width="408.2" height="10" fill="#aab3be"/>
+<text x="805" y="238" font-size="12">33,364원 (n=5,519)</text>
+<text x="805" y="251" font-size="12">39,594원 (직선)</text>
+<text x="28" y="270" font-size="13">3.5톤 윙바디</text>
+<rect x="270" y="257" width="278.5" height="10" fill="#20749b"/>
+<rect x="270" y="269" width="339.6" height="10" fill="#aab3be"/>
+<text x="805" y="266" font-size="12">27,012원 (n=5,505)</text>
+<text x="805" y="279" font-size="12">32,942원 (직선)</text>
+<text x="28" y="298" font-size="13">3.5톤 카고</text>
+<rect x="270" y="285" width="269.7" height="10" fill="#20749b"/>
+<rect x="270" y="297" width="329.3" height="10" fill="#aab3be"/>
+<text x="805" y="294" font-size="12">26,163원 (n=5,505)</text>
+<text x="805" y="307" font-size="12">31,946원 (직선)</text>
+<text x="28" y="326" font-size="13">2.5톤 카고</text>
+<rect x="270" y="313" width="253.0" height="10" fill="#20749b"/>
+<rect x="270" y="325" width="305.0" height="10" fill="#aab3be"/>
+<text x="805" y="322" font-size="12">24,539원 (n=5,505)</text>
+<text x="805" y="335" font-size="12">29,585원 (직선)</text>
+<text x="28" y="354" font-size="13">2.5톤 윙바디</text>
+<rect x="270" y="341" width="251.7" height="10" fill="#20749b"/>
+<rect x="270" y="353" width="305.2" height="10" fill="#aab3be"/>
+<text x="805" y="350" font-size="12">24,420원 (n=5,505)</text>
+<text x="805" y="363" font-size="12">29,609원 (직선)</text>
+<text x="28" y="382" font-size="13">1톤 냉장탑</text>
+<rect x="270" y="369" width="228.8" height="10" fill="#20749b"/>
+<rect x="270" y="381" width="279.5" height="10" fill="#aab3be"/>
+<text x="805" y="378" font-size="12">22,192원 (n=5,520)</text>
+<text x="805" y="391" font-size="12">27,109원 (직선)</text>
+<text x="28" y="410" font-size="13">1.4톤 카고</text>
+<rect x="270" y="397" width="180.2" height="10" fill="#20749b"/>
+<rect x="270" y="409" width="219.4" height="10" fill="#aab3be"/>
+<text x="805" y="406" font-size="12">17,480원 (n=5,505)</text>
+<text x="805" y="419" font-size="12">21,287원 (직선)</text>
+<text x="28" y="438" font-size="13">1.4톤 윙바디</text>
+<rect x="270" y="425" width="178.9" height="10" fill="#20749b"/>
+<rect x="270" y="437" width="218.3" height="10" fill="#aab3be"/>
+<text x="805" y="434" font-size="12">17,352원 (n=5,505)</text>
+<text x="805" y="447" font-size="12">21,179원 (직선)</text>
+<text x="28" y="466" font-size="13">1톤 카고</text>
+<rect x="270" y="453" width="171.2" height="10" fill="#20749b"/>
+<rect x="270" y="465" width="205.0" height="10" fill="#aab3be"/>
+<text x="805" y="462" font-size="12">16,603원 (n=5,520)</text>
+<text x="805" y="475" font-size="12">19,888원 (직선)</text>
+<text x="28" y="494" font-size="13">1톤 윙바디</text>
+<rect x="270" y="481" width="170.9" height="10" fill="#20749b"/>
+<rect x="270" y="493" width="206.8" height="10" fill="#aab3be"/>
+<text x="805" y="490" font-size="12">16,577원 (n=5,520)</text>
+<text x="805" y="503" font-size="12">20,057원 (직선)</text>
+<text x="28" y="522" font-size="13">1톤 탑</text>
+<rect x="270" y="509" width="151.1" height="10" fill="#20749b"/>
+<rect x="270" y="521" width="184.4" height="10" fill="#aab3be"/>
+<text x="805" y="518" font-size="12">14,659원 (n=5,520)</text>
+<text x="805" y="531" font-size="12">17,890원 (직선)</text>
+<text x="28" y="561" font-size="20" font-weight="bold">도로거리 구간(km)</text>
+<text x="28" y="599" font-size="13">0–&lt;30</text>
+<rect x="270" y="586" width="166.2" height="10" fill="#20749b"/>
+<rect x="270" y="598" width="187.9" height="10" fill="#aab3be"/>
+<text x="805" y="595" font-size="12">16,125원 (n=482)</text>
+<text x="805" y="608" font-size="12">18,227원 (직선)</text>
+<text x="28" y="627" font-size="13">30–&lt;100</text>
+<rect x="270" y="614" width="171.0" height="10" fill="#20749b"/>
+<rect x="270" y="626" width="200.0" height="10" fill="#aab3be"/>
+<text x="805" y="623" font-size="12">16,588원 (n=10,088)</text>
+<text x="805" y="636" font-size="12">19,399원 (직선)</text>
+<text x="28" y="655" font-size="13">100–&lt;200</text>
+<rect x="270" y="642" width="226.9" height="10" fill="#20749b"/>
+<rect x="270" y="654" width="271.6" height="10" fill="#aab3be"/>
+<text x="805" y="651" font-size="12">22,013원 (n=25,900)</text>
+<text x="805" y="664" font-size="12">26,350원 (직선)</text>
+<text x="28" y="683" font-size="13">200–&lt;300</text>
+<rect x="270" y="670" width="291.2" height="10" fill="#20749b"/>
+<rect x="270" y="682" width="346.4" height="10" fill="#aab3be"/>
+<text x="805" y="679" font-size="12">28,246원 (n=24,631)</text>
+<text x="805" y="692" font-size="12">33,599원 (직선)</text>
+<text x="28" y="711" font-size="13">300–&lt;400</text>
+<rect x="270" y="698" width="325.1" height="10" fill="#20749b"/>
+<rect x="270" y="710" width="394.3" height="10" fill="#aab3be"/>
+<text x="805" y="707" font-size="12">31,539원 (n=12,101)</text>
+<text x="805" y="720" font-size="12">38,244원 (직선)</text>
+<text x="28" y="739" font-size="13">400+</text>
+<rect x="270" y="726" width="349.1" height="10" fill="#20749b"/>
+<rect x="270" y="738" width="427.6" height="10" fill="#aab3be"/>
+<text x="805" y="735" font-size="12">33,867원 (n=3,922)</text>
+<text x="805" y="748" font-size="12">41,475원 (직선)</text>
+<text x="28" y="778" font-size="20" font-weight="bold">출발 광역 지역</text>
+<text x="28" y="816" font-size="13">전남광주통합특별시</text>
+<rect x="270" y="803" width="305.6" height="10" fill="#20749b"/>
+<rect x="270" y="815" width="361.2" height="10" fill="#aab3be"/>
+<text x="805" y="812" font-size="12">29,647원 (n=8,004)</text>
+<text x="805" y="825" font-size="12">35,038원 (직선)</text>
+<text x="28" y="844" font-size="13">경기도</text>
+<rect x="270" y="831" width="303.5" height="10" fill="#20749b"/>
+<rect x="270" y="843" width="335.6" height="10" fill="#aab3be"/>
+<text x="805" y="840" font-size="12">29,442원 (n=4,143)</text>
+<text x="805" y="853" font-size="12">32,554원 (직선)</text>
+<text x="28" y="872" font-size="13">부산광역시</text>
+<rect x="270" y="859" width="285.7" height="10" fill="#20749b"/>
+<rect x="270" y="871" width="333.8" height="10" fill="#aab3be"/>
+<text x="805" y="868" font-size="12">27,718원 (n=2,072)</text>
+<text x="805" y="881" font-size="12">32,381원 (직선)</text>
+<text x="28" y="900" font-size="13">강원특별자치도</text>
+<rect x="270" y="887" width="278.8" height="10" fill="#20749b"/>
+<rect x="270" y="899" width="340.1" height="10" fill="#aab3be"/>
+<text x="805" y="896" font-size="12">27,042원 (n=18,352)</text>
+<text x="805" y="909" font-size="12">32,987원 (직선)</text>
+<text x="28" y="928" font-size="13">경상남도</text>
+<rect x="270" y="915" width="269.8" height="10" fill="#20749b"/>
+<rect x="270" y="927" width="313.2" height="10" fill="#aab3be"/>
+<text x="805" y="924" font-size="12">26,173원 (n=7,230)</text>
+<text x="805" y="937" font-size="12">30,384원 (직선)</text>
+<text x="28" y="956" font-size="13">경상북도</text>
+<rect x="270" y="943" width="264.6" height="10" fill="#20749b"/>
+<rect x="270" y="955" width="313.7" height="10" fill="#aab3be"/>
+<text x="805" y="952" font-size="12">25,663원 (n=11,410)</text>
+<text x="805" y="965" font-size="12">30,431원 (직선)</text>
+<text x="28" y="984" font-size="13">충청남도</text>
+<rect x="270" y="971" width="228.8" height="10" fill="#20749b"/>
+<rect x="270" y="983" width="275.0" height="10" fill="#aab3be"/>
+<text x="805" y="980" font-size="12">22,199원 (n=7,251)</text>
+<text x="805" y="993" font-size="12">26,677원 (직선)</text>
+<text x="28" y="1012" font-size="13">전북특별자치도</text>
+<rect x="270" y="999" width="222.6" height="10" fill="#20749b"/>
+<rect x="270" y="1011" width="265.7" height="10" fill="#aab3be"/>
+<text x="805" y="1008" font-size="12">21,597원 (n=7,252)</text>
+<text x="805" y="1021" font-size="12">25,777원 (직선)</text>
+<text x="28" y="1040" font-size="13">충청북도</text>
+<rect x="270" y="1027" width="220.8" height="10" fill="#20749b"/>
+<rect x="270" y="1039" width="277.9" height="10" fill="#aab3be"/>
+<text x="805" y="1036" font-size="12">21,414원 (n=10,374)</text>
+<text x="805" y="1049" font-size="12">26,954원 (직선)</text>
+<text x="28" y="1068" font-size="13">대구광역시</text>
+<rect x="270" y="1055" width="206.1" height="10" fill="#20749b"/>
+<rect x="270" y="1067" width="251.9" height="10" fill="#aab3be"/>
+<text x="805" y="1064" font-size="12">19,994원 (n=1,036)</text>
+<text x="805" y="1077" font-size="12">24,435원 (직선)</text>
+<text x="28" y="1107" font-size="20" font-weight="bold">도착 광역 지역</text>
+<text x="28" y="1145" font-size="13">강원특별자치도</text>
+<rect x="270" y="1132" width="310.0" height="10" fill="#20749b"/>
+<rect x="270" y="1144" width="380.5" height="10" fill="#aab3be"/>
+<text x="805" y="1141" font-size="12">30,070원 (n=18,356)</text>
+<text x="805" y="1154" font-size="12">36,914원 (직선)</text>
+<text x="28" y="1173" font-size="13">경기도</text>
+<rect x="270" y="1160" width="294.3" height="10" fill="#20749b"/>
+<rect x="270" y="1172" width="349.2" height="10" fill="#aab3be"/>
+<text x="805" y="1169" font-size="12">28,552원 (n=4,144)</text>
+<text x="805" y="1182" font-size="12">33,875원 (직선)</text>
+<text x="28" y="1201" font-size="13">전남광주통합특별시</text>
+<rect x="270" y="1188" width="259.6" height="10" fill="#20749b"/>
+<rect x="270" y="1200" width="314.9" height="10" fill="#aab3be"/>
+<text x="805" y="1197" font-size="12">25,185원 (n=7,999)</text>
+<text x="805" y="1210" font-size="12">30,542원 (직선)</text>
+<text x="28" y="1229" font-size="13">경상북도</text>
+<rect x="270" y="1216" width="257.3" height="10" fill="#20749b"/>
+<rect x="270" y="1228" width="309.9" height="10" fill="#aab3be"/>
+<text x="805" y="1225" font-size="12">24,962원 (n=11,410)</text>
+<text x="805" y="1238" font-size="12">30,064원 (직선)</text>
+<text x="28" y="1257" font-size="13">전북특별자치도</text>
+<rect x="270" y="1244" width="251.6" height="10" fill="#20749b"/>
+<rect x="270" y="1256" width="272.4" height="10" fill="#aab3be"/>
+<text x="805" y="1253" font-size="12">24,409원 (n=7,252)</text>
+<text x="805" y="1266" font-size="12">26,424원 (직선)</text>
+<text x="28" y="1285" font-size="13">충청남도</text>
+<rect x="270" y="1272" width="242.4" height="10" fill="#20749b"/>
+<rect x="270" y="1284" width="281.5" height="10" fill="#aab3be"/>
+<text x="805" y="1281" font-size="12">23,518원 (n=7,252)</text>
+<text x="805" y="1294" font-size="12">27,310원 (직선)</text>
+<text x="28" y="1313" font-size="13">충청북도</text>
+<rect x="270" y="1300" width="229.8" height="10" fill="#20749b"/>
+<rect x="270" y="1312" width="282.6" height="10" fill="#aab3be"/>
+<text x="805" y="1309" font-size="12">22,293원 (n=10,374)</text>
+<text x="805" y="1322" font-size="12">27,415원 (직선)</text>
+<text x="28" y="1341" font-size="13">부산광역시</text>
+<rect x="270" y="1328" width="226.7" height="10" fill="#20749b"/>
+<rect x="270" y="1340" width="267.9" height="10" fill="#aab3be"/>
+<text x="805" y="1337" font-size="12">21,987원 (n=2,071)</text>
+<text x="805" y="1350" font-size="12">25,989원 (직선)</text>
+<text x="28" y="1369" font-size="13">대구광역시</text>
+<rect x="270" y="1356" width="221.9" height="10" fill="#20749b"/>
+<rect x="270" y="1368" width="250.8" height="10" fill="#aab3be"/>
+<text x="805" y="1365" font-size="12">21,526원 (n=1,036)</text>
+<text x="805" y="1378" font-size="12">24,331원 (직선)</text>
+<text x="28" y="1397" font-size="13">경상남도</text>
+<rect x="270" y="1384" width="217.1" height="10" fill="#20749b"/>
+<rect x="270" y="1396" width="258.9" height="10" fill="#aab3be"/>
+<text x="805" y="1393" font-size="12">21,058원 (n=7,230)</text>
+<text x="805" y="1406" font-size="12">25,113원 (직선)</text>
+</g></svg>
