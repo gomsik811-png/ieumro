@@ -79,6 +79,8 @@ def test_far_address_shows_the_fare_but_cannot_be_registered(login, demo, kakao)
     quote = shipper.post("/api/requests/fare/preview/", SEOUL | HWASEONG | {
         "required_type": "DRY", "weight_kg": 500, "body_type": "CARGO", "tonnage_class": "T1"})
     assert (quote.data["status"], quote.data["route_km"], quote.data["distance_source"]) == ("OK", 61.2, "KAKAO")
+    # 카카오 응답 61.2km, 1톤 카고의 원본 예측 93,181원은 참고값 93,200원으로 제공한다.
+    assert quote.data["estimate_krw"] == 93200
     assert result(new_request(shipper, demo, **SEOUL, **HWASEONG)) == (400, "PLACE_NOT_SERVED")
 
 
@@ -151,6 +153,8 @@ def test_auto_match_uses_the_nearest_hub(login, demo, kakao):
     compared = shipper.post(URL, form)
     assert compared.status_code == 200, compared.data
     assert compared.data["fare_preview"]["route_km"] == 248.7
+    assert compared.data["fare_preview"]["estimate_krw"] == 313600
+    assert next(row["fare_krw"] for row in compared.data["scenarios"] if row["source"] == "MODEL") == 313600
     made = shipper.post("/api/requests/", form["request"] | {"preferred_at": at(demo, 11).isoformat()})
     assert (made.status_code, made.data["status"]) == (201, "OFFERING"), made.data
     assert len(kakao.asked) == 1

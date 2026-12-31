@@ -23,10 +23,30 @@ def test_quote_is_advisory_and_reads_server_distance(login, scalar):
         result = response.data
         expected = fare.quote_fare(road_km=260, vehicle_type="COLD", body_type="BOX", tonnage_class="T1")
         assert (result["status"], result["route_km"], result["distance_source"]) == ("OK", 260, "DEMO")
-        assert result["estimate_krw"] == expected["estimate_krw"] != original
+        assert expected["estimate_krw"] == 324518
+        assert result["estimate_krw"] == 324500 != original
+        assert result["mae_krw"] == expected["mae_krw"]
+        assert result["sample_count"] == expected["sample_count"]
         assert 0 < result["mae_krw"] < result["estimate_krw"] and result["sample_count"] > 0
     assert scalar("SELECT fare_krw FROM request_revisions WHERE request_id='1042'") == original == 312000
     assert scalar("SELECT count(*) FROM offers") == 0
+
+
+@pytest.mark.parametrize(("raw", "displayed"), [
+    (324500, 324500), (324549, 324500), (324550, 324600),
+    (324551, 324600), (324599, 324600), (324650, 324700),
+    (192486, 192500),
+])
+def test_reference_fare_rounds_half_up_without_changing_model(login, monkeypatch, raw, displayed):
+    record = fare.quote_fare(road_km=260, vehicle_type="COLD", body_type="BOX", tonnage_class="T1")
+    record["estimate_krw"] = raw
+    monkeypatch.setattr(fare, "quote_fare", lambda **kwargs: record)
+    response = login("shipper").post(FARE, COLD)
+    assert response.status_code == 200, response.data
+    assert response.data["estimate_krw"] == displayed
+    assert response.data["model_version"] == record["model_version"]
+    assert response.data["mae_krw"] == record["mae_krw"]
+    assert record["estimate_krw"] == raw
 
 
 def test_quote_permission_and_untrusted_fields(login):
