@@ -109,7 +109,7 @@ def test_registered_address_is_hidden_until_the_driver_is_assigned(login, demo, 
     assert scalar("SELECT time_source FROM request_revisions WHERE request_id=%s", rid) == "KAKAO"
 
     call = next(c for c in d3.get("/api/calls/").data if c["request_id"] == rid)
-    assert (call["origin"]["name"], call["origin"]["area"], call["origin"]["lat"]) == ("경기도 용인시 처인구", "용인", "37.19")
+    assert (call["origin"]["name"], call["origin"]["area"], call["origin"]["lat"]) == ("경기도 용인시 처인구 원삼면", "용인", "37.19")
     assert "죽양대로" not in json.dumps(call, default=str, ensure_ascii=False)
     assert call["can_accept"], call["reasons"]
 
@@ -204,3 +204,15 @@ def test_popup_answer_reaches_the_page_safely():
     assert "<script>alert" not in text and text.count("</script>") == 1
     assert page["Cross-Origin-Opener-Policy"] == "unsafe-none"
     assert client.get("/api/address/chosen/").status_code == 405
+
+
+@pytest.mark.parametrize(("address", "shown"), [
+    ("세종특별자치시 한누리대로 2130", "세종특별자치시"),
+    ("강원특별자치도 강릉시 유산로 11-10", "강원특별자치도 강릉시"),
+    ("대전광역시 대덕구 한밭대로 987, 1층", "대전광역시 대덕구"),
+    ("서울특별시 구로구 디지털로26길 5", "서울특별시 구로구"),
+    ("경기도 용인시 처인구 원삼면 죽양대로1763번길 36-2, 2층", "경기도 용인시 처인구 원삼면"),
+    ("한밭대로 987", ""),
+])
+def test_street_and_number_are_never_shown_before_assignment(address, shown):
+    assert places.rough(address) == shown

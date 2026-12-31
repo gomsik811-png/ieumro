@@ -53,6 +53,13 @@ function initialSizeMode(copy?: Copy) {
   return sides.every((side) => Number(side) > 0) ? 'DIMENSIONS' : ''
 }
 
+/** 배차 전 기사에게 보이는 만큼의 주소. 서버의 rough()와 같이 도로명부터 뒤를 뺀다. */
+function rough(address: string) {
+  const words = address.split(' ')
+  const street = words.findIndex((word) => /(로|길),?$|\d/.test(word))
+  return words.slice(0, street < 0 ? undefined : street).join(' ')
+}
+
 const placeOf = (address: string | null | undefined, hub: Hub | undefined): Place | null =>
   address && hub?.lat && hub.lon ? { address, lat: hub.lat, lon: hub.lon } : null
 
@@ -169,9 +176,8 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
   const setPlace = (name: 'originPlace' | 'destinationPlace') => (place: Place | null) =>
     // 혼적은 거점을 기준으로 계산해서 주소로 등록하는 화물에는 아직 쓸 수 없다.
     setForm((before) => ({ ...before, [name]: place, consolidation: place ? false : before.consolidation }))
-  // 서버의 rough()처럼 배차 전 기사에게 보이는 만큼만 보여 준다.
   const sign = (id: string, place: Place | null, area?: string): Hub | undefined =>
-    place ? { hub_id: '', name: place.address.split(' ').slice(0, 3).join(' '), address: place.address, area: area ?? '확인 중' } : hubs.find((item) => item.hub_id === id)
+    place ? { hub_id: '', name: rough(place.address), address: place.address, area: area ?? '확인 중' } : hubs.find((item) => item.hub_id === id)
   const origin = sign(form.origin, form.originPlace, route.data?.origin_area)
   const destination = sign(form.destination, form.destinationPlace, route.data?.destination_area)
 

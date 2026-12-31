@@ -57,10 +57,12 @@ it('주소를 고르면 도로 거리를 보여 주고 주소와 좌표를 함�
   await pick('상차지', YONGIN, '2층')
   expect(sent).toMatchObject({ confmKey: 'juso-key', resultType: '4' })
   expect(new URL(sent.returnUrl!).pathname).toBe('/api/address/chosen/')
-  expect((await screen.findAllByText(`${YONGIN}, 2층`)).length).toBeGreaterThan(0)
+  expect(await screen.findAllByText(`${YONGIN}, 2층`)).toHaveLength(1)
   await pick('하차지', HWASEONG)
   expect(await screen.findByText(/^도로 거리 .*km, 약 .*통행료 5,800원$/)).toBeTruthy()
   expect(screen.getByText(/가까운 거점\(용인 → 화성\)/)).toBeTruthy()
+  // 기사에게 보이는 콜 카드에는 도로명 앞까지만 나온다.
+  expect(screen.getByText('경기도 용인시 처인구 원삼면')).toBeTruthy()
   expect(screen.getByRole('checkbox')).toHaveProperty('disabled', true)
 
   await userEvent.type(screen.getByLabelText('중량(kg)'), '500')

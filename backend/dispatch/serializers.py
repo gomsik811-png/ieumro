@@ -286,7 +286,7 @@ class OrderSerializer(serializers.Serializer):
         address = getattr(revision, f"{side}_address")
         if address is None:
             return place
-        shown = address if self.exact else places.rough(address)
+        shown = address if self.exact else places.rough(address) or place["area"] or place["name"]
         digits = Decimal("0.000001" if self.exact else "0.01")
         lat, lon = (str(Decimal(value).quantize(digits)) for value in places.point(revision, side))
         return {**place, "name": shown, "address": shown, "area": places.city(address), "lat": lat, "lon": lon}

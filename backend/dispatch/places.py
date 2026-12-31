@@ -5,8 +5,10 @@
 
 import json
 import math
+import re
 import urllib.error
 import urllib.request
+from itertools import takewhile
 from typing import NamedTuple
 from urllib.parse import urlencode
 
@@ -17,6 +19,8 @@ from django.db import connection
 from .errors import Conflict
 from .models import Hub
 
+# 도로명(…로, …길)이나 번지. 행정구역 이름에는 숫자가 없고 '로'나 '길'로 끝나지 않는다.
+STREET = re.compile(r"(로|길),?$|\d")
 SIDES = ("origin", "destination")
 DIRECTIONS = "https://apis-navi.kakaomobility.com/v1/directions"
 CACHE_SECONDS = 6 * 60 * 60
@@ -169,5 +173,5 @@ def area(revision, side):
 
 
 def rough(address):
-    """배차 전 기사에게 보여 줄 주소. 건물 번호와 상세 주소는 뺀다."""
-    return " ".join(address.split()[:3])
+    """배차 전 기사에게 보여 줄 주소. 도로명부터 뒤는 모두 뺀다. 구나 면이 없는 주소도 있어 단어 수로 자르지 않는다."""
+    return " ".join(takewhile(lambda word: not STREET.search(word), address.split()))
