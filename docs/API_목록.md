@@ -63,6 +63,7 @@
 | 방법 | 주소 | 내용 |
 | --- | --- | --- |
 | GET | `/api/hubs/` | 상하차 거점 목록(기사도 사용) |
+| GET | `/api/hubs/path/?origin_hub_id=…&destination_hub_id=…` | 두 거점 사이의 도로 경로 `path`([[위도, 경도], …]). 준비하지 않은 구간이면 빈 목록 |
 | GET | `/api/cargo-categories/` | 고를 수 있는 화물 종류 목록(기사도 사용) |
 | GET | `/api/requests/` | 내 요청 목록 |
 | POST | `/api/requests/` | 화물 등록 |
@@ -134,7 +135,7 @@
 
 거리와 주행 시간은 서버가 정해 둔 시연 값으로 채웁니다. 지금은 용인 → 화성, 대전 → 부산, 광주 북구 → 강릉만 등록할 수 있습니다.
 
-기사를 찾는 중(`OFFERING`)이면 `offering`, 보류(`ON_HOLD`)면 `hold`가 붙고, 나머지는 `null`입니다.
+기사를 찾는 중(`OFFERING`)이면 `offering`, 보류(`ON_HOLD`)면 `hold`, 하차를 완료했으면(`COMPLETED`) `settlement`가 붙고, 나머지는 `null`입니다.
 
 ```json
 {
@@ -148,7 +149,8 @@
     "pending_count": 2,
     "rejected_count": 0
   },
-  "hold": {"checked_at": "2026-12-24T07:00:00+09:00", "available_slot_count": 2, "reason_codes": ["TOO_EARLY"]}
+  "hold": {"checked_at": "2026-12-24T07:00:00+09:00", "available_slot_count": 2, "reason_codes": ["TOO_EARLY"]},
+  "settlement": {"status": "PENDING", "pending_fare_item_count": 1, "last_payment_status": null}
 }
 ```
 
@@ -215,6 +217,9 @@
 | GET | `/api/driver/vehicles/` | 내 차량 목록. 등록한 순서 |
 | POST | `/api/driver/vehicles/` | 차량 등록 |
 | PATCH | `/api/driver/vehicles/{차량 번호}/` | 차량 수정. 바꿀 값만 보냄 |
+| GET | `/api/regions/` | 고를 수 있는 지역 목록(`code`, `name`, `full_name`). 화주도 볼 수 있음 |
+| GET | `/api/driver/preferred-regions/` | 내 선호 지역. 고르지 않았으면 빈 목록 |
+| PUT | `/api/driver/preferred-regions/` | 선호 지역 저장. `region_codes`로 보낸 목록 전체로 바꾸고, 빈 목록이면 모두 지움. 목록에 없는 지역은 400 `INVALID_INPUT` |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |

@@ -4,6 +4,7 @@ import { CallListPage } from './CallListPage'
 import { ContractPage } from './ContractPage'
 import { DriverLayout } from './DriverLayout'
 import { MyInfoPage } from './MyInfoPage'
+import { RegionFormPage } from './RegionFormPage'
 import { ScheduleFormPage } from './ScheduleFormPage'
 import { ProfileFormPage } from './ProfileFormPage'
 import { TripPage } from './TripPage'
@@ -20,6 +21,7 @@ export default function DriverRoutes() {
         <Route path="trip" element={<TripPage />} />
         <Route path="me" element={<MyInfoPage />} />
         <Route path="me/edit" element={<ProfileFormPage />} />
+        <Route path="me/regions" element={<RegionFormPage />} />
         <Route path="me/schedule/new" element={<ScheduleFormPage />} />
         <Route path="me/schedule/:availabilityId" element={<ScheduleFormPage />} />
         <Route path="me/vehicles/new" element={<VehicleFormPage />} />
