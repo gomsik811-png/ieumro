@@ -35,7 +35,8 @@ export function shipperView(request: ShipperRequest, now: Date): ShipperView {
     case 'LOADED':
       return { screen: 'transit', label: '상차 완료', todo: false, step: 3 }
     case 'IN_TRANSIT':
-      return { screen: 'transit', label: '운송 중', todo: false, step: 3 }
+      if (assignment?.receipt?.exception?.status === 'PENDING') return { screen: 'transit', label: '하차 승인 필요', todo: true, step: 3 }
+      return { screen: 'transit', label: assignment?.receipt?.arrived_at ? '인수 확인 중' : '운송 중', todo: false, step: 3 }
     case 'COMPLETED':
       return { screen: 'transit', label: '운송 완료', todo: false, step: 4 }
     default:

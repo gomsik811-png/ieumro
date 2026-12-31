@@ -8,6 +8,7 @@ import { RegionFormPage } from './RegionFormPage'
 import { ScheduleFormPage } from './ScheduleFormPage'
 import { ProfileFormPage } from './ProfileFormPage'
 import { TripPage } from './TripPage'
+import { ReceiptPage } from './ReceiptPage'
 import { VehicleFormPage } from './VehicleFormPage'
 import { OfferPage } from './OfferPage'
 
@@ -26,6 +27,7 @@ export default function DriverRoutes() {
         <Route path="me/schedule/:availabilityId" element={<ScheduleFormPage />} />
         <Route path="me/vehicles/new" element={<VehicleFormPage />} />
         <Route path="me/vehicles/:vehicleId" element={<VehicleFormPage />} />
+        <Route path="assignments/:assignmentId/receipt" element={<ReceiptPage />} />
         <Route path="assignments/:assignmentId/contract" element={<ContractPage />} />
         <Route path="*" element={<Navigate to="/driver/calls" replace />} />
       </Route>

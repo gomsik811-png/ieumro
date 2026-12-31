@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { order } from '@/mocks/db'
-import type { Assignment } from '@/shared/api/types'
+import type { Assignment, Receipt } from '@/shared/api/types'
 import { dayBar } from './dayBar'
-import { clock, day, duration, fromLocalInput, newId, toLocalInput } from './format'
+import { clock, day, duration, fromLocalInput, MOBILE, newId, phone, toLocalInput } from './format'
 import { tripView } from './tripView'
 
 const request = order('1041', 'YI-HS', '2026-12-24T09:00:00+09:00', { required_type: 'DRY', weight_kg: 2000, fare_krw: 110_000, dispatch_mode: 'DIRECT', load_min: 20, unload_min: 20 })
@@ -21,8 +21,12 @@ describe('기사 운송 화면 고르기 (명세서 P7)', () => {
     expect(view.message).toBe('08:45까지 출발하세요')
     expect(view.action).not.toHaveProperty('locked')
   })
-  it.each([['LOADED', 'IN_TRANSIT'], ['IN_TRANSIT', 'COMPLETED']])('%s 다음은 %s', (status, to) => {
-    expect(trip({ status }).action).toMatchObject({ to })
+  it('LOADED 다음은 IN_TRANSIT', () => expect(trip({ status: 'LOADED' }).action).toMatchObject({ to: 'IN_TRANSIT' }))
+  it('운송 중에는 하차 완료 대신 도착과 인수 번호를 거친다', () => {
+    expect(trip({ status: 'IN_TRANSIT' })).toMatchObject({ message: '화성 하차지로 이동 중입니다', action: { kind: 'unload', arrived: false } })
+    expect(trip({ status: 'IN_TRANSIT', receipt: { arrived_at: '2026-12-24T10:40:00+09:00' } as Receipt })).toMatchObject({
+      message: expect.stringContaining('도착했습니다'), action: { kind: 'unload', arrived: true },
+    })
   })
   it('운송을 마치면 버튼이 없다', () => expect(trip({ status: 'COMPLETED' }).action).toBeNull())
 })
@@ -52,6 +56,12 @@ describe('표시 형식', () => {
   it('입력한 시각은 한국 시각이다', () => {
     expect(new Date(fromLocalInput('2026-12-24T09:00')).toISOString()).toBe('2026-12-24T00:00:00.000Z')
     expect(toLocalInput(new Date('2026-12-24T00:00:00Z'))).toBe('2026-12-24T09:00')
+  })
+  it('휴대폰 번호만 받고 하이픈을 넣어 보여 준다', () => {
+    const valid = (value: string) => new RegExp(`^(?:${MOBILE})$`, 'v').test(value)
+    expect(['01012345678', '010-1234-5678', '010 1234 5678', '011-123-4567'].every(valid)).toBe(true)
+    expect(['02-123-4567', '010-1234', '홍길동'].some(valid)).toBe(false)
+    expect([phone('01012345678'), phone('0111234567'), phone('')]).toEqual(['010-1234-5678', '011-123-4567', ''])
   })
   it('시간과 번호', () => {
     expect([0, 45, 60, 90].map(duration)).toEqual(['0분', '45분', '1시간', '1시간 30분'])

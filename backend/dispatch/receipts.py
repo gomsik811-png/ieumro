@@ -146,7 +146,7 @@ def _verify(assignment, code):
         sent.failed_count += 1
         sent.save(update_fields=["failed_count"])
         left = MAX_FAILS - sent.failed_count
-        message = f"인수 번호가 맞지 않습니다. {left}번 더 입력할 수 있습니다." if left else "번호를 5번 틀려 잠겼습니다. 새 번호를 보내 주세요."
+        message = "인수 번호가 맞지 않습니다." if left else "번호를 5번 틀려 잠겼습니다. 새 번호를 보내 주세요."
         return Conflict("CODE_MISMATCH", message, status=422, remaining_attempts=left)
     _confirm(assignment, method="CODE", code=sent)
     return None

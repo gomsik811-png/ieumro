@@ -8,7 +8,6 @@ import type { Assignment } from '@/shared/api/types'
 import { clock, dayClock, kg, vehicleType, won } from '@/shared/state/format'
 import { tripView } from '@/shared/state/tripView'
 import { Button } from '@/shared/ui/base/button'
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { FactList } from '@/shared/ui/FactList'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed, StatePanel } from '@/shared/ui/StatePanel'
@@ -17,6 +16,7 @@ import { DriverPage } from './DriverLayout'
 import { LocationConsentDialog } from './LocationConsentDialog'
 import { TripAddOns } from './TripAddOns'
 import { TripMapCard } from './TripMapCard'
+import { UnloadAction } from './UnloadAction'
 
 /** DR06 내 운송. 상차가 빠른 운송을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
 export function TripPage() {
@@ -94,6 +94,7 @@ function NextAction({ assignment }: { assignment: Assignment }) {
   if (!action) return null
   if (action.kind === 'sign')
     return <Button asChild className="w-full"><Link to={`/driver/assignments/${assignment.assignment_id}/contract`}>계약서에 서명하기</Link></Button>
+  if (action.kind === 'unload') return <UnloadAction assignment={assignment} arrived={action.arrived} />
 
   const button = (onClick: () => void) => (
     <>
@@ -103,24 +104,13 @@ function NextAction({ assignment }: { assignment: Assignment }) {
       </Button>
     </>
   )
-  if (action.to !== 'COMPLETED') {
-    // 시연 주행은 가상 위치라 상차한 곳을 보내지 않는다.
-    const start = (agreed: boolean) => change.mutate({ status: action.to, here: agreed && !demo ? loadingPlace : undefined })
-    return (
-      <>
-        {button(() => (consent.data?.agreed_at ? start(true) : setAsking(true)))}
-        {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={() => start(true)} onDecline={() => start(false)} />}
-      </>
-    )
-  }
+  // 시연 주행은 가상 위치라 상차한 곳을 보내지 않는다.
+  const start = (agreed: boolean) => change.mutate({ status: action.to, here: agreed && !demo ? loadingPlace : undefined })
   return (
-    <ConfirmDialog
-      title="하차를 모두 마쳤나요?"
-      description="하차를 완료하면 운송이 끝나고 되돌릴 수 없습니다."
-      confirm="하차 완료"
-      onConfirm={() => change.mutate({ status: action.to })}
-      trigger={button}
-    />
+    <>
+      {button(() => (consent.data?.agreed_at ? start(true) : setAsking(true)))}
+      {asking && <LocationConsentDialog onClose={() => setAsking(false)} onAgreed={() => start(true)} onDecline={() => start(false)} />}
+    </>
   )
 }
 

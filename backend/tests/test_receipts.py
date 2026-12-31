@@ -11,6 +11,7 @@ from dispatch.models import DeliveryCode, DemoMessage, TransportEvent
 
 from .test_api import login_as, signup
 from .test_dispatch import ACCEPT, new_request
+from .test_fare_compare import SLOTS, URL, body
 from .test_proofs import media, send  # noqa: F401
 from .test_transport import move, sign
 
@@ -253,3 +254,13 @@ def test_register_with_a_receiver(login, demo):
     assert (made.data["receiver_name"], made.data["receiver_phone"]) == ("김인수", PHONE)
     assert result(new_request(shipper, demo, receiver_name="김인수")) == (400, "INVALID_INPUT")
     assert all("receiver_phone" not in call for call in login("d3").get("/api/calls/").data)
+
+
+def test_previews_accept_the_receiver_the_form_sends(login, demo):
+    """등록 화면은 후보 수 확인과 운임 비교에도 같은 입력을 보낸다."""
+    shipper, form = login("shipper"), body(demo, **RECEIVER)
+    slots = shipper.post(SLOTS, form["request"])
+    assert slots.status_code == 200, slots.data
+    compared = shipper.post(URL, form)
+    assert compared.status_code == 200, compared.data
+    assert PHONE not in str(slots.data) + str(compared.data)
