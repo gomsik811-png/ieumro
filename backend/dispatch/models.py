@@ -331,6 +331,7 @@ class MatchCandidate(models.Model):
     grade = models.TextField(null=True)
     model_score = models.DecimalField(max_digits=6, decimal_places=1, null=True)
     prefers_destination = models.BooleanField(null=True)  # 평가 당시 값. 선호 true, 비선호 false, 미설정 null
+    prefers_origin = models.BooleanField(null=True)  # 상차지 지역 선호. score-v1.2부터 저장
 
     class Meta:
         managed = False
