@@ -121,7 +121,7 @@ class Region(models.Model):
 
 
 class DriverPreferredRegion(models.Model):
-    """기사가 고른 선호 지역 하나. 아직 점수에 쓰지 않는다."""
+    """기사가 고른 선호 지역 하나. 신규 자동 추천의 지역 선호 판정에 사용한다."""
 
     pk = models.CompositePrimaryKey("driver_id", "region_id")
     driver = models.ForeignKey(Driver, ONE, related_name="preferred_regions")

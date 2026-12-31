@@ -5,9 +5,9 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import MISSING, model_validator
 
-from .io_types import Mode, Record, Request, RunID, Time, Version
+from .io_types import Mode, Record, Request, RunID, ScoreVersion, Time, Version
 from .service_ranking import public_ranking, rank_for_service
 from .recommendation import ContractError, expected_unload_at, recommend, validate_input
 
@@ -19,6 +19,7 @@ class Preview(Record):
     data_mode: Mode
     evaluated_at: Time
     request: Request
+    score_version: ScoreVersion | MISSING = MISSING
 
     @model_validator(mode="after")
     def check_window(self):

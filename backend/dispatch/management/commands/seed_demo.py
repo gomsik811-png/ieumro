@@ -166,10 +166,11 @@ class Command(BaseCommand):
                 prefers_destination=PREFERENCES[row["prefers_destination"].strip()],
                 data_mode="DEMO",
             )
-            # 도착지를 선호하는 시연 기사는 그 거점의 지역을 선호 지역으로 고른 것으로 본다.
-            if availability.prefers_destination:
-                region = Hub.objects.get(pk=row["destination"]).region
-                DriverPreferredRegion.objects.create(driver=driver, region=region)
+            # 새 시연 정책: 기존 하차지 선호 true는 도착 지역, false는 서울(두 거점 모두 불일치).
+            # 기존 CSV null의 의미는 보존하고, 정상 시연 기사 모두는 가능한 지역을 등록한다.
+            if availability.prefers_destination is not None:
+                region = Hub.objects.get(pk=row["destination"]).region_id if availability.prefers_destination else "11000"
+                DriverPreferredRegion.objects.create(driver=driver, region_id=region)
         shipper = Shipper.objects.create(
             shipper_id="S1", display_name="시연 화주", account_id=self.user("shipper")
         )
@@ -227,6 +228,7 @@ class Command(BaseCommand):
             available_from=self.clock("07:00"), available_to=self.clock("18:00"),
             deadhead_km=5, approach_min=10, data_mode="DEMO",
         )  # fmt: skip
+        DriverPreferredRegion.objects.create(driver=driver, region_id="26000")
         first, *others = ADD_ON_ORDERS
         shipper = Shipper.objects.get(pk="S1")
         self.add_on_request(shipper, *first)

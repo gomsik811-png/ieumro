@@ -418,6 +418,15 @@
           },
           "title": "By Availability",
           "type": "object"
+        },
+        "preference_source": {
+          "enum": [
+            "REGISTERED_REGIONS",
+            "UNREGISTERED",
+            "MISSING_REGION"
+          ],
+          "title": "Preference Source",
+          "type": "string"
         }
       },
       "required": [

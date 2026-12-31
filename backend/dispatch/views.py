@@ -595,7 +595,7 @@ class RegionListView(APIView):
 
 
 class PreferredRegionView(APIView):
-    """선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43)."""
+    """선호 지역은 콜을 막지 않는다. 신규 자동 추천의 점수에 반영한다(이슈 #43)."""
 
     permission_classes = [IsDriver]
 

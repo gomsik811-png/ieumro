@@ -5,6 +5,7 @@
 """
 
 import logging
+from collections import defaultdict
 from copy import deepcopy
 from datetime import datetime
 
@@ -13,6 +14,7 @@ from django.db import DatabaseError, connection, transaction
 from django.db.models import F, Q
 
 from model.recommendation import ContractError
+from model.scoring import REGION_VERSION
 from model.schedule import snapshot_lookup
 from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
@@ -21,7 +23,7 @@ from . import initial_schedule, model_fares
 from .eligibility import bay_size, cargo_category_codes, cargo_sizes
 from .errors import Conflict
 from .lanes import LANES
-from .models import Availability, Request, RequestRevision, Trip
+from .models import Availability, DriverPreferredRegion, Hub, Request, RequestRevision, Trip
 from .services import db_now, new_id
 
 log = logging.getLogger(__name__)
@@ -76,6 +78,30 @@ def request_payload(revision, draft_cargo=None):
     }
 
 
+def _regional_preferences(revision, driver_ids):
+    """한 번의 지역/기사-지역 목록 조회로 같은 요청의 모든 근무에 동일한 근거를 적용한다."""
+    hubs = dict(Hub.objects.filter(
+        pk__in=(revision.origin_hub_id, revision.destination_hub_id)
+    ).values_list("hub_id", "region_id"))
+    origin, destination = hubs.get(revision.origin_hub_id), hubs.get(revision.destination_hub_id)
+    choices = defaultdict(set)
+    for driver_id, region in DriverPreferredRegion.objects.filter(driver_id__in=driver_ids).values_list(
+        "driver_id", "region_id"
+    ):
+        choices[driver_id].add(region)
+    results = {}
+    for driver_id in driver_ids:
+        preferred = choices[driver_id]
+        if not preferred:
+            pair = (None, None, "UNREGISTERED")
+        elif origin is None or destination is None:
+            pair = (None, None, "MISSING_REGION")
+        else:
+            pair = (origin in preferred, destination in preferred, "REGISTERED_REGIONS")
+        results[driver_id] = dict(zip(("prefers_origin", "prefers_destination", "preference_source"), pair))
+    return results
+
+
 def shifts_for(revision, now):
     """승인된 기사의 근무 목록(has_overlap 제외)과, 그 기사·차량의 예약된 시간."""
     rows = list(
@@ -83,6 +109,8 @@ def shifts_for(revision, now):
         .filter(driver__approval_status="APPROVED", data_mode=revision.request.data_mode, available_to__gt=now)
         .order_by("availability_id")
     )
+    driver_ids = {a.driver_id for a in rows}
+    preferences = _regional_preferences(revision, driver_ids)
     shifts = []
     for a in rows:
         bay = bay_size(a.vehicle)
@@ -106,7 +134,7 @@ def shifts_for(revision, now):
                 "available_to": _time(a.available_to),
                 "deadhead_km": deadhead_km,
                 "approach_min": approach_min,
-                "prefers_destination": a.prefers_destination,
+                **preferences[a.driver_id],
                 "driver_state": "EMPTY",
                 "current_unload_at": None,
                 "next_pickup_at": None,
@@ -141,6 +169,7 @@ def _slot_results(revision, now, driver_ranking, *, draft_cargo=None):
     return compare_slots(
         {
             "schema_version": SCHEMA_VERSION,
+            "score_version": REGION_VERSION,
             "preview_id": new_id("preview"),
             "match_mode": "INITIAL",
             "data_mode": settings.DATA_MODE,

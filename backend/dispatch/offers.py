@@ -16,6 +16,7 @@ from django.db.models import F
 
 from model import dispatch as rules
 from model.recommendation import ContractError
+from model.scoring import REGION_VERSION
 from model.schedule import snapshot_lookup
 from model.service_ranking import order_active_offers
 
@@ -157,6 +158,7 @@ def find_drivers(request_id, shipper, expected_revision, submission_id, pickup_a
             demo_at=demo_clock(),
             ttl_seconds=settings.OFFER_EXPIRES_MIN * 60,
             driver_ranking=settings.DRIVER_MODEL_ENABLED and settings.DATA_MODE == "DEMO",
+            score_version=REGION_VERSION,
         )
 
 

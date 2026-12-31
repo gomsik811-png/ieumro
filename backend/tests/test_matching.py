@@ -120,7 +120,7 @@ def test_scenario_2_1_grades_open_in_order_and_first_accept_wins(login, demo, cl
         "SELECT json_agg(model_score ORDER BY rank) FROM match_candidates JOIN offers USING(run_id,driver_id)"
         " WHERE request_id='1042'"
     )
-    assert scores == [91.5, 67.3, 29.8]
+    assert scores == [89.0, 67.3, 29.8]
     assert [len(cards(c)) for c in (b, a, driver_h)] == [1, 0, 0]
 
     clock.go(seconds=59)

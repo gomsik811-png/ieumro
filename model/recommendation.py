@@ -72,6 +72,7 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         feature_snapshot=Snapshot(
             schema_version=batch.schema_version, purpose=batch.purpose, weight_kg=r.weight_kg,
             capacity_kg=c.capacity_kg, slack_min=slack, by_availability={},
+            preference_source=c.preference_source,
         ),
         rank=None, score=None, grade=None, score_parts=None, recommend_reasons=[],
     )
@@ -148,7 +149,8 @@ def recommend(payload: dict) -> dict:
     rows = [_choose_one(groups[key]) for key in sorted(groups)]
     valid = [row for row in rows if row.eligible]
     rejected = [row for row in rows if not row.eligible]
-    regional = bool(rows) and rows[0].prefers_origin is not MISSING
+    regional = (batch.score_version == scoring.REGION_VERSION or
+                bool(rows) and rows[0].prefers_origin is not MISSING)
     policy, version, fallback = "SCORE", scoring.REGION_VERSION if regional else scoring.MODEL_VERSION, None
     try:
         scored = [_score(row) for row in valid]

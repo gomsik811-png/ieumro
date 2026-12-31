@@ -246,7 +246,7 @@ function ScheduleForm({ title, note, first, vehicles, codes, hubs, save, editing
         <Field label="상차지까지 이동 시간(분)" error={errorOf('approach_min')}>
           <Input type="number" inputMode="numeric" required min={0} max={1440} step={1} {...field('approach')} />
         </Field>
-        <Field label="도착지 선호" error={errorOf('prefers_destination')}>
+        <Field label="도착지 선호" hint={{ id: 'legacy-preference-hint', text: '기존 운행 정보용입니다. 새 자동 추천은 내 정보의 선호 지역을 사용합니다.' }} error={errorOf('prefers_destination')}>
           <NativeSelect {...field('preference')}>
             <option value="true">선호</option>
             <option value="null">상관없음</option>

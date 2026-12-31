@@ -46,7 +46,7 @@ function RegionForm({ regions, chosen }: { regions: Region[]; chosen: Region[] }
         <fieldset aria-describedby="regions-hint">
           <legend className="text-[17px] font-bold">자주 가고 싶은 지역을 모두 골라 주세요</legend>
           <p id="regions-hint" className="mt-1 text-[15px] text-sub">
-            고르지 않은 지역의 콜도 받을 수 있습니다. 추천 순서에는 아직 반영되지 않습니다.
+            고르지 않은 지역의 콜도 받을 수 있습니다. 새 자동 추천의 선호 점수에 반영됩니다.
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             {options.map((region) => (

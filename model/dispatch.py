@@ -44,7 +44,7 @@ def _request(conn, rid, revision):
     return order, route_km
 
 
-def _evaluate(order, mode, run_id, at, lookup):
+def _evaluate(order, mode, run_id, at, lookup, *, score_version=None):
     r = validate_input(Request, order)
     pickup = r.selected_pickup_at
     finish = expected_unload_at(r, pickup)
@@ -55,6 +55,7 @@ def _evaluate(order, mode, run_id, at, lookup):
         "schema_version": "recommendation.v1", "match_mode": "INITIAL", "purpose": "SELECTED",
         "run_id": run_id, "data_mode": mode, "evaluated_at": at.isoformat(),
         "pickup_at": order["selected_pickup_at"], "request": order, "candidates": rows,
+        **({"score_version": score_version} if score_version is not None else {}),
     })
     return result, rows
 
@@ -84,7 +85,7 @@ def _store(conn, result):
 
 
 def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
-            pickup_at=None, demo_at=None, ttl_seconds=600, driver_ranking=None):
+            pickup_at=None, demo_at=None, ttl_seconds=600, driver_ranking=None, score_version=None):
     """현재 선택으로 발송하거나 화주가 새로 고른 시각으로 변경 후 발송한다.
 
     run_id는 서버가 발급한 작업별 고유 키다. 같은 작업의 네트워크 재시도에는 재사용한다.
@@ -144,7 +145,7 @@ def publish(conn, *, shipper_id, request_id, expected_revision, run_id, lookup,
         order, route_km = _request(conn, request_id, target)
         if datetime.fromisoformat(order["selected_pickup_at"]) < at:
             raise ContractError("INVALID_PICKUP", ["pickup_at"])
-        result, rows = _evaluate(order, mode, run_id, at, lookup)
+        result, rows = _evaluate(order, mode, run_id, at, lookup, score_version=score_version)
         if driver_ranking is not None:
             rank_for_service(result, route_km=route_km, fare_krw=order["fare_krw"], enabled=driver_ranking)
         _keep_inputs(result, rows)

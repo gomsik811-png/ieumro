@@ -565,12 +565,12 @@ export interface paths {
         };
         /**
          * 내 선호 지역
-         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         * @description 선호 지역은 콜을 막지 않는다. 신규 자동 추천의 점수에 반영한다(이슈 #43).
          */
         get: operations["driver_preferred_regions_list"];
         /**
          * 선호 지역을 보낸 목록으로 바꾸기
-         * @description 선호 지역은 콜을 막지 않는다. 추천 점수에는 아직 쓰지 않는다(이슈 #43).
+         * @description 선호 지역은 콜을 막지 않는다. 신규 자동 추천의 점수에 반영한다(이슈 #43).
          */
         put: operations["driver_preferred_regions_update"];
         post?: never;

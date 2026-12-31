@@ -160,6 +160,15 @@
           ],
           "title": "Prefers Destination"
         },
+        "preference_source": {
+          "enum": [
+            "REGISTERED_REGIONS",
+            "UNREGISTERED",
+            "MISSING_REGION"
+          ],
+          "title": "Preference Source",
+          "type": "string"
+        },
         "driver_state": {
           "enum": [
             "EMPTY",
@@ -493,6 +502,14 @@
       },
       "title": "Candidates",
       "type": "array"
+    },
+    "score_version": {
+      "enum": [
+        "score-v1.1",
+        "score-v1.2"
+      ],
+      "title": "Score Version",
+      "type": "string"
     }
   },
   "required": [
