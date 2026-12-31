@@ -107,6 +107,7 @@ ieumro/
 │   └── src/shared/       콜 카드, API 연결
 ├── backend/              Django, DRF
 │   └── dispatch/         요청, 제안, 배차, 계약, 인수증
+├── deploy/               서버용 Nginx, systemd, 환경 변수 예시
 └── model/                추천·재매칭·혼적 계산과 모델 실험
 ```
 
@@ -125,6 +126,7 @@ ieumro/
 | [API 목록](docs/API_목록.md) | 화면과 서버가 주고받는 형식, 오류 코드 |
 | [공통 데이터 명세서](docs/공통_데이터_명세서.md) | 테이블과 컬럼, 상태와 사유 코드 |
 | [논리 테이블](docs/화물매칭_논리테이블.md) | 테이블 구성과 관계 |
+| [서버 설치와 운영](docs/서버_설치.md) | 서버 한 대에 설치, 업데이트, 백업, 되돌리기 |
 | [DB 설치와 이관](docs/DB_설치와_이관.md) | v0.5 신규 설치, v0.4 이관, 시연 실행 방법 |
 | [DB 스키마 v0.5](docs/freight_matching_postgis.sql) | PostgreSQL, PostGIS용 SQL |
 | [시연 데이터](docs/freight_matching_postgis_demo.sql) | 스키마 설치 후 실행하는 가상 시연. 끝나면 데이터를 되돌림 |
