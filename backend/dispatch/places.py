@@ -1,6 +1,6 @@
 """화주가 입력한 상차지·하차지 주소. 도로 거리는 카카오 길찾기로 구하고, 매칭은 가까운 거점으로 한다.
 
-주소를 입력하지 않은 요청은 지금처럼 lanes.py의 정해 둔 거리를 쓴다.
+거점만 고른 요청은 lanes.py에 정해 둔 시연 구간이면 그 값을, 아니면 거점 좌표 사이의 도로 거리를 쓴다.
 """
 
 import json
@@ -17,6 +17,7 @@ from django.core.cache import cache
 from django.db import connection
 
 from .errors import Conflict
+from .lanes import LANES
 from .models import Hub
 
 # 도로명(…로, …길)이나 번지. 행정구역 이름에는 숫자가 없고 '로'나 '길'로 끝나지 않는다.
@@ -81,8 +82,8 @@ def problem(data):
 
 
 def route_of(data):
-    """입력한 주소 사이의 도로 경로. 주소가 없으면 None이고, 정해 둔 구간 거리를 쓰게 한다."""
-    if not has_address(data):
+    """두 곳 사이의 도로 경로. 거리를 정해 둔 시연 구간의 거점끼리면 None이고, 그 거리를 쓰게 한다."""
+    if not has_address(data) and (data["origin_hub_id"], data["destination_hub_id"]) in LANES:
         return None
     hubs = Hub.objects.in_bulk([data[f"{side}_hub_id"] for side in SIDES if not data.get(f"{side}_address")])
     points = []
@@ -91,8 +92,11 @@ def route_of(data):
             points.append((data[f"{side}_lat"], data[f"{side}_lon"]))
             continue
         hub = hubs.get(data[f"{side}_hub_id"])
-        if hub is None or hub.lat is None:
+        if hub is None:
             raise Conflict("INVALID_HUB", "상차지와 하차지를 확인해 주세요.", status=400)
+        if hub.lat is None or hub.lon is None:
+            message = f"{hub.name}은(는) 위치가 등록되지 않아 거리를 구할 수 없습니다. 다른 거점이나 주소를 골라 주세요."
+            raise Conflict("LANE_NOT_SUPPORTED", message, status=400)
         points.append((hub.lat, hub.lon))
     return road(*points)
 
@@ -156,8 +160,14 @@ def point(revision, side):
 
 def path_of(revision):
     """지도에 그릴 경로. 지도 때문에 운송 화면이 실패하지 않게, 구하지 못하면 빈 목록이다."""
+    return path_between(point(revision, "origin"), point(revision, "destination"))
+
+
+def path_between(start, end):
+    if None in (*start, *end):
+        return []
     try:
-        return road(point(revision, "origin"), point(revision, "destination")).path
+        return road(start, end).path
     except Conflict:
         return []
 

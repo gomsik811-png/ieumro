@@ -156,13 +156,13 @@ def check_hubs(data):
 
 
 def check_places(data, *, served=True):
-    """주소를 가까운 거점에 연결하고 도로 경로를 구한다. 거점만 골랐으면 경로는 None이다.
+    """주소를 가까운 거점에 연결하고 도로 경로를 구한다. 거리를 정해 둔 시연 구간이면 경로는 None이다.
 
     served가 False면 연결할 거점이 없어도 거리는 구한다. 운임은 어디든 확인할 수 있다.
     """
     if not places.has_address(data):
         check_hubs(data)
-        return None
+        return places.route_of(data)
     places.fill_hubs(data)
     if served and (error := places.problem(data)):
         raise error
@@ -281,7 +281,11 @@ class HubPathView(APIView):
         query = s.HubPathQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         lane = (query.validated_data["origin_hub_id"], query.validated_data["destination_hub_id"])
-        return Response(s.HubPathSerializer({"path": PATHS.get(lane, [])}).data)
+        path = PATHS.get(lane)
+        if path is None:
+            hubs = Hub.objects.in_bulk(lane)
+            path = places.path_between(*((hubs[key].lat, hubs[key].lon) for key in lane)) if len(hubs) == 2 else []
+        return Response(s.HubPathSerializer({"path": path}).data)
 
 
 class RoutePreviewView(APIView):
@@ -289,7 +293,7 @@ class RoutePreviewView(APIView):
 
     @extend_schema(
         tags=["거점"],
-        summary="입력한 주소의 거리와 연결할 거점",
+        summary="고른 거점이나 입력한 주소 사이의 거리와 연결할 거점",
         description=(
             "화물을 등록하기 전에 확인합니다. 가까운 거점이 없어도 거리는 알려 주고, 등록할 수 없는 이유를 problem에 적습니다."
         ),
@@ -1347,7 +1351,13 @@ class FarePreviewView(APIView):
                    responses={200: s.FarePreviewSerializer, **errors({400: "INVALID_INPUT, INVALID_HUB"})})
     def post(self, request):
         data = parse(s.FarePreviewInputSerializer, request)
-        route = check_places(data, served=False)
+        try:
+            route = check_places(data, served=False)
+        except Conflict as exc:
+            # 거점끼리의 거리를 모르면 오류 대신 '경로 확인 대기'로 알린다.
+            if places.has_address(data) or exc.payload["code"] == "INVALID_HUB":
+                raise
+            route = None
         return Response(s.FarePreviewSerializer(model_fares.preview(data, route)).data)
 
 

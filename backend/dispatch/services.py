@@ -531,7 +531,7 @@ def loading_gap_km(assignment, status, lat, lon):
 def tracking(assignment, status, revision):
     """지도에 그릴 경로와 마지막 위치. 운송이 끝나면 기사의 위치를 더 보여 주지 않는다."""
     lane = (revision.origin_hub_id, revision.destination_hub_id)
-    by_address = revision.origin_address or revision.destination_address
+    known = lane in PATHS and not (revision.origin_address or revision.destination_address)
     position, sharing = None, location_consent(assignment.driver_id) is not None
     if status == "IN_TRANSIT":
         found = assignment.events.filter(event_type="LOCATION")
@@ -540,7 +540,7 @@ def tracking(assignment, status, revision):
         position = found.order_by("-occurred_at", "-event_id").first()
     return {
         "status": status,
-        "path": places.path_of(revision) if by_address else PATHS.get(lane, []),
+        "path": PATHS[lane] if known else places.path_of(revision),
         "position": position,
         "sharing": sharing or position is not None,
         "loading_gap_km": loading_gap_km(assignment, status, *places.point(revision, "origin")),
