@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import type { Call } from '@/shared/api/types'
 import { clock, duration, kg, won } from '@/shared/state/format'
 import { VehicleBadge } from './CargoFare'
+import { DistanceLine } from './DistanceLine'
 import { RouteSign } from './RouteSign'
 
 /** 콜 목록의 작은 카드. 받을 수 없으면 서버가 준 이유를 보여 주고 누를 수 없다. */
@@ -18,6 +19,7 @@ export function OrderCard({ call, to }: { call: Call; to: string }) {
         </span>
         <b className="text-xl font-bold tracking-tight whitespace-nowrap">{won(call.fare_krw)}</b>
       </span>
+      <DistanceLine call={call} className="px-2 pt-1 text-sm text-sub" />
       <span className="flex items-center justify-between gap-2 px-2 pt-1 pb-1.5 text-sm text-sub">
         <span className="whitespace-nowrap"><VehicleBadge type={call.required_type} />{kg(call.weight_kg)}</span>
         {call.can_accept

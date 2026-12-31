@@ -215,6 +215,7 @@ def _accept_call(request_id, driver, legs):
 
 def _save_evaluation(revision, driver, result, now):
     a = result.availability
+    prefers_origin, prefers_destination = eligibility.region_preferences({driver.pk}, revision)[driver.pk]
     run = MatchRun.objects.create(
         run_id=new_id("run"),
         request_id=revision.request_id,
@@ -237,7 +238,8 @@ def _save_evaluation(revision, driver, result, now):
         deadhead_km=a and a.deadhead_km,
         approach_min=a and a.approach_min,
         remaining_min=result.remaining_min,
-        prefers_destination=a and a.prefers_destination,
+        prefers_origin=prefers_origin,
+        prefers_destination=prefers_destination,
         feature_snapshot={
             "dispatch_mode": "DIRECT",
             "weight_kg": revision.weight_kg,

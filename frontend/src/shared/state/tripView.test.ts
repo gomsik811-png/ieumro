@@ -3,7 +3,7 @@ import { order } from '@/mocks/db'
 import type { Assignment, Receipt } from '@/shared/api/types'
 import { dayBar } from './dayBar'
 import { clock, day, duration, fromLocalInput, MOBILE, newId, phone, toLocalInput } from './format'
-import { tripView } from './tripView'
+import { nextStopAt, tripLabel, tripView } from './tripView'
 
 const request = order('1041', 'YI-HS', '2026-12-24T09:00:00+09:00', { required_type: 'DRY', weight_kg: 2000, fare_krw: 110_000, dispatch_mode: 'DIRECT', load_min: 20, unload_min: 20 })
 const trip = (more: Partial<Assignment>) =>
@@ -29,6 +29,30 @@ describe('기사 운송 화면 고르기 (명세서 P7)', () => {
     })
   })
   it('운송을 마치면 버튼이 없다', () => expect(trip({ status: 'COMPLETED' }).action).toBeNull())
+})
+
+describe('함께 실은 화물의 순서', () => {
+  const at = (time: string) => `2026-12-24T${time}:00+09:00`
+  const cargo = (id: string, load: string, unload: string, more: Partial<Assignment> = {}) => ({
+    assignment_id: id, status: 'ASSIGNED', contract_status: 'SIGNED', signed_roles: ['DRIVER', 'SHIPPER'], depart_at: at(load), expected_unload_at: at(unload),
+    request: { ...request, pickup_at: at(load) }, receipt: { arrived_at: null } as Receipt, ...more,
+  }) as Assignment
+  const next = (rows: Assignment[]) => rows.toSorted((a, b) => nextStopAt(a) - nextStopAt(b))[0]!.assignment_id
+
+  it('앞 화물을 내리기 전에 실을 화물이 있으면 그 화물부터 보여 준다', () => {
+    const seoul = cargo('서울-부산', '08:00', '15:00'), cheonan = cargo('천안-대구', '09:30', '13:20')
+    expect(next([cheonan, seoul])).toBe('서울-부산')
+    expect(next([{ ...seoul, status: 'IN_TRANSIT' }, cheonan])).toBe('천안-대구')
+    expect(next([{ ...seoul, status: 'IN_TRANSIT' }, { ...cheonan, status: 'IN_TRANSIT' }])).toBe('천안-대구')
+  })
+  it('도착한 화물은 번호를 확인할 때까지 맨 앞에 둔다', () => {
+    const here = cargo('부산', '08:00', '15:00', { status: 'IN_TRANSIT', receipt: { arrived_at: at('12:00') } as Receipt })
+    expect(next([cargo('대구', '09:30', '13:20', { status: 'IN_TRANSIT' }), here])).toBe('부산')
+    expect(tripLabel(here)).toBe('인수 번호 확인 필요')
+  })
+  it('혼적으로 더한 화물은 희망 시각이 아니라 실제로 싣는 시각을 쓴다', () => {
+    expect(nextStopAt({ ...cargo('추가', '09:30', '13:00'), depart_at: at('10:40') })).toBe(Date.parse(at('10:40')))
+  })
 })
 
 describe('하루 시간 띠', () => {

@@ -17,7 +17,6 @@ import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 import { DriverPage } from './DriverLayout'
 import { LocationConsentDialog } from './LocationConsentDialog'
 
-const PREFERENCE: Record<string, string> = { true: '선호', false: '선호하지 않음', null: '상관없음' }
 
 const APPROVAL: Record<string, string> = { PENDING: '승인 대기', APPROVED: '승인됨', SUSPENDED: '이용 정지' }
 const LINK = 'inline-flex min-h-11 min-w-11 items-center text-[15px] font-semibold text-sign'
@@ -74,7 +73,7 @@ export function MyInfoPage() {
         {regions.isError && !regions.data && <LoadFailed message={regions.error.message} onRetry={() => void regions.refetch()} />}
         {regions.data && (regions.data.length
           ? <p className="font-semibold">{regions.data.map(({ name }) => name).join(', ')}</p>
-          : <p className="text-[15px] text-sub">고른 지역이 없습니다. 고르지 않아도 모든 지역의 콜을 볼 수 있습니다.</p>)}
+          : <p className="text-[15px] text-sub">고른 지역이 없습니다. 고르면 그 지역에서 싣거나 내리는 콜을 추천할 때 참고합니다. 고르지 않아도 모든 지역의 콜을 볼 수 있습니다.</p>)}
       </Card>
 
       <Card
@@ -200,7 +199,7 @@ function ScheduleItem({ row, hubs, editable = false }: { row: Availability; hubs
       <p className="text-[17px] font-bold">{time}</p>
       <p className="text-[15px]">{area(row.origin_hub_id)} → {area(row.destination_hub_id)} · {row.vehicle.plate_no}</p>
       <p className="text-sm text-sub">
-        상차지까지 {km(Number(row.deadhead_km))} · {duration(row.approach_min)} · 도착지 {PREFERENCE[String(row.prefers_destination ?? null)]}
+        상차지까지 {km(Number(row.deadhead_km))} · {duration(row.approach_min)}
       </p>
       <div className="mt-1 flex items-center gap-4">
         <Link to={`/driver/me/schedule/new?copy=${encodeURIComponent(row.availability_id)}`} className={`${LINK} mr-auto`}>

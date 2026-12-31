@@ -19,7 +19,7 @@ from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
 from . import model_fares
-from .eligibility import bay_size, cargo_sizes
+from .eligibility import bay_size, cargo_sizes, region_preferences
 from .errors import Conflict
 from .lanes import LANES
 from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
@@ -123,6 +123,7 @@ def shifts_for(revision, now):
         .order_by("availability_id")
     )
     plans = _driver_plans({a.driver_id for a in rows}, now)
+    preferences = region_preferences({a.driver_id for a in rows}, revision)
     shifts = []
     for a in rows:
         plan = plans[a.driver_id]
@@ -152,7 +153,8 @@ def shifts_for(revision, now):
                 "available_to": _time(a.available_to),
                 "deadhead_km": deadhead_km,
                 "approach_min": approach_min,
-                "prefers_destination": a.prefers_destination,
+                "prefers_origin": preferences[a.driver_id][0],
+                "prefers_destination": preferences[a.driver_id][1],
                 "driver_state": plan["state"],
                 "current_unload_at": _time(plan["unload_at"]),
                 "next_pickup_at": _time(plan["next_at"]),

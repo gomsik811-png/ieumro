@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { order } from '@/mocks/db'
 import type { ShipperRequest } from '@/shared/api/types'
-import { canCancel, shipperView } from './shipperView'
+import { canCancel, shipperGroup, shipperView } from './shipperView'
 
 const NOW = new Date('2026-12-24T08:00:00+09:00')
 const PICKUP = '2026-12-24T09:00:00+09:00'
@@ -43,6 +43,14 @@ describe('화주 화면 고르기 (명세서 P6)', () => {
 
   it('상차 시각과 같아지면 더 이상 기사를 찾지 않는다', () => {
     expect(view({ status: 'OPEN' }, new Date(PICKUP)).label).toBe('상차 시각 지남')
+  })
+  it.each([
+    [{ status: 'ON_HOLD', hold: hold(0) }, 'todo'], [{ status: 'COMPLETED', settlement: settlement('PENDING', 0, null) }, 'todo'],
+    [{ status: 'OFFERING' }, 'finding'], [{ status: 'OPEN' }, 'finding'],
+    [{ status: 'ASSIGNED', assignment: signing('PENDING_SIGN', ['SHIPPER']) }, 'moving'], [{ status: 'IN_TRANSIT' }, 'moving'],
+    [{ status: 'COMPLETED', settlement: settlement('COMPLETED', 0, 'APPROVED') }, 'done'], [{ status: 'CANCELLED' }, 'cancelled'],
+  ] as const)('목록 묶음 %o → %s', (more, group) => {
+    expect(shipperGroup(view(more as unknown as Partial<ShipperRequest>))).toBe(group)
   })
   it('모르는 상태는 조용히 넘기지 않는다', () => {
     expect(() => view({ status: 'UNKNOWN' })).toThrow('UNKNOWN')

@@ -92,7 +92,6 @@ def test_distance_fallback_keeps_pair_but_not_origin_alone(save):
 
 
 def test_v11_records_and_checks_stay_the_same(save, scalar):
-    assert scalar("SELECT count(*) FROM match_candidates WHERE prefers_origin IS NOT NULL") == 0
     assert save(None, True, 10, version="score-v1.1") == [None, True, 91.5]
     refuse("SCORE_V11", save, None, True, 7.5, version="score-v1.1", run="x")
 

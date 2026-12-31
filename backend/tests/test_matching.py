@@ -120,7 +120,7 @@ def test_scenario_2_1_grades_open_in_order_and_first_accept_wins(login, demo, cl
         "SELECT json_agg(model_score ORDER BY rank) FROM match_candidates JOIN offers USING(run_id,driver_id)"
         " WHERE request_id='1042'"
     )
-    assert scores == [91.5, 67.3, 29.8]
+    assert scores == [89.0, 67.3, 29.8]
     assert [len(cards(c)) for c in (b, a, driver_h)] == [1, 0, 0]
 
     clock.go(seconds=59)
@@ -152,7 +152,7 @@ def test_card_has_fit_and_hides_scores(login, demo, clock):
     assert (when(fit["work_ends_at"]), fit["remaining_min"]) == (at(demo, 17, 30), 150)
     assert (fit["deadhead_km"], fit["capacity_kg"], card["fare_per_km"]) == (9, 1000, 1200)
     text = str(card)
-    for secret in ("grade", "score", "rank'", "open_at", "priority", "91.5", "recommend_reasons", "운송 후 여유"):
+    for secret in ("grade", "score", "rank'", "open_at", "priority", "89.0", "recommend_reasons", "운송 후 여유"):
         assert secret not in text
 
 

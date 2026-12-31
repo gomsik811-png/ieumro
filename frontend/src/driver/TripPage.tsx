@@ -6,7 +6,7 @@ import { loadingPlace, type DriveTracker } from '@/features/location'
 import { useLocationConsent } from '@/features/locationConsent'
 import type { Assignment } from '@/shared/api/types'
 import { clock, dayClock, kg, vehicleType, won } from '@/shared/state/format'
-import { tripView } from '@/shared/state/tripView'
+import { nextStopAt, tripLabel, tripView } from '@/shared/state/tripView'
 import { Button } from '@/shared/ui/base/button'
 import { FactList } from '@/shared/ui/FactList'
 import { RouteSign } from '@/shared/ui/RouteSign'
@@ -18,14 +18,17 @@ import { TripAddOns } from './TripAddOns'
 import { TripMapCard } from './TripMapCard'
 import { UnloadAction } from './UnloadAction'
 
-/** DR06 내 운송. 상차가 빠른 운송을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
+/** DR06 내 운송. 다음에 들를 곳의 화물을 크게, 나머지는 아래에 보여 준다. 콜 받기를 꺼도 그대로 보인다. */
 export function TripPage() {
   const assignments = useAssignments()
+  const [chosen, setChosen] = useState('')
   const active = (assignments.data ?? [])
     .filter((assignment) => assignment.status !== 'COMPLETED')
-    .toSorted((a, b) => Date.parse(a.request.pickup_at) - Date.parse(b.request.pickup_at))
+    .toSorted((a, b) => nextStopAt(a) - nextStopAt(b))
   const done = (assignments.data ?? []).filter((assignment) => assignment.status === 'COMPLETED')
-  const [current, ...later] = active
+  // 실제 방문 순서가 예정과 다를 수 있어 기사가 다른 화물을 고를 수 있다. 그 화물을 처리하면 다시 순서대로 보여 준다.
+  const current = active.find((assignment) => `${assignment.assignment_id} ${assignment.status}` === chosen) ?? active[0]
+  const later = active.filter((assignment) => assignment !== current)
 
   return (
     <DriverPage title="내 운송" foot={current && <NextAction key={current.assignment_id} assignment={current} />}>
@@ -39,7 +42,7 @@ export function TripPage() {
         </StatePanel>
       )}
       {current && <CurrentTrip assignment={current} active={active} />}
-      <TripList title="다음 운송" rows={later} />
+      <TripList title="다음 운송" rows={later} onChoose={(row) => { setChosen(`${row.assignment_id} ${row.status}`); window.scrollTo({ top: 0 }) }} />
       <TripList title="끝난 운송" rows={done} />
     </DriverPage>
   )
@@ -119,24 +122,31 @@ function NextAction({ assignment }: { assignment: Assignment }) {
   )
 }
 
-function TripList({ title, rows }: { title: string; rows: Assignment[] }) {
+function TripList({ title, rows, onChoose }: { title: string; rows: Assignment[]; onChoose?: (row: Assignment) => void }) {
   if (rows.length === 0) return null
   return (
     <>
       <h2 className="px-1 pt-2 text-[15px] font-semibold">{title} {rows.length}건</h2>
-      {rows.map(({ assignment_id, request, status }) => (
-        <Link
-          key={assignment_id}
-          to={status === 'COMPLETED' ? `/driver/settlement/${assignment_id}` : `/driver/assignments/${assignment_id}/contract`}
-          className="block rounded-xl bg-white p-1.5"
-        >
-          <RouteSign order={request} size="s" tone="plain" />
-          <span className="flex justify-between px-2 pt-2 pb-1 text-[15px]">
-            <span>{dayClock(request.pickup_at)} 상차</span>
-            <b className="text-lg">{won(request.fare_krw)}</b>
-          </span>
-        </Link>
-      ))}
+      {rows.map((row) => {
+        const { assignment_id, request, status } = row
+        return (
+          <div key={assignment_id} role="group" aria-label={`요청 ${request.request_id}`} className="rounded-xl bg-white p-1.5">
+            <Link to={status === 'COMPLETED' ? `/driver/settlement/${assignment_id}` : `/driver/assignments/${assignment_id}/contract`} className="block">
+              <RouteSign order={request} size="s" tone="plain" />
+              <span className="flex justify-between px-2 pt-2 pb-1 text-[15px]">
+                <span>{dayClock(request.pickup_at)} 상차</span>
+                <b className="text-lg">{won(request.fare_krw)}</b>
+              </span>
+            </Link>
+            {onChoose && (
+              <div className="flex items-center justify-between gap-2 px-2 pb-1.5">
+                <span className="text-[15px] font-semibold text-sign-deep">{tripLabel(row)}</span>
+                <Button variant="outline" size="sm" aria-label={`요청 ${request.request_id} 먼저 처리`} onClick={() => onChoose(row)}>먼저 처리</Button>
+              </div>
+            )}
+          </div>
+        )
+      })}
     </>
   )
 }

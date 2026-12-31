@@ -43,6 +43,7 @@ ADD_ON_REQUESTS = [
     ("1064", "DG", "DJ", 300, "12:00", "15:00", "18:00", 50000, "AMBIENT_FOOD"),
     ("1065", "DJ", "BS", 200, "10:00", "13:00", "18:00", 40000, "CHEMICAL"),
 ]
+SEOUL = "11000"
 PREFERENCES = {"1": True, "0": False, "": None}  # 빈칸은 비선호가 아니라 미설정
 
 
@@ -166,10 +167,11 @@ class Command(BaseCommand):
                 prefers_destination=PREFERENCES[row["prefers_destination"].strip()],
                 data_mode="DEMO",
             )
-            # 도착지를 선호하는 시연 기사는 그 거점의 지역을 선호 지역으로 고른 것으로 본다.
-            if availability.prefers_destination:
-                region = Hub.objects.get(pk=row["destination"]).region
-                DriverPreferredRegion.objects.create(driver=driver, region=region)
+            # 도착지를 선호하는 시연 기사는 그 거점의 지역을, 아닌 기사는 상·하차지가 아닌 서울을 선호 지역으로 고른 것으로 본다.
+            # 비워 두면 선호 점수가 5점이 되고, 그 시간대 전체가 모델 대신 점수식으로 계산된다.
+            if availability.prefers_destination is not None:
+                region = Hub.objects.get(pk=row["destination"]).region_id if availability.prefers_destination else SEOUL
+                DriverPreferredRegion.objects.create(driver=driver, region_id=region)
         shipper = Shipper.objects.create(
             shipper_id="S1", display_name="시연 화주", account_id=self.user("shipper")
         )
