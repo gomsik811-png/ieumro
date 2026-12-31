@@ -6,7 +6,7 @@ from django.db import connection
 from dispatch.models import FareItem
 
 from .test_api import login_as, signup
-from .test_dispatch import ACCEPT, race
+from .test_dispatch import ACCEPT, confirm_receipt, race
 
 COST = {"item_type": "대기료", "amount_krw": 20000, "reason": "하차지에서 40분 대기"}
 
@@ -37,6 +37,8 @@ def decide(client, item, status, **extra):
 def complete(driver, base):
     """하차까지 마치고 정산을 만든다. 하차할 때 정산이 자동으로 생기면 그 정산을 쓴다."""
     for status in ("LOADED", "IN_TRANSIT", "COMPLETED"):
+        if status == "COMPLETED":
+            confirm_receipt(base)
         assert driver.post(f"{base}/status/", {"status": status}).status_code == 200
     with connection.cursor() as cursor:
         cursor.execute(

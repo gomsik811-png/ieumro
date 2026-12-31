@@ -12,7 +12,7 @@ from rest_framework_simplejwt.tokens import AccessToken
 from dispatch import services
 from dispatch.models import Assignment, Request, Trip
 
-from .test_dispatch import ACCEPT, at, new_request, race
+from .test_dispatch import ACCEPT, at, confirm_receipt, new_request, race
 
 
 def sign(driver, shipper, assignment_id):
@@ -25,6 +25,8 @@ def sign(driver, shipper, assignment_id):
 
 def move(driver, base, *statuses):
     for status in statuses:
+        if status == "COMPLETED":
+            confirm_receipt(base)
         response = driver.post(f"{base}/status/", {"status": status})
         assert response.status_code == 200, response.data
     return response.data
@@ -129,6 +131,7 @@ def test_trip_ends_when_both_are_unloaded_at_once(shared_trip, attempt):
 
     for base in bases:
         move(d3, base, "LOADED", "IN_TRANSIT")
+        confirm_receipt(base)
     results = race([(Unload(), f"{base}/status/") for base in bases])
     assert [r.status_code for r in results] == [200, 200]
     assert Trip.objects.get(pk=trip_id).status == "COMPLETED"

@@ -1139,7 +1139,6 @@ COMMENT ON COLUMN freight.location_consents.policy_version IS '기사가 읽은 
 COMMENT ON COLUMN freight.location_consents.withdrawn_at IS '동의를 거둔 시각. 비어 있으면 동의 중이다.';
 
 -- 인수 번호 확인(이슈 #72). 받는 사람, 하차지 도착 시각, 인수 번호, 화주 승인, 확인 기록, 모의 메시지를 저장한다.
--- 확인 없이 하차 완료를 막는 검사는 여기에 없다. 서버의 인수 번호 API와 함께 병합한다.
 
 -- 받는 사람. 배차된 뒤에도 화주가 고칠 수 있게 요청 차수가 아니라 요청에 둔다. 예전 요청은 비어 있다.
 ALTER TABLE freight.requests ADD COLUMN IF NOT EXISTS receiver_name text;
@@ -1312,5 +1311,30 @@ COMMENT ON COLUMN freight.assignments.arrived_at IS '기사가 하차지 도착�
 COMMENT ON COLUMN freight.delivery_codes.code_hash IS '암호화한 번호. 원래 번호는 저장하지 않는다.';
 COMMENT ON COLUMN freight.delivery_codes.sent_to_phone IS '번호를 보낸 연락처. DB가 요청의 연락처로 채운다.';
 COMMENT ON COLUMN freight.delivery_codes.failed_count IS '틀린 횟수. 5가 되면 쓸 수 없다.';
+
+-- 인수 확인 없이는 하차 완료를 저장하지 않는다(이슈 #72). 서버의 인수 번호 API와 함께 병합한다.
+-- 결제는 하차를 완료한 배차만 받으므로(guard_payment) 함께 막힌다. 이미 완료된 예전 배차는 그대로 둔다.
+CREATE OR REPLACE FUNCTION freight.require_receipt() RETURNS trigger
+LANGUAGE plpgsql SET search_path=freight,pg_catalog AS $$
+DECLARE aid text;
+BEGIN
+    IF TG_TABLE_NAME='requests' THEN
+        SELECT assignment_id INTO aid FROM assignments WHERE request_id=NEW.request_id;
+    ELSE
+        aid := NEW.assignment_id;
+    END IF;
+    IF NOT EXISTS (SELECT FROM delivery_confirmations WHERE assignment_id=aid) THEN
+        RAISE EXCEPTION 'RECEIPT_REQUIRED 받는 사람의 인수 번호를 확인해야 하차를 완료할 수 있습니다.';
+    END IF;
+    RETURN NEW;
+END $$;
+
+-- 하차 완료가 남는 세 곳을 모두 막는다. 어느 하나만 막으면 나머지를 직접 고쳐 완료한 것처럼 보일 수 있다.
+CREATE OR REPLACE TRIGGER receipt_check BEFORE UPDATE OF status ON freight.requests FOR EACH ROW
+    WHEN (NEW.status='COMPLETED' AND OLD.status<>'COMPLETED') EXECUTE FUNCTION freight.require_receipt();
+CREATE OR REPLACE TRIGGER receipt_check BEFORE UPDATE OF completed_at ON freight.assignments FOR EACH ROW
+    WHEN (NEW.completed_at IS NOT NULL AND OLD.completed_at IS NULL) EXECUTE FUNCTION freight.require_receipt();
+CREATE OR REPLACE TRIGGER receipt_check BEFORE INSERT OR UPDATE OF event_type ON freight.transport_events FOR EACH ROW
+    WHEN (NEW.event_type='COMPLETED') EXECUTE FUNCTION freight.require_receipt();
 
 COMMIT;

@@ -9,13 +9,15 @@ import pytest
 from django.db import DatabaseError, IntegrityError, connection, transaction
 
 from dispatch.management.commands import seed_demo
-from dispatch.models import Assignment, DeliveryApproval, DeliveryCode, DeliveryConfirmation, DemoMessage, Request
+from dispatch.models import Assignment, DeliveryApproval, DeliveryCode, DeliveryConfirmation, DemoMessage, Request, TransportEvent
 from dispatch.services import db_now
 
 from .test_cargo_volume_db import execute
-from .test_payments import delivered, move, signed  # noqa: F401
+from .test_dispatch import confirm_receipt
+from .test_payments import move, signed  # noqa: F401
+from .test_transport import shared_trip  # noqa: F401
 
-SQL = Path(seed_demo.__file__).resolve().parents[2] / "sql" / "0022_delivery_codes.sql"
+SQL = Path(seed_demo.__file__).resolve().parents[2] / "sql"
 HASH = "x" * 64
 
 
@@ -208,8 +210,67 @@ def test_only_one_of_two_simultaneous_confirmations_is_stored(arrived):
         assert sorted(pool.map(run, range(2))) == ["ALREADY_CONFIRMED", "ok"]
 
 
-def test_unloading_is_not_blocked_yet_and_sql_can_run_again(delivered, scalar):  # noqa: F811
-    """확인 없이 하차 완료를 막는 검사는 인수 번호 API와 함께 넣는다. 그 전에는 지금처럼 끝난다."""
-    assert scalar("SELECT status FROM requests WHERE request_id='1041'") == "COMPLETED"
-    execute(SQL.read_text(encoding="utf-8").replace("%", "%%"))  # %ROWTYPE을 인자 자리로 읽지 않게 한다.
+def complete_request():
+    Request.objects.filter(pk="1041").update(status="COMPLETED")
+
+
+def complete_assignment():
+    Assignment.objects.update(completed_at=db_now())
+
+
+def complete_event():
+    TransportEvent.objects.create(
+        event_id="done", assignment=Assignment.objects.get(), event_type="COMPLETED", occurred_at=db_now(), data_mode="DEMO"
+    )
+
+
+COMPLETIONS = [complete_request, complete_assignment, complete_event]
+
+
+@pytest.mark.parametrize("complete", COMPLETIONS)
+def test_completion_needs_confirmation_wherever_it_is_stored(arrived, complete):
+    """번호를 보냈거나 승인을 요청한 것만으로는 부족하다. 앱을 거치지 않고 DB를 고쳐도 막힌다."""
+    issue("c1")
+    ask("p1")
+    refuse("RECEIPT_REQUIRED", complete)
+    decide("p1", "APPROVED")
+    refuse("RECEIPT_REQUIRED", complete)  # 승인만 하고 확인을 남기지 않은 경우
+    confirm(approval_id="p1")
+    complete()
+
+
+def test_driver_cannot_complete_without_arrival(moving):
+    """도착을 누르지 않고 완료를 보내도 막히고, 아무 기록도 남지 않는다."""
+    d3, _, base = moving
+    blocked = d3.post(f"{base}/status/", {"status": "COMPLETED"})
+    assert (blocked.status_code, blocked.data["code"]) == (409, "RECEIPT_REQUIRED")
+    assert Request.objects.get(pk="1041").status == "IN_TRANSIT"
+    assert Assignment.objects.get().completed_at is None
+    assert not TransportEvent.objects.filter(event_type="COMPLETED").exists()
+
+
+def test_each_cargo_needs_its_own_confirmation(shared_trip):  # noqa: F811
+    """혼적은 한 화물을 확인해도 함께 실은 다른 화물을 완료할 수 없다."""
+    d3, _, (first, second) = shared_trip
+    for base in (first, second):
+        move(d3, base, "LOADED", "IN_TRANSIT")
+    confirm_receipt(first)
+    blocked = d3.post(f"{second}/status/", {"status": "COMPLETED"})
+    assert (blocked.status_code, blocked.data["code"]) == (409, "RECEIPT_REQUIRED")
+    move(d3, first, "COMPLETED")
+
+
+def test_old_completed_delivery_is_kept_and_sql_can_run_again(moving):
+    """검사가 생기기 전에 끝난 배차는 확인 기록이 없어도 그대로 두고, 다른 값도 고칠 수 있다."""
+    for table in ("requests", "assignments"):
+        execute(f"ALTER TABLE {table} DISABLE TRIGGER receipt_check")
+    complete_request()
+    complete_assignment()
+    for name in ("0022_delivery_codes.sql", "0024_require_receipt.sql"):
+        execute((SQL / name).read_text(encoding="utf-8").replace("%", "%%"))  # %ROWTYPE을 인자 자리로 읽지 않게 한다.
+    for table in ("requests", "assignments"):
+        execute(f"ALTER TABLE {table} ENABLE TRIGGER receipt_check")
+    Request.objects.get(pk="1041").save()
+    Assignment.objects.get().save()
+    set_receiver()
     assert DeliveryConfirmation.objects.count() == 0
