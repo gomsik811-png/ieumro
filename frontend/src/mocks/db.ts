@@ -101,6 +101,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     allow_consolidation: false,
     offering: null,
     hold: null,
+    waiting: false,
     settlement: null,
     payment_due_on: null,
     by_address: false,

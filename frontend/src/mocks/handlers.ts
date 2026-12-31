@@ -264,6 +264,12 @@ export const handlers = [
   })),
   http.get('*/api/hubs/', as(null, () => HttpResponse.json(HUBS))),
   http.get('*/api/cargo-categories/', as(null, () => HttpResponse.json(CATEGORIES))),
+  http.put('*/api/requests/:id/waiting/', as('SHIPPER', ({ db, id, body }) => {
+    const request = find(db, id)
+    if (!request) return NOT_FOUND()
+    request.waiting = (body as { waiting: boolean }).waiting
+    return HttpResponse.json(withAssignment(db, request))
+  })),
   http.post('*/api/routes/preview/', as('SHIPPER', ({ body }) => HttpResponse.json(routeOf(body as PlacesInput)))),
   http.get('*/api/hubs/path/', as(null, ({ query }) => {
     const ends = ['origin_hub_id', 'destination_hub_id'].map((name) => HUBS.find((hub) => hub.hub_id === query.get(name)))

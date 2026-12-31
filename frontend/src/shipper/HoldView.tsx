@@ -1,4 +1,6 @@
 import { Link } from 'react-router'
+import { useConnection } from '@/features/connection'
+import { useWaitForDriver } from '@/features/requests'
 import { useWaitingSlots } from '@/features/slots'
 import { serverNow } from '@/shared/api/clock'
 import type { ShipperRequest } from '@/shared/api/types'
@@ -22,7 +24,7 @@ export function HoldView({ request, view }: { request: ShipperRequest; view: Shi
   const current = slots.data?.slots.find((slot) => Date.parse(slot.pickup_at) === Date.parse(request.pickup_at))
   const advice = holdAdvice(request, serverNow(), current?.eligible_count)
   const { hold } = request
-  const waiting = request.status === 'ON_HOLD' && !hold?.paused_until && Date.parse(request.latest_at) > serverNow().getTime()
+  const waiting = request.status === 'ON_HOLD' && !hold?.paused_until && Date.parse(request.pickup_at) > serverNow().getTime()
 
   return (
     <RequestFrame request={request} step={view.step} title={advice.title}>
@@ -35,6 +37,7 @@ export function HoldView({ request, view }: { request: ShipperRequest; view: Shi
         )}
         <p className="mt-2 text-[15px] text-sub">{advice.body}</p>
         {hold?.paused_until && <p className="text-[15px] text-sub">복원 대기 기한: {dayClock(hold.paused_until)}</p>}
+        {waiting && request.dispatch_mode === 'AUTO' && <WaitForDriver request={request} />}
         <ul className="mt-3 grid gap-2.5">
           {advice.actions.map((action, index) => (
             <li key={action} className="grid gap-2 rounded-[10px] border border-road-line px-3.5 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
@@ -47,7 +50,7 @@ export function HoldView({ request, view }: { request: ShipperRequest; view: Shi
         </ul>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <p className="min-w-0 flex-1 basis-60 text-sm text-sub">
-            {waiting && '이 화면을 열어 두면 5초마다 다시 확인하고, 가능한 기사가 생기면 안내가 바뀝니다. '}
+            {waiting && !request.waiting && '이 화면을 열어 두면 5초마다 다시 확인하고, 가능한 기사가 생기면 안내가 바뀝니다. '}
             새로 등록해도 이 요청은 취소하기 전까지 목록에 남습니다.
           </p>
           <CancelRequest request={request} />
@@ -55,5 +58,23 @@ export function HoldView({ request, view }: { request: ShipperRequest; view: Shi
       </section>
       {request.dispatch_mode === 'AUTO' && <SlotPanel request={request} />}
     </RequestFrame>
+  )
+}
+
+/** 배차가 보류된 동안 서버가 새 기사를 찾게 맡긴다. 상차 시각은 바꾸지 않는다. */
+function WaitForDriver({ request }: { request: ShipperRequest }) {
+  const change = useWaitForDriver(request.request_id)
+  const { online } = useConnection()
+  return (
+    <div className="mt-3 grid gap-2 rounded-[10px] border-[1.5px] border-sign px-3.5 py-3 sm:grid-cols-[1fr_auto] sm:items-center">
+      <p id="wait-help" className="text-[15px] text-sub" aria-live="polite">
+        {request.waiting
+          ? <><b className="text-sign-deep">기사를 기다리고 있습니다.</b> {dayClock(request.pickup_at)} 상차에 맞는 기사가 생기면 자동으로 추천 콜을 보냅니다. 화면을 닫아도 됩니다.</>
+          : `지금 조건 그대로 기다립니다. ${dayClock(request.pickup_at)} 상차에 맞는 기사가 생기면 자동으로 추천 콜을 보냅니다.`}
+      </p>
+      <Button size="sm" variant="outline" aria-describedby="wait-help" disabled={change.isPending || !online} onClick={() => change.mutate(!request.waiting)}>
+        {request.waiting ? '그만 기다리기' : '기사 기다리기'}
+      </Button>
+    </div>
   )
 }

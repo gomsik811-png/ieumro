@@ -19,7 +19,7 @@ from model.service_ranking import rank_for_service
 from model.slots import compare_slots, shipper_preview
 
 from . import model_fares
-from .eligibility import bay_size, cargo_sizes, region_preferences
+from .eligibility import bay_size, cargo_sizes, hub_to_address, region_preferences
 from .errors import Conflict
 from .lanes import LANES
 from .models import Assignment, Availability, Request, RequestRevision, TransportEvent, Trip
@@ -123,6 +123,7 @@ def shifts_for(revision, now):
         .order_by("availability_id")
     )
     plans = _driver_plans({a.driver_id for a in rows}, now)
+    more_km, more_min = hub_to_address(revision)
     preferences = region_preferences({a.driver_id for a in rows}, revision)
     shifts = []
     for a in rows:
@@ -133,6 +134,8 @@ def shifts_for(revision, now):
             # 등록한 거리는 지금 위치 기준이라 쓸 수 없다. 마지막 하차지에서 다시 구한다.
             km, minutes = travel(plan["unload_hub"], revision.origin_hub_id)
             deadhead_km, approach_min = _number(km), minutes
+        if deadhead_km is not None and approach_min is not None:
+            deadhead_km, approach_min = round(deadhead_km + float(more_km), 3), approach_min + more_min
         transfer = travel(revision.destination_hub_id, plan["next_hub"])[1] if plan["next_at"] else None
         shifts.append(
             {

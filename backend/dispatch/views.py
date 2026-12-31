@@ -971,6 +971,27 @@ class AssignmentLocationView(APIView):
         return Response(self.tracking(request, assignment_id), status=201)
 
 
+class WaitingView(APIView):
+    permission_classes = [IsShipper]
+
+    @extend_schema(
+        tags=["화주"],
+        summary="기사 기다리기 켜고 끄기",
+        description=(
+            "켜 두면 배차가 보류된 동안 서버가 새 기사를 찾아 같은 상차 시각으로 추천 콜을 보냅니다. "
+            "이미 콜을 받은 기사만 있으면 다시 보내지 않습니다."
+        ),
+        request=s.WaitingSerializer,
+        responses={
+            200: s.RequestSerializer,
+            **errors({400: "INVALID_INPUT", 404: "REQUEST_NOT_FOUND", 409: "NOT_AUTO, REQUEST_LOCKED"}),
+        },
+    )
+    def put(self, request, request_id):
+        offers.set_waiting(request.member, request_id, parse(s.WaitingSerializer, request)["waiting"])
+        return Response(one_request(request, request_id))
+
+
 class ReceiverView(APIView):
     permission_classes = [IsShipper]
 

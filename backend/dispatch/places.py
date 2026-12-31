@@ -38,6 +38,13 @@ def has_address(data):
     return any(data.get(f"{side}_address") for side in SIDES)
 
 
+def distance_km(lat1, lon1, lat2, lon2):
+    """두 좌표의 직선거리."""
+    lat1, lon1, lat2, lon2 = (math.radians(float(x)) for x in (lat1, lon1, lat2, lon2))
+    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
+    return 2 * 6371 * math.asin(min(1, math.sqrt(h)))
+
+
 def nearest_hub(lat, lon):
     """가장 가까운 거점의 번호. 너무 멀면 엉뚱한 기사에게 콜이 가므로 None이다."""
     with connection.cursor() as cursor:

@@ -143,13 +143,14 @@ def test_map_still_works_when_kakao_is_down(login, demo, kakao, monkeypatch):
 
 
 def test_auto_match_uses_the_nearest_hub(login, demo, kakao):
-    """1042와 같은 냉장 구간을 주소로 등록하면 같은 기사들에게 콜이 간다."""
+    """1042와 같은 냉장 구간을 주소로 등록하면 가까운 거점의 기사에게 콜이 간다."""
     kakao.reply = answer(248.7, 178 * 60)
     shipper = login("shipper")
     form = body(demo, **DAEJEON, **BUSAN)
     slots = shipper.post(SLOTS, form["request"])
     assert slots.status_code == 200, slots.data
-    assert slots.data["slots"][-1]["eligible_count"] == 2
+    # 11시에 거점에 딱 맞춰 오는 기사 B는 거점에서 1km 떨어진 이 주소에는 늦는다.
+    assert slots.data["slots"][-1]["eligible_count"] == 1
     compared = shipper.post(URL, form)
     assert compared.status_code == 200, compared.data
     assert compared.data["fare_preview"]["route_km"] == 248.7

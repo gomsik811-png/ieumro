@@ -887,6 +887,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/requests/{request_id}/waiting/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 기사 기다리기 켜고 끄기
+         * @description 켜 두면 배차가 보류된 동안 서버가 새 기사를 찾아 같은 상차 시각으로 추천 콜을 보냅니다. 이미 콜을 받은 기사만 있으면 다시 보내지 않습니다.
+         */
+        put: operations["requests_waiting_update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/requests/fare/compare/": {
         parameters: {
             query?: never;
@@ -2001,6 +2021,8 @@ export interface components {
             offering: components["schemas"]["Offering"] | null;
             /** @description 보류(ON_HOLD)일 때만 */
             hold: components["schemas"]["Hold"] | null;
+            /** @description 기사 기다리기를 켰는지 */
+            waiting: boolean;
             /** @description 하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다 */
             settlement: components["schemas"]["RequestSettlement"] | null;
         };
@@ -2313,6 +2335,10 @@ export interface components {
          * @enum {string}
          */
         VehicleTypeEnum: "DRY" | "COLD";
+        Waiting: {
+            /** @description true면 맞는 기사가 생겼을 때 서버가 추천 콜을 보낸다 */
+            waiting: boolean;
+        };
     };
     responses: never;
     parameters: never;
@@ -4393,6 +4419,58 @@ export interface operations {
             };
             /** @description LOOKUP_UNAVAILABLE */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requests_waiting_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Waiting"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Request"];
+                };
+            };
+            /** @description INVALID_INPUT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description REQUEST_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description NOT_AUTO, REQUEST_LOCKED */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

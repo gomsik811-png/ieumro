@@ -1,6 +1,5 @@
 """배차 처리. 화면(views.py)과 SQL 함수 사이의 순서를 여기에서만 정한다."""
 
-import math
 import uuid
 from datetime import timedelta
 
@@ -210,7 +209,7 @@ def _accept_call(request_id, driver, legs):
     code = _one("SELECT result_code FROM respond_offer(%s, %s, 'ACCEPTED')", [offer_id, driver.driver_id])[0]
     if code != "ACCEPTED":
         raise Conflict(code, "지금은 수락할 수 없는 요청입니다.")
-    return _confirm(revision, driver, result.availability, offer_id, legs), True, None
+    return _confirm(revision, driver, result, offer_id, legs), True, None
 
 
 def _save_evaluation(revision, driver, result, now):
@@ -235,8 +234,8 @@ def _save_evaluation(revision, driver, result, now):
         eligible=result.ok,
         reason_codes=result.reasons,
         rank=1 if result.ok else None,
-        deadhead_km=a and a.deadhead_km,
-        approach_min=a and a.approach_min,
+        deadhead_km=result.deadhead_km,
+        approach_min=result.approach_min,
         remaining_min=result.remaining_min,
         prefers_origin=prefers_origin,
         prefers_destination=prefers_destination,
@@ -251,18 +250,19 @@ def _save_evaluation(revision, driver, result, now):
     return run
 
 
-def _confirm(revision, driver, availability, offer_id, legs=None):
+def _confirm(revision, driver, result, offer_id, legs=None):
     """수락한 제안을 운행, 배차, 경로로 저장한다. 계약서 1버전은 SQL 트리거가 만든다.
 
     legs는 (다음 거점, km, 분) 목록이다. 없으면 상차지에서 하차지로 바로 간다.
     """
+    availability = result.availability
     pickup = revision.selected_pickup_at
     finish = revision.expected_unload_at
     trip = Trip.objects.create(
         trip_id=new_id("trip"),
         driver=driver,
         vehicle_id=availability.vehicle_id,
-        reserved_from=pickup - timedelta(minutes=availability.approach_min),
+        reserved_from=pickup - timedelta(minutes=result.approach_min),
         reserved_to=finish,
         data_mode=revision.request.data_mode,
     )
@@ -497,13 +497,6 @@ def record_location(assignment, lat, lon, simulated=False):
     )
 
 
-def distance_km(lat1, lon1, lat2, lon2):
-    """두 좌표의 직선거리."""
-    lat1, lon1, lat2, lon2 = (math.radians(float(x)) for x in (lat1, lon1, lat2, lon2))
-    h = math.sin((lat2 - lat1) / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2
-    return 2 * 6371 * math.asin(min(1, math.sqrt(h)))
-
-
 def loading_gap_km(assignment, status, lat, lon):
     """상차 완료를 누른 곳에서 상차지까지의 직선거리. 막는 조건이 아니라 화주에게 보여 줄 값이다."""
     if status not in ("LOADED", "IN_TRANSIT") or lat is None or lon is None:
@@ -511,7 +504,7 @@ def loading_gap_km(assignment, status, lat, lon):
     event = assignment.events.filter(event_type="LOADED", lat__isnull=False).first()
     if event is None or location_consent(assignment.driver_id) is None:
         return None
-    return round(distance_km(event.lat, event.lon, lat, lon), 1)
+    return round(places.distance_km(event.lat, event.lon, lat, lon), 1)
 
 
 def tracking(assignment, status, revision):

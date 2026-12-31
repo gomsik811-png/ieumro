@@ -481,6 +481,10 @@ class HoldSerializer(serializers.Serializer):
     paused_until = serializers.DateTimeField(allow_null=True, help_text="OFF로 일시 보류된 같은 차수 콜의 원래 만료 시각. 없으면 null")
 
 
+class WaitingSerializer(serializers.Serializer):
+    waiting = serializers.BooleanField(help_text="true면 맞는 기사가 생겼을 때 서버가 추천 콜을 보낸다")
+
+
 class MatchingSerializer(serializers.Serializer):
     expected_revision = serializers.IntegerField(min_value=1, max_value=MAX_INT, help_text="화면에서 보고 있던 차수")
     pickup_at = serializers.DateTimeField(required=False, help_text="새 상차 시각. 빼면 같은 시각으로 다시 찾기")
@@ -513,6 +517,7 @@ class RequestSerializer(AssignedOrderSerializer):
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
     hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")
+    waiting = serializers.BooleanField(source="request.wait_for_driver", help_text="기사 기다리기를 켰는지")
     settlement = RequestSettlementSerializer(allow_null=True, help_text="하차를 완료하기 전이면 null. 금액은 정산 조회에서 받는다")
 
 
