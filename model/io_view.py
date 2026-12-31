@@ -81,7 +81,7 @@ pre{background:#132a44;color:#e3f1f9;border-radius:10px;padding:16px;max-height:
 const cases = JSON.parse(document.querySelector('#cases').textContent);
 const cities = {YI:'용인',HS:'화성',DJ:'대전',BS:'부산',GJ:'광주 북구',GN:'강릉'};
 const reason = {TOO_EARLY:'상차 시각까지 도착 불가',TOO_LATE:'근무 종료 초과',TYPE:'차종 불일치',
- CAPACITY:'적재 한도 초과',ROUTE:'운행 구간 불일치'};
+ CAPACITY:'적재 한도 초과',CARGO_DIMENSIONS:'화물 크기 초과',ROUTE:'운행 구간 불일치'};
 const parts = [['state','차량 상태','#1555a1'],['distance','거리','#058676'],['slack','여유','#eea336'],
  ['load','적재율','#9758ac'],['preference','선호','#729ac9']];
 const hm = iso => iso.slice(11,16);

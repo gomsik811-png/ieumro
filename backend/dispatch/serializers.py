@@ -364,7 +364,17 @@ class RequestSettlementSerializer(serializers.Serializer):
     )
 
 
+class CargoInputSerializer(serializers.Serializer):
+    """재등록할 때 사용한 한 품목의 포장 치수와 수량. 총부피에서 치수를 추정하지 않는다."""
+
+    length_cm = serializers.DecimalField(6, 1, allow_null=True)
+    width_cm = serializers.DecimalField(6, 1, allow_null=True)
+    height_cm = serializers.DecimalField(6, 1, allow_null=True)
+    quantity = serializers.IntegerField()
+
+
 class RequestSerializer(OrderSerializer):
+    cargo_input = CargoInputSerializer(allow_null=True, help_text="단일 품목의 입력값. 원본을 특정하지 못하면 null")
     assignment = SigningSerializer(allow_null=True, help_text="배차 전이면 null")
     offering = OfferingSerializer(allow_null=True, help_text="기사를 찾는 중(OFFERING)일 때만")
     hold = HoldSerializer(allow_null=True, help_text="보류(ON_HOLD)일 때만")

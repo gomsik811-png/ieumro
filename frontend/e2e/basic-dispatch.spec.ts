@@ -83,6 +83,20 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
   await test.step('수락 응답이 끊겨도 배차가 확정되고 화주의 늦은 취소는 막힌다', async () => {
     await shipper.goto('/shipper/requests/1041')
     await shipper.getByRole('button', { name: '요청 취소' }).click()
+    // 화주 화면이 먼저 갱신되면 취소 버튼이 사라진다. 요청을 먼저 보내고 실제 서버 도착만 늦춘다.
+    const cancelUrl = '**/api/requests/1041/cancel/'
+    let releaseCancel!: () => void
+    const accepted = new Promise<void>((resolve) => { releaseCancel = resolve })
+    if (!mock) {
+      await shipper.route(cancelUrl, async (route) => {
+        await accepted
+        await route.continue()
+      }, { times: 1 })
+      await Promise.all([
+        shipper.waitForRequest(cancelUrl),
+        shipper.getByRole('button', { name: '요청 취소하기' }).click(),
+      ])
+    }
     await d3.getByRole('link', { name: '요청 1041 자세히 보기' }).click()
     await d3.getByRole('button', { name: '수락하기' }).click()
     let lost = 0
@@ -100,7 +114,12 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     if (!mock) await expect(d3.getByRole('alertdialog')).toContainText('수락됐는지 확인하고 있습니다.')
     await expect(d3.getByRole('heading', { name: '계약서 확인' })).toBeVisible()
     if (!mock) expect(lost).toBe(2)
-    await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    if (mock) await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    else {
+      const cancelled = shipper.waitForResponse(cancelUrl)
+      releaseCancel()
+      expect((await cancelled).status()).toBe(409)
+    }
     await expect(shipper.getByText('배차가 확정된 요청은 취소할 수 없습니다.')).toBeVisible()
     await expect(shipper.getByRole('heading', { name: '먼저 수락한 기사로 배차가 확정되었습니다' })).toBeVisible()
     await expect(shipper.getByRole('link', { name: /요청 1041/ })).toContainText('서명 필요')

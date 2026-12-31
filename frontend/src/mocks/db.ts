@@ -84,6 +84,7 @@ export function order(id: string, lane: string, at: string, more: Pick<Order, 'r
     cargo_category: '식품',
     category_code: 'AMBIENT_FOOD',
     volume_m3: null,
+    cargo_input: { length_cm: null, width_cm: null, height_cm: null, quantity: 1 },
     preferred_at: at,
     latest_at: at,
     pickup_at: at,

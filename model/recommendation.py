@@ -7,6 +7,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from pydantic import ValidationError
 
 from . import scoring
+from .initial_load import load_reasons
 from .io_types import Availability, Candidate, Evaluation, Result, RuleViolation, Run, Snapshot
 
 
@@ -37,17 +38,16 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
         reasons.append("ROUTE")
     if c.vehicle_type != r.required_type:
         reasons.append("TYPE")
-    if r.weight_kg > c.capacity_kg or (
-        r.volume_m3 is not None and c.capacity_volume_m3 is not None
-        and r.volume_m3 > c.capacity_volume_m3
-    ):
-        reasons.append("CAPACITY")
+    reasons.extend(load_reasons(
+        weight_kg=r.weight_kg, volume_m3=r.volume_m3, cargo_sizes_m=r.cargo_sizes_m,
+        capacity_kg=c.capacity_kg, capacity_volume_m3=c.capacity_volume_m3,
+        cargo_bay_m=c.cargo_bay_m, fill_rate=c.volume_fill_rate,
+    ))
     if c.deadhead_km is not None and c.deadhead_km > 30:
         reasons.append("DISTANCE_LIMIT")
 
     missing = (
         c.deadhead_km is None or c.approach_min is None or c.has_overlap is None
-        or (r.volume_m3 is not None and c.capacity_volume_m3 is None)
         or (c.driver_state == "DRIVING" and c.current_unload_at is None)
     )
     # 운송 중이면 접근 출발점은 마지막 하차지다. 이동 분은 서버가 그 지점에서 산출한다.
@@ -75,7 +75,7 @@ def _check(batch: Evaluation, item: Availability, finish) -> Candidate:
             slack = min(slack, _minutes(depart - finish))
     if overlap:
         reasons.append("OVERLAP")
-    if missing:
+    if missing and "MISSING_DATA" not in reasons:
         reasons.append("MISSING_DATA")
 
     ratio = (Decimal(r.weight_kg) / c.capacity_kg).quantize(

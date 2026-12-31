@@ -1,7 +1,6 @@
 """기사 한 명이 요청 한 건을 운송할 수 있는지 검사한다(기획서 7장).
 
-직접 배차에서 기사가 콜을 고를 때 쓴다. 여러 후보의 점수와 시간대 비교는 김명현의
-추천 모듈이 맡으며, 그 규격(PR #9, #10)이 확정되면 이 파일을 그쪽 함수로 바꾼다.
+직접 배차에서 기사가 콜을 고를 때 쓴다. 최초 배차의 적재 검사는 자동 추천과 공유한다.
 """
 
 from dataclasses import dataclass, field
@@ -10,7 +9,9 @@ from datetime import timedelta
 from django.conf import settings
 from django.db.models import Q
 
-from .models import Availability, Trip
+from model.initial_load import load_reasons
+
+from .models import Availability, CargoItem, Trip
 
 REASONS = {
     "NOT_APPROVED": "승인된 기사만 콜을 받을 수 있습니다.",
@@ -18,6 +19,7 @@ REASONS = {
     "ROUTE": "운행 구간이 맞지 않습니다.",
     "TYPE": "차종이 맞지 않습니다.",
     "CAPACITY": "적재 한도를 넘습니다.",
+    "CARGO_DIMENSIONS": "화물 크기가 적재함보다 큽니다.",
     "MISSING_DATA": "운행 정보가 부족합니다.",
     "DISTANCE_LIMIT": "상차지에서 너무 멉니다.",
     "TOO_EARLY": "상차 시각까지 도착할 수 없습니다.",
@@ -62,17 +64,33 @@ def reserved_trips(driver):
     return list(Trip.objects.filter(Q(driver=driver) | Q(vehicle_id__in=vehicles)))
 
 
-def check(revision, driver, now, availabilities=None, trips=None):
+def cargo_sizes(revisions):
+    """요청 차수마다 크기를 적은 화물의 (길이, 너비, 높이) 목록. 부피만 적은 화물은 빠진다."""
+    sizes = {}
+    items = CargoItem.objects.filter(request_id__in=[r.request_id for r in revisions], length_m__isnull=False)
+    for request_id, revision, *size in items.values_list("request_id", "revision", "length_m", "width_m", "height_m"):
+        sizes.setdefault((request_id, revision), []).append(size)
+    return sizes
+
+
+def bay_size(vehicle):
+    size = (vehicle.cargo_bay_length_m, vehicle.cargo_bay_width_m, vehicle.cargo_bay_height_m)
+    return None if None in size else size
+
+
+def check(revision, driver, now, sizes, availabilities=None, trips=None):
     """등록한 운행 정보 중 가장 잘 맞는 한 건의 결과를 돌려준다.
 
     받을 수 없으면 기사가 실제로 고칠 이유를 알려 준다. 끝난 일정은 비교하지 않고,
     다른 날의 일정보다 운송 시간과 겹치는 일정의 이유를 먼저 쓴다(#43).
+    sizes는 cargo_sizes()의 결과다.
     """
     if availabilities is None:
         availabilities = list(driver.availabilities.select_related("vehicle"))
     if trips is None:
         trips = reserved_trips(driver)
-    results = [_check_one(revision, driver, a, now, trips) for a in availabilities if a.available_to > now]
+    cargo = sizes.get((revision.request_id, revision.revision), [])
+    results = [_check_one(revision, driver, a, now, trips, cargo) for a in availabilities if a.available_to > now]
     if not results:
         return Result(None, ["MISSING_DATA"])
     far = float("inf")
@@ -90,7 +108,7 @@ def check(revision, driver, now, availabilities=None, trips=None):
     )
 
 
-def _check_one(revision, driver, a, now, trips):
+def _check_one(revision, driver, a, now, trips, cargo):
     reasons = []
     vehicle = a.vehicle
     pickup = revision.selected_pickup_at
@@ -104,13 +122,12 @@ def _check_one(revision, driver, a, now, trips):
         reasons.append("ROUTE")
     if vehicle.vehicle_type != revision.required_type:
         reasons.append("TYPE")
-    too_big = None not in (revision.volume_m3, vehicle.capacity_volume_m3) and (
-        revision.volume_m3 > vehicle.capacity_volume_m3
-    )
-    if revision.weight_kg > vehicle.capacity_kg or too_big:
-        reasons.append("CAPACITY")
-    if (a.deadhead_km is None or a.approach_min is None
-            or (revision.volume_m3 is not None and vehicle.capacity_volume_m3 is None)):
+    reasons.extend(load_reasons(
+        weight_kg=revision.weight_kg, volume_m3=revision.volume_m3, cargo_sizes_m=cargo,
+        capacity_kg=vehicle.capacity_kg, capacity_volume_m3=vehicle.capacity_volume_m3,
+        cargo_bay_m=bay_size(vehicle), fill_rate=settings.VOLUME_FILL_RATE,
+    ))
+    if (a.deadhead_km is None or a.approach_min is None) and "MISSING_DATA" not in reasons:
         reasons.append("MISSING_DATA")
     if a.deadhead_km is not None and a.approach_min is not None:
         if a.deadhead_km > settings.MAX_DEADHEAD_KM:
