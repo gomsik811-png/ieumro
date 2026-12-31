@@ -8,8 +8,11 @@ import { Button } from '@/shared/ui/base/button'
 import { refetch } from '@/features/keys'
 
 const reason: Record<string,string> = {
-  ROUTE: '같은 방향 기사 없음', TYPE: '차종이 맞지 않음', CAPACITY: '적재 한도 초과',
-  OFF_DUTY: '콜 받기가 꺼져 있음', DISTANCE_LIMIT: '상차지에서 너무 멂', MISSING_DATA: '운행 정보 부족',
+  ROUTE: '같은 방향 기사 없음', TYPE: '차종이 맞지 않음',
+  CAPACITY: '중량이나 부피가 적재 한도를 넘습니다. 짐을 나눌 수 있는지 확인해 주세요.',
+  CARGO_DIMENSIONS: '화물 한 개가 적재함보다 큽니다. 포장 후 가로·세로·높이를 확인해 주세요.',
+  MISSING_DATA: '기사의 운행 정보나 차량 정보가 부족합니다.',
+  OFF_DUTY: '콜 받기가 꺼져 있음', DISTANCE_LIMIT: '상차지에서 너무 멂',
   TOO_EARLY: '상차 시각까지 도착 불가', TOO_LATE: '하차 완료 시각 조건 불충족', OVERLAP: '다른 운행과 일정 겹침',
 }
 const clock = (iso: string) => new Intl.DateTimeFormat('ko-KR', {

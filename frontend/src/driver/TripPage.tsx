@@ -79,6 +79,11 @@ function CurrentTrip({ assignment, active }: { assignment: Assignment; active: A
         <Button asChild variant="outline" size="sm" className="mt-2 w-full">
           <Link to={`/driver/assignments/${assignment.assignment_id}/contract`}>계약서 보기</Link>
         </Button>
+        {assignment.contract_status === 'SIGNED' && (
+          <Button asChild variant="outline" size="sm" className="mt-2 w-full">
+            <Link to={`/driver/settlement/${assignment.assignment_id}`}>추가 비용과 정산 보기</Link>
+          </Button>
+        )}
       </section>
     </>
   )
@@ -129,8 +134,12 @@ function TripList({ title, rows }: { title: string; rows: Assignment[] }) {
   return (
     <>
       <h2 className="px-1 pt-2 text-[15px] font-semibold">{title} {rows.length}건</h2>
-      {rows.map(({ assignment_id, request }) => (
-        <Link key={assignment_id} to={`/driver/assignments/${assignment_id}/contract`} className="block rounded-xl bg-white p-1.5">
+      {rows.map(({ assignment_id, request, status }) => (
+        <Link
+          key={assignment_id}
+          to={status === 'COMPLETED' ? `/driver/settlement/${assignment_id}` : `/driver/assignments/${assignment_id}/contract`}
+          className="block rounded-xl bg-white p-1.5"
+        >
           <RouteSign order={request} size="s" tone="plain" />
           <span className="flex justify-between px-2 pt-2 pb-1 text-[15px]">
             <span>{dayClock(request.pickup_at)} 상차</span>

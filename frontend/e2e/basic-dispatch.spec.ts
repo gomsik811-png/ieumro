@@ -27,7 +27,9 @@ test('로그인이 틀리면 서버 문구를 보여 준다', async ({ page }) =
   await expect(page.getByRole('alert')).toHaveText('아이디나 비밀번호가 맞지 않습니다.')
 })
 
-test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간다', async ({ context }) => {
+test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간다', async ({ context }) => {
+  // 두 화면의 자동 조회(5초)를 단계마다 기다리므로 기본 60초로는 여유가 없다.
+  test.setTimeout(120_000)
   const shipper = await login(context, 'shipper')
   const d1 = await login(context, 'd1', true)
   const d3 = await login(context, 'd3', true)
@@ -81,6 +83,20 @@ test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간�
   await test.step('수락 응답이 끊겨도 배차가 확정되고 화주의 늦은 취소는 막힌다', async () => {
     await shipper.goto('/shipper/requests/1041')
     await shipper.getByRole('button', { name: '요청 취소' }).click()
+    // 화주 화면이 먼저 갱신되면 취소 버튼이 사라진다. 요청을 먼저 보내고 실제 서버 도착만 늦춘다.
+    const cancelUrl = '**/api/requests/1041/cancel/'
+    let releaseCancel!: () => void
+    const accepted = new Promise<void>((resolve) => { releaseCancel = resolve })
+    if (!mock) {
+      await shipper.route(cancelUrl, async (route) => {
+        await accepted
+        await route.continue()
+      }, { times: 1 })
+      await Promise.all([
+        shipper.waitForRequest(cancelUrl),
+        shipper.getByRole('button', { name: '요청 취소하기' }).click(),
+      ])
+    }
     await d3.getByRole('link', { name: '요청 1041 자세히 보기' }).click()
     await d3.getByRole('button', { name: '수락하기' }).click()
     let lost = 0
@@ -98,7 +114,12 @@ test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간�
     if (!mock) await expect(d3.getByRole('alertdialog')).toContainText('수락됐는지 확인하고 있습니다.')
     await expect(d3.getByRole('heading', { name: '계약서 확인' })).toBeVisible()
     if (!mock) expect(lost).toBe(2)
-    await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    if (mock) await shipper.getByRole('button', { name: '요청 취소하기' }).click()
+    else {
+      const cancelled = shipper.waitForResponse(cancelUrl)
+      releaseCancel()
+      expect((await cancelled).status()).toBe(409)
+    }
     await expect(shipper.getByText('배차가 확정된 요청은 취소할 수 없습니다.')).toBeVisible()
     await expect(shipper.getByRole('heading', { name: '먼저 수락한 기사로 배차가 확정되었습니다' })).toBeVisible()
     await expect(shipper.getByRole('link', { name: /요청 1041/ })).toContainText('서명 필요')
@@ -133,6 +154,39 @@ test('화물 등록부터 하차까지 두 화면이 같은 요청을 따라간�
     await expect(d3.getByText('진행 중인 운송이 없습니다')).toBeVisible()
     await expect(shipper.getByRole('heading', { name: '운송을 마쳤습니다' })).toBeVisible()
     await expect(d3.getByRole('switch', { name: '콜 받기' })).toHaveAttribute('aria-checked', 'false')
+  })
+
+  await test.step('기사가 올린 대기료를 화주가 승인하고 결제하면 정산이 끝난다', async () => {
+    await d3.getByRole('link', { name: '정산', exact: true }).click()
+    await d3.getByRole('link', { name: '요청 1041 정산' }).click()
+    await expect(d3.getByText('화주 결제를 기다립니다')).toBeVisible()
+    await d3.getByRole('link', { name: '추가 비용 올리기' }).click()
+    await d3.getByRole('radio', { name: '대기료' }).check()
+    await d3.getByLabel('금액(원)').fill('20000')
+    await d3.getByLabel('사유').fill('상차지에서 1시간 대기')
+    await d3.getByRole('button', { name: '화주에게 보내기' }).click()
+    await expect(d3.getByText('승인 대기', { exact: true })).toBeVisible()
+    await noSideScroll(d3)
+
+    await shipper.getByRole('button', { name: '대기료 승인하기' }).click()
+    const list = shipper.getByRole('navigation', { name: '요청 목록' })
+    await expect(list.getByRole('link', { name: '요청 1041' })).toContainText('결제 필요')
+    // 운임 110,000원 + 대기료 20,000원 + 수수료 5%
+    const pay = shipper.getByRole('button', { name: '136,500원 결제하기' })
+    await shipper.getByRole('radio', { name: '거절되는 카드' }).check()
+    await pay.click()
+    await expect(shipper.getByRole('alert')).toContainText('카드사에서 승인을 거절했습니다.')
+    await shipper.getByRole('radio', { name: '응답이 없는 카드' }).check()
+    await pay.click()
+    await expect(shipper.getByRole('heading', { name: '결제 결과를 확인하고 있습니다' })).toBeVisible()
+    await shipper.reload()
+    await shipper.getByRole('button', { name: '결제 결과 확인하기' }).click()
+    await expect(shipper.getByRole('heading', { name: '정산을 마쳤습니다' })).toBeVisible()
+    await expect(list.getByRole('link', { name: '요청 1041' })).toContainText('정산 완료')
+
+    await expect(d3.getByText(/^정산 완료/)).toBeVisible()
+    await expect(d3.getByRole('main')).toContainText('130,000원')
+    await expect(d3.getByRole('link', { name: '추가 비용 올리기' })).toHaveCount(0)
   })
 })
 

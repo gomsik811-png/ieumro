@@ -23,6 +23,8 @@ def demo_source(value):
 
 
 class Item(Record):
+    # 품명은 표시용이다. 분류를 고르지 않은 품목도 보류 사유를 반환하도록 허용한다.
+    category_code: str | None = None
     cargo_category: Label | None = None
     weight_kg: Positive
     quantity: Positive
@@ -152,6 +154,7 @@ class Rule(Record):
     cargo_category_a: Label
     cargo_category_b: Label
     decision: Literal["ALLOW", "DENY", "REVIEW"]
+    rule_version: ID | None = None
 
     @property
     def pair(self):
@@ -173,6 +176,8 @@ class Batch(Record):
             raise RuleViolation("확정 주문 또는 추가 요청의 번호 중복")
         if len({r.pair for r in self.rules}) != len(self.rules):
             raise RuleViolation("동일 분류 쌍에 규칙이 두 개 이상 있음")
+        if any("rule_version" in r.model_fields_set and r.rule_version != self.rule_version for r in self.rules):
+            raise RuleViolation("조회 버전과 품목별 호환 규칙 버전이 다름")
         if any(o.data_mode != self.trip.data_mode for o in orders):
             raise RuleViolation("시연과 실제 주문 혼용 불가")
         if self.trip.data_mode == "REAL" and demo_source(self.rule_version):

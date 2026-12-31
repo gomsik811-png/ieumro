@@ -19,9 +19,14 @@ def _stamp(conn, mode, demo_at):
 
 def _request(conn, rid, revision):
     # 최소 입력만 읽는다. 연락처·결제 정보는 추천 모듈에 넘기지 않는다.
-    columns = ",".join(Request.model_fields)
+    # 단품 치수는 요청 본문 대신 해당 차수의 품목에 있다. 발송과 수락 직전에 같은 자료를 읽는다.
+    columns = ",".join(k for k in Request.model_fields if k != "cargo_sizes_m")
     record = conn.execute(
-        f"SELECT row_to_json(r),r.route_km FROM (SELECT {columns},route_km FROM freight.request_revisions "
+        f"""SELECT row_to_json(r),r.route_km FROM (SELECT {columns},route_km,
+            ARRAY(SELECT ARRAY[i.length_m, i.width_m, i.height_m] FROM freight.cargo_items i
+                  WHERE i.request_id=rev.request_id AND i.revision=rev.revision AND i.length_m IS NOT NULL
+                  ORDER BY i.cargo_item_id) AS cargo_sizes_m
+            FROM freight.request_revisions rev """
         "WHERE request_id=%s AND revision=%s) r", (rid, revision)
     ).fetchone()
     if not record:

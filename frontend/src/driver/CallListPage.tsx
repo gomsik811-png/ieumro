@@ -30,9 +30,12 @@ export function CallListPage() {
       {missing && (
         <StatePanel
           title="운행 정보가 부족합니다"
-          action={<Button asChild className="w-full"><Link to="/driver/me/schedule/new">운행 일정 등록</Link></Button>}
+          action={<div className="grid gap-2">
+            <Button asChild><Link to="/driver/me">내 차량과 일정 확인</Link></Button>
+            <Button asChild variant="outline"><Link to="/driver/me/schedule/new">운행 일정 등록</Link></Button>
+          </div>}
         >
-          근무 시간과 차량을 등록하면 조건에 맞는 콜을 받을 수 있습니다.
+          운행 일정이 있다면 차량의 적재 부피와 적재함 안쪽 크기도 확인해 주세요.
         </StatePanel>
       )}
       {calls.isPending && <Loading />}
