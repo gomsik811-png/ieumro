@@ -8,6 +8,39 @@ from .consolidation_types import MAX_WON, Batch, demo_source
 from .recommendation import ContractError, validate_input
 
 
+# 0011의 버전별 코드 범위만 고정한다. 실제 쌍별 판정은 매번 서버가 읽은 규칙을 쓴다.
+CARGO_V1_CODES = frozenset({
+    "AMBIENT_FOOD", "PRODUCE", "CHILLED_FOOD", "FROZEN_FOOD", "SEAFOOD",
+    "GENERAL", "APPLIANCE", "FURNITURE", "MACHINERY", "BUILDING",
+    "FEED_FERTILIZER", "CHEMICAL", "HAZARDOUS", "OTHER",
+})
+
+
+class _CargoRules:
+    """품목 키를 조회 단위로 정한다. 명시적으로 비운 코드에 품명을 대신 넣지 않는다."""
+
+    def __init__(self, batch):
+        self.version = batch.rule_version
+        self.decisions = {r.pair: r.decision for r in batch.rules}
+        self.explicit = any("category_code" in i.model_fields_set
+                            for o in batch.trip.orders + batch.requests for i in o.items)
+        self.field = ("category_code" if self.explicit or (self.version or "").startswith("CARGO-")
+                      else "cargo_category")
+
+    def key(self, item):
+        if self.version == "CARGO-v1":
+            # 기존 혼적 API는 모든 품목의 cargo_category 자리에 category_id만 전달한다.
+            code = item.category_code if self.explicit else item.cargo_category
+            return code if code in CARGO_V1_CODES else None
+        # 명시적인 코드가 있는 입력에는 버전 미확인·구버전 품명 규칙을 적용하지 않는다.
+        return None if self.field == "category_code" else item.cargo_category
+
+    def decision(self, x, y):
+        if x is None or y is None:
+            return "REVIEW"
+        return self.decisions.get(tuple(sorted((x, y))), "REVIEW")
+
+
 def _state(batch, issues):
     t = batch.trip
     if t.status != "PLANNED" or t.has_loaded_event or batch.evaluated_at > t.start_at:
@@ -26,18 +59,24 @@ def _state(batch, issues):
         issues.review("화물 호환 규칙의 버전을 확인해 주세요.")
 
 
-def _cargo(trip, order, issues):
+def _cargo(trip, order, issues, rules):
     rid = order.request_id
     if not order.allow_consolidation:
         issues.add("CONSOLIDATION_NOT_ALLOWED", f"{rid}번 화주의 혼적 동의가 없습니다.", request_id=rid)
     if order.required_type != trip.vehicle_type:
         issues.add("VEHICLE_TYPE", f"{rid}번이 요구하는 차종과 다릅니다.", request_id=rid)
-    if not order.items or order.volume_m3 is None or any(i.volume_m3 is None for i in order.items):
+    if not order.items:
+        issues.review(f"{rid}번의 품목 확인이 필요합니다.", request_id=rid, field=rules.field)
+    elif order.volume_m3 is None or any(i.volume_m3 is None for i in order.items):
         issues.review(f"{rid}번의 품목과 부피 확인이 필요합니다.", request_id=rid)
     for n, i in enumerate(order.items, 1):
         info = dict(request_id=rid, item_seq=n)
-        if i.cargo_category is None:
-            issues.review(f"{rid}번의 품목 분류가 없습니다.", field="cargo_category", **info)
+        key = rules.key(i)
+        if key is None:
+            issues.review(f"{rid}번 품목의 종류 코드와 규칙 버전을 확인해 주세요.", field=rules.field, **info)
+        elif rules.version == "CARGO-v1" and key == "HAZARDOUS":
+            # 독차 조건은 두 주문의 적재 구간이 떨어져 있어도 적용한다.
+            issues.add("CARGO_INCOMPATIBLE", f"{rid}번 위험물은 독차 운송만 가능합니다.", **info)
         limits = [(i.length_m, trip.cargo_bay_length_m), (i.width_m, trip.cargo_bay_width_m),
                   (i.height_m, trip.cargo_bay_height_m), (i.width_m, trip.door_width_m),
                   (i.height_m, trip.door_height_m)]
@@ -62,18 +101,15 @@ def _compatibility(legs, rules, issues):
             continue  # 같은 방문에서 내리고 싣는 두 주문은 겹치지 않는다.
         a, b = first.order, second.order
         names = f"{a.request_id}번과 {b.request_id}번"
-        cat_a = {i.cargo_category for i in a.items} or {None}
-        cat_b = {i.cargo_category for i in b.items} or {None}
-        decisions = {
-            rules.get(tuple(sorted((x, y))), "REVIEW") if x and y else "REVIEW"
-            for x, y in product(cat_a, cat_b)
-        }
+        cat_a = {rules.key(i) for i in a.items} or {None}
+        cat_b = {rules.key(i) for i in b.items} or {None}
+        decisions = {rules.decision(x, y) for x, y in product(cat_a, cat_b)}
         info = dict(request_ids=[a.request_id, b.request_id],
                     segment_seq=max(first.start, second.start) + 1)
         if "DENY" in decisions:
             issues.add("CARGO_INCOMPATIBLE", f"{names}은 함께 실을 수 없습니다.", **info)
         if "REVIEW" in decisions:
-            issues.review(f"{names}의 화물 분류 조합을 확인해 주세요.", field="cargo_category", **info)
+            issues.review(f"{names}의 화물 분류 조합을 확인해 주세요.", field=rules.field, **info)
 
 
 def _cost(batch, r, issues):
@@ -139,7 +175,7 @@ def _candidate(batch, request, legs, baseline, common, rules):
         issues.add("STALE_REQUEST", "요청이 수정되었습니다. 최신 조건으로 다시 조회하세요.")
     if not max(batch.evaluated_at, trip.available_from) <= r.selected_pickup_at <= trip.available_to:
         issues.add("TIME_WINDOW", "선택한 상차 시각이 이미 지났거나 근무 범위 밖입니다.")
-    _cargo(trip, r, issues)
+    _cargo(trip, r, issues, rules)
     leg = locate(trip, r, issues)
     if r.delivery_deadline_at is None and (not leg or not baseline):
         issues.review(f"{r.request_id}번 배송 마감이 없습니다.", request_id=r.request_id)
@@ -167,7 +203,8 @@ def _candidate(batch, request, legs, baseline, common, rules):
         before = baseline.segments[leg.start:leg.end]
         compatible = not {"CARGO_INCOMPATIBLE", "VEHICLE_TYPE", "CARGO_DIMENSIONS"}.intersection(issues.codes)
         if compatible and (batch.rule_version is None or any(
-                i.get("field") in {"cargo_category", "temperature_c", "mixing_restriction"} for i in issues)):
+                i.get("field") in {"category_code", "cargo_category", "temperature_c", "mixing_restriction"}
+                for i in issues)):
             compatible = None
         extra = plan.finish - baseline.finish
         result.update(
@@ -188,15 +225,15 @@ def _candidate(batch, request, legs, baseline, common, rules):
 def _evaluate(batch):
     t = batch.trip
     issues = Issues()
+    rules = _CargoRules(batch)
     _state(batch, issues)
     legs = []
     for order in t.orders:
-        _cargo(t, order, issues)
+        _cargo(t, order, issues, rules)
         leg = locate(t, order, issues)
         if not leg:
             raise ContractError("INVALID_BASE_ROUTE", ["trip.orders", "trip.stops"])
         legs.append(leg)
-    rules = {r.pair: r.decision for r in batch.rules}
     baseline = None
     if all(s.segment_min is not None for s in t.segments):
         baseline = replay(t, legs, Issues())
