@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchSlots, findMatching } from '@/features/recommendation'
+import { ApiError } from '@/shared/api/error'
 import type { ShipperRequest } from '@/shared/api/types'
 import type { components } from '@/shared/api/schema'
 import { newId } from '@/shared/state/format'
@@ -90,7 +91,7 @@ export function SlotPanel({request}: {request: ShipperRequest}) {
   }
   return <section className="mt-4 grid gap-3 rounded-xl bg-white p-4">
     <h2 className="text-lg font-bold">시간대별 배차 가능 기사</h2>
-    {query.isPending ? <p>후보를 확인하는 중</p> : query.isError ? <p role="alert">후보를 확인하지 못했습니다. 다시 시도해 주세요.</p> :
+    {query.isPending ? <p>후보를 확인하는 중</p> : query.isError ? <p role="alert">{query.error instanceof ApiError && query.error.code === 'TOO_MANY_SLOTS' ? '허용 시간이 너무 깁니다. 30분 간격으로 최대 96개 시각을 비교할 수 있도록 요청 조건을 수정해 주세요.' : '후보를 확인하지 못했습니다. 다시 시도해 주세요.'}</p> :
       <><p className="text-sm text-sub">확인 시각 {clock(query.data.evaluated_at)}</p><SlotRows slots={query.data.slots} choose={matching.isPending ? undefined : choose} pausedPickup={paused ? request.pickup_at : undefined}/></>}
     {matching.isError && <p role="alert">{matching.error.message}</p>}
     <div><Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>다시 확인하기</Button>

@@ -145,6 +145,10 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
   // 내용이 그대로일 때만 같은 번호로 다시 보낸다. 고친 뒤 같은 번호를 쓰면 서버가 바뀐 내용을 무시한다.
   const sent = useRef<{ id: string; body: string } | null>(null)
   const failure = create.error instanceof ApiError ? create.error : null
+  // 서버 model/slots.py와 동일한 30분 간격(양 끝 포함)으로 먼저 확인한다.
+  const slotCount = Math.floor((Date.parse(fromLocalInput(form.latest)) - Date.parse(fromLocalInput(form.preferred))) / (30 * 60_000)) + 1
+  const wideWindow = form.mode === 'AUTO' && slotCount > 96
+  const windowError = wideWindow ? `현재 ${slotCount}개 시각입니다. 30분 간격으로 최대 96개까지 비교할 수 있습니다. 허용 시간을 줄여 주세요.` : undefined
 
   const field = (name: Exclude<keyof Form, 'consolidation' | 'isCopy' | 'originPlace' | 'destinationPlace'>) => ({
     value: form[name],
@@ -164,6 +168,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
 
   function submit(event: FormEvent) {
     event.preventDefault()
+    if (wideWindow) return
     const body = toBody(form, categories)
     const text = JSON.stringify(body)
     if (sent.current?.body !== text) sent.current = { id: newId(), body: text }
@@ -247,7 +252,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         <Field label="희망 상차 시각" error={errorOf('preferred_at')}>
           <Input type="datetime-local" required min={toLocalInput(serverNow())} {...field('preferred')} />
         </Field>
-        <Field label="늦어도 이때까지" error={errorOf('latest_at')}>
+        <Field label="늦어도 이때까지" error={windowError ?? errorOf('latest_at')}>
           <Input type="datetime-local" required min={form.preferred} {...field('latest')} />
         </Field>
         <Field label="차종" error={errorOf('required_type')}
@@ -279,7 +284,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             ...(form.kind && { category_code: form.kind }),
           }}
           value={form.fare}
-          comparison={form.mode === 'AUTO' ? { request: toBody(form, categories), formKey } : undefined}
+          comparison={form.mode === 'AUTO' && !wideWindow ? { request: toBody(form, categories), formKey } : undefined}
           onChange={(fare) => setForm((before) => ({ ...before, fare }))}
           error={errorOf('fare_krw')}
           disabled={!online || create.isPending}
@@ -300,7 +305,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
               const consolidation = event.target.checked
               setForm((before) => ({
                 ...before, consolidation,
-                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'VOLUME' : before.sizeMode,
+                sizeMode: consolidation && before.sizeMode === 'NONE' ? 'DIMENSIONS' : before.sizeMode,
               }))
             }}
           />
@@ -322,7 +327,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.isCopy && form.sizeMode !== 'DIMENSIONS' && quantityField}
         {form.sizeMode === 'VOLUME' && (
           <Field label="부피(m³)" error={errorOf('volume_m3')}
-            hint={{ id: 'volume-help', text: '전체 부피만 확인합니다. 개별 화물이 들어가는지 확인하려면 크기와 수량을 입력해 주세요.' }}>
+            hint={{ id: 'volume-help', text: form.consolidation ? '전체 부피만 입력하면 단일 배차는 가능하지만 혼적 검색에는 개별 크기와 수량이 필요합니다.' : '전체 부피만 확인합니다. 개별 화물이 들어가는지 확인하려면 크기와 수량을 입력해 주세요.' }}>
             <Input type="number" inputMode="decimal" required min={0.0001} max={99999999.9999} step={0.0001}
               aria-describedby="volume-help" {...field('volume')} />
           </Field>
@@ -362,7 +367,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
         {form.mode === 'AUTO' && <CandidatePreview
           key={formKey}
           request={toBody(form, categories)}
-          disabled={!online || create.isPending}
+          disabled={!online || create.isPending || wideWindow}
           choose={(pickup) => setForm((before) => ({ ...before, preferred: toLocalInput(new Date(pickup)) }))}
         />}
         <p className="rounded-lg bg-road/60 px-3.5 py-3 text-[15px] text-sub sm:col-span-2">
@@ -373,7 +378,7 @@ function RequestForm({ hubs, categories, copy }: { hubs: Hub[]; categories: Carg
             {create.error.message}
           </p>
         )}
-        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || Boolean(byAddress && route.data?.problem)}>
+        <Button type="submit" className="sm:col-span-2" disabled={create.isPending || !online || wideWindow || Boolean(byAddress && route.data?.problem)}>
           {create.isPending ? '등록하는 중' : form.mode === 'AUTO' ? '자동 추천 요청 등록' : '콜 목록에 올리기'}
         </Button>
       </form>

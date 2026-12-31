@@ -342,7 +342,7 @@ class RequestListView(APIView):
         responses={
             201: s.RequestSerializer,
             200: s.RequestSerializer,
-            **errors({400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED"}),
+            **errors({400: "INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS"}),
         },
     )
     def post(self, request):

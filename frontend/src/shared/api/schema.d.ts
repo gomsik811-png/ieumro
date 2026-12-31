@@ -4113,7 +4113,7 @@ export interface operations {
                     "application/json": components["schemas"]["Request"];
                 };
             };
-            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED */
+            /** @description INVALID_INPUT, INVALID_HUB, LANE_NOT_SUPPORTED, TOO_MANY_SLOTS */
             400: {
                 headers: {
                     [name: string]: unknown;

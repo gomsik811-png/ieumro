@@ -163,8 +163,9 @@ def test_no_drivers_at_all_and_too_many_slots(login, demo):
     shipper = login("shipper")
     sql("UPDATE drivers SET approval_status='SUSPENDED'")
     assert counts(shipper, "1042") == [(0, [])] * 3
-    wide = cold(shipper, demo, dispatch_mode="AUTO", latest_at=(at(demo, 10) + timedelta(days=5)).isoformat())
-    response = shipper.get(URL.format(wide))
+    # 기존에 이미 저장된 넓은 요청은 조회 시 기존 오류를 유지한다.
+    sql("UPDATE request_revisions SET latest_at=%s WHERE request_id='1042'", at(demo, 10) + timedelta(days=5))
+    response = shipper.get(URL.format("1042"))
     assert (response.status_code, response.data["code"]) == (400, "TOO_MANY_SLOTS")
 
 
@@ -223,3 +224,36 @@ def test_automatic_registration_runs_finding(login, demo, scalar):
     rid = cold(login("shipper"), demo, dispatch_mode="AUTO")
     assert scalar("SELECT status FROM requests WHERE request_id=%s", rid) == "ON_HOLD"
     assert scalar("SELECT count(*) FROM match_runs WHERE request_id=%s", rid) == 1
+
+
+@pytest.mark.parametrize("minutes,expected_count", [(2850, 96), (2879, 96), (2880, 97)])
+def test_slot_count_registration_preview_agree(login, demo, scalar, minutes, expected_count):
+    shipper = login("shipper")
+    start = at(demo, 10)
+    data = {
+        "origin_hub_id": "DJ", "destination_hub_id": "BS", "required_type": "COLD",
+        "cargo_category": "냉장 식품", "category_code": "CHILLED_FOOD", "weight_kg": 800,
+        "preferred_at": start.isoformat(), "latest_at": (start + timedelta(minutes=minutes)).isoformat(),
+        "fare_krw": 312000, "dispatch_mode": "AUTO",
+    }
+    before = scalar("SELECT count(*) FROM requests")
+    preview = shipper.post("/api/requests/slots/preview/", data)
+    created = shipper.post("/api/requests/", data)
+    if expected_count > 96:
+        fares = shipper.post("/api/requests/fare/compare/", {"request": data, "body_type": "BOX", "tonnage_class": "T1"})
+        for response in (preview, created, fares):
+            assert (response.status_code, response.data["code"]) == (400, "TOO_MANY_SLOTS")
+            assert "latest_at" in response.data["fields"]
+        assert scalar("SELECT count(*) FROM requests") == before
+    else:
+        assert preview.status_code == 200, preview.data
+        assert len(preview.data["slots"]) == expected_count
+        assert created.status_code == 201, created.data
+        actual = shipper.get(URL.format(created.data["request_id"]))
+        assert actual.status_code == 200, actual.data
+        assert len(actual.data["slots"]) == expected_count
+
+
+def test_direct_registration_is_not_limited_by_slot_comparison(login, demo):
+    result = new_request(login("shipper"), demo, latest_at=(at(demo, 9) + timedelta(days=2)).isoformat())
+    assert result.status_code == 201, result.data
