@@ -1,0 +1,72 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test'
+
+// 새 시연 DB에서 seed_demo --add-ons 로 준비한다. 기사 G의 운행에는 화물 세 건이 실려 있다.
+test.skip(process.env.E2E_ADD_ONS !== '1', '혼적 시연 자료가 필요합니다.')
+
+async function login(context: BrowserContext, username: string) {
+  const page = await context.newPage()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/login')
+  await page.getByLabel('아이디').fill(username)
+  await page.getByLabel('비밀번호').fill(process.env.DEMO_PASSWORD ?? '')
+  await page.getByRole('button', { name: '로그인' }).click()
+  await expect(page.getByRole('button', { name: '로그아웃' })).toBeVisible()
+  return page
+}
+
+/** 버튼이 많은 준비 단계는 화면과 같은 API로 처리한다. */
+const send = (page: Page, method: string, path: string, body?: object) =>
+  page.evaluate(async ([method, path, body]) => {
+    const { access } = JSON.parse(sessionStorage.getItem('ieumro.session')!) as { access: string }
+    const headers = { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' }
+    const response = await fetch(`/api${path}`, { method, headers, body: body && JSON.stringify(body) })
+    if (!response.ok) throw new Error(`${path} ${response.status} ${await response.text()}`)
+    return response.json() as Promise<unknown>
+  }, [method, path, body] as const)
+
+test('함께 실은 화물을 들르는 순서대로 싣고 내린다', async ({ context }) => {
+  test.setTimeout(100_000)
+  const g = await login(context, 'g')
+  const shipper = await login(context, 'shipper')
+  const trips = (await send(g, 'GET', '/assignments/')) as { assignment_id: string; request: { request_id: string } }[]
+  for (const { assignment_id, request } of trips) {
+    for (const page of [g, shipper]) {
+      const { content_sha256 } = (await send(page, 'GET', `/assignments/${assignment_id}/contract/`)) as { content_sha256: string }
+      await send(page, 'POST', `/assignments/${assignment_id}/contract/sign/`, { content_sha256 })
+    }
+    await send(shipper, 'PUT', `/requests/${request.request_id}/receiver/`, { receiver_name: '김인수', receiver_phone: '010-1234-5678' })
+  }
+  await g.goto('/driver/trip')
+  const waiting = (id: string) => g.getByRole('group', { name: `요청 ${id}` })
+  const start = g.getByRole('button', { name: '상차 완료하고 출발' })
+
+  // 서울 → 천안 → 대전에서 차례로 싣는다. 앞 화물을 내리지 않아도 다음 화물을 실을 수 있어야 한다.
+  for (const [now, next] of [['1051', '1052'], ['1052', '1053']] as const) {
+    await expect(waiting(next)).toBeVisible()
+    await expect(waiting(now)).toHaveCount(0)
+    await start.click()
+    await g.getByRole('button', { name: '동의하지 않고 출발' }).click()
+    await expect(waiting(now)).toBeVisible()
+  }
+  await start.click()
+  await g.getByRole('button', { name: '동의하지 않고 출발' }).click()
+
+  // 가장 먼저 내리는 곳은 1052의 대구다. 순서가 바뀌면 기사가 다른 화물을 고를 수 있다.
+  await expect(g.getByText('대구 하차지로 이동 중입니다')).toBeVisible()
+  await g.getByRole('button', { name: '요청 1053 먼저 처리' }).click()
+  await expect(waiting('1052')).toBeVisible()
+  await g.getByRole('button', { name: '요청 1052 먼저 처리' }).click()
+
+  for (const [id, left] of [['1052', 2], ['1051', 1], ['1053', 0]] as const) {
+    await g.getByRole('button', { name: '하차지 도착' }).click()
+    await g.getByRole('button', { name: '도착했습니다' }).click()
+    await expect(g.getByRole('heading', { name: '인수 번호 확인' })).toBeVisible()
+    const [message] = (await send(shipper, 'GET', `/requests/${id}/receiver-messages/`)) as { body: string }[]
+    await g.getByLabel('인수 번호 6자리').fill(/인수 번호 (\d{3} \d{3})/.exec(message!.body)![1]!)
+    await g.getByRole('button', { name: '확인하고 하차 완료' }).click()
+    await expect(g.getByText('하차를 완료했습니다')).toBeVisible()
+    await g.getByRole('link', { name: '내 운송으로 가기' }).click()
+    if (left) await expect(g.getByRole('button', { name: '하차지 도착' })).toBeVisible()
+  }
+  await expect(g.getByText('진행 중인 운송이 없습니다')).toBeVisible()
+})

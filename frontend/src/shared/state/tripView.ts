@@ -40,3 +40,21 @@ export function tripView(assignment: Assignment): TripView {
       throw new Error(`알 수 없는 운송 상태입니다: ${assignment.status}`)
   }
 }
+
+/**
+ * 이 화물 때문에 다음에 멈출 시각. 함께 실은 화물은 싣고 내리는 곳이 섞이므로 상차 순서만으로는 지금 할 일을 알 수 없다.
+ * 혼적으로 더한 화물은 depart_at이, 처음 받은 화물은 pickup_at이 상차 시각이라 둘 중 늦은 쪽을 쓴다.
+ */
+export function nextStopAt({ status, receipt, request, depart_at, expected_unload_at }: Assignment) {
+  if (status !== 'IN_TRANSIT') return Math.max(Date.parse(depart_at), Date.parse(request.pickup_at))
+  // 도착한 화물은 번호를 확인할 때까지 가장 먼저 처리한다.
+  return receipt.arrived_at ? 0 : Date.parse(expected_unload_at)
+}
+
+/** 목록에서 화물마다 보여 줄 짧은 상태 */
+export function tripLabel({ status, contract_status, signed_roles, receipt, request, expected_unload_at }: Assignment) {
+  if (status === 'IN_TRANSIT') return receipt.arrived_at ? '인수 번호 확인 필요' : `${clock(expected_unload_at)} ${request.destination.area} 하차`
+  if (status === 'LOADED') return '출발 필요'
+  if (contract_status !== 'SIGNED') return signed_roles.includes('DRIVER') ? '화주 서명 대기' : '서명 필요'
+  return '상차 예정'
+}
