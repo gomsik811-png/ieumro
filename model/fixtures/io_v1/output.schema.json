@@ -37,6 +37,7 @@
               "TYPE",
               "CAPACITY",
               "CARGO_DIMENSIONS",
+              "CARGO_PLACEMENT_REVIEW",
               "TOO_EARLY",
               "TOO_LATE",
               "OVERLAP",
@@ -405,6 +406,7 @@
                 "TYPE",
                 "CAPACITY",
                 "CARGO_DIMENSIONS",
+                "CARGO_PLACEMENT_REVIEW",
                 "TOO_EARLY",
                 "TOO_LATE",
                 "OVERLAP",
@@ -416,6 +418,15 @@
           },
           "title": "By Availability",
           "type": "object"
+        },
+        "preference_source": {
+          "enum": [
+            "REGISTERED_REGIONS",
+            "UNREGISTERED",
+            "MISSING_REGION"
+          ],
+          "title": "Preference Source",
+          "type": "string"
         }
       },
       "required": [

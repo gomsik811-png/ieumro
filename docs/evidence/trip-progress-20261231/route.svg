@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="408" viewBox="0 0 980 408">
+<rect width="980" height="408" rx="16" fill="#eef8fd"/>
+<g font-family="Malgun Gothic, Noto Sans CJK KR, sans-serif" fill="#20384d">
+<text x="30" y="42" font-size="27" font-weight="bold">1061 혼적 추가 후 확정 경로와 작업 순서</text>
+<text x="30" y="69" font-size="14">모델 시연 입력 · 실제 GPS/실시간 ETA 아님 · 왼쪽부터 순서대로 진행</text>
+<path d="M 106 132 H 874" stroke="#3e7799" stroke-width="4" stroke-linecap="round"/>
+<circle cx="106" cy="132" r="18" fill="#2574a0"/>
+<text x="106" y="138" text-anchor="middle" fill="white" font-size="16" font-weight="bold">1</text>
+<text x="106" y="176" text-anchor="middle" font-size="23" font-weight="bold">서울</text>
+<text x="106" y="199" text-anchor="middle" font-size="15">08:00~08:15</text>
+<rect x="23" y="215" width="166" height="124" rx="10" fill="white" stroke="#b3d5e8"/>
+<text x="106" y="241" text-anchor="middle" fill="#166f5b" font-size="18" font-weight="bold">1051 상차</text>
+<text x="106" y="260" text-anchor="middle" font-size="13">08:00~08:15</text>
+<circle cx="298" cy="132" r="18" fill="#2574a0"/>
+<text x="298" y="138" text-anchor="middle" fill="white" font-size="16" font-weight="bold">2</text>
+<text x="298" y="176" text-anchor="middle" font-size="23" font-weight="bold">천안</text>
+<text x="298" y="199" text-anchor="middle" font-size="15">09:35~10:05</text>
+<rect x="215" y="215" width="166" height="124" rx="10" fill="white" stroke="#b3d5e8"/>
+<text x="298" y="241" text-anchor="middle" fill="#166f5b" font-size="18" font-weight="bold">1052 상차</text>
+<text x="298" y="260" text-anchor="middle" font-size="13">09:35~09:50</text>
+<text x="298" y="293" text-anchor="middle" fill="#166f5b" font-size="18" font-weight="bold">1061 상차</text>
+<text x="298" y="312" text-anchor="middle" font-size="13">09:50~10:05</text>
+<circle cx="490" cy="132" r="18" fill="#2574a0"/>
+<text x="490" y="138" text-anchor="middle" fill="white" font-size="16" font-weight="bold">3</text>
+<text x="490" y="176" text-anchor="middle" font-size="23" font-weight="bold">대전</text>
+<text x="490" y="199" text-anchor="middle" font-size="15">11:05~11:20</text>
+<rect x="407" y="215" width="166" height="124" rx="10" fill="white" stroke="#b3d5e8"/>
+<text x="490" y="241" text-anchor="middle" fill="#166f5b" font-size="18" font-weight="bold">1053 상차</text>
+<text x="490" y="260" text-anchor="middle" font-size="13">11:05~11:20</text>
+<circle cx="682" cy="132" r="18" fill="#2574a0"/>
+<text x="682" y="138" text-anchor="middle" fill="white" font-size="16" font-weight="bold">4</text>
+<text x="682" y="176" text-anchor="middle" font-size="23" font-weight="bold">대구</text>
+<text x="682" y="199" text-anchor="middle" font-size="15">13:20~13:50</text>
+<rect x="599" y="215" width="166" height="124" rx="10" fill="white" stroke="#b3d5e8"/>
+<text x="682" y="241" text-anchor="middle" fill="#9a5a12" font-size="18" font-weight="bold">1052 하차</text>
+<text x="682" y="260" text-anchor="middle" font-size="13">13:20~13:35</text>
+<text x="682" y="293" text-anchor="middle" fill="#9a5a12" font-size="18" font-weight="bold">1061 하차</text>
+<text x="682" y="312" text-anchor="middle" font-size="13">13:35~13:50</text>
+<circle cx="874" cy="132" r="18" fill="#2574a0"/>
+<text x="874" y="138" text-anchor="middle" fill="white" font-size="16" font-weight="bold">5</text>
+<text x="874" y="176" text-anchor="middle" font-size="23" font-weight="bold">부산</text>
+<text x="874" y="199" text-anchor="middle" font-size="15">15:20~15:50</text>
+<rect x="791" y="215" width="166" height="124" rx="10" fill="white" stroke="#b3d5e8"/>
+<text x="874" y="241" text-anchor="middle" fill="#9a5a12" font-size="18" font-weight="bold">1051 하차</text>
+<text x="874" y="260" text-anchor="middle" font-size="13">15:20~15:35</text>
+<text x="874" y="293" text-anchor="middle" fill="#9a5a12" font-size="18" font-weight="bold">1053 하차</text>
+<text x="874" y="312" text-anchor="middle" font-size="13">15:35~15:50</text>
+<text x="30" y="374" font-size="15" font-weight="bold">서울 출발 직후: 부산 1051 하차가 아니라 천안 1052 → 1061 상차</text>
+<text x="30" y="396" font-size="13">모든 화물 인수 완료 후 운행 종료 · 계약·정산은 화물별로 유지</text>
+</g></svg>

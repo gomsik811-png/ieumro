@@ -139,7 +139,8 @@
 - 개별 치수가 있으면 높이를 유지한 채 바닥에서 돌려 적재함에 들어가는지 확인합니다.
   들어가지 않으면 `CARGO_DIMENSIONS`, 차량 적재함 치수가 부족하면 `MISSING_DATA`입니다.
   총부피만 보내면 단품 치수를 추정하지 않습니다.
-  최초 배차에서는 문 크기와 여러 개의 실제 배치를 검증하지 않습니다.
+  치수와 수량이 있으면 겹치지 않는 바닥 배치가 확인된 경우만 자동 통과합니다. 두 포장이 적층을 가정해도 들어갈 수 없으면 `CARGO_DIMENSIONS`, 배치를 확인하지 못하면 `CARGO_PLACEMENT_REVIEW`입니다.
+  적층 허용 여부·문 크기·고정 공간·하중 분포는 최초 배차에서 보장하지 않습니다.
 
 화주 요청의 목록, 상세, 등록, 취소 응답에는 다시 등록할 수 있도록 현재 차수의 `cargo_input`이 붙습니다.
 기사의 콜 목록에는 이 필드를 추가하지 않습니다.
@@ -221,6 +222,9 @@
   적용 버튼을 눌러야 화주의 입력값이 바뀝니다.
 - 경로 확인 대기(`ROUTE_PENDING`), 차종·화물 미지원(`UNSUPPORTED_VEHICLE`, `UNSUPPORTED_CARGO`), 비교 중량 초과(`WEIGHT_OUT_OF_RANGE`), 거리 범위 밖(`OUT_OF_RANGE`), 모형 장애(`MODEL_UNAVAILABLE`)에서는 HTTP 200과 사유를 반환합니다.
   운임과 오차는 null, 검증 표본 수는 0입니다.
+  냉장 식품(`CHILLED_FOOD`)에 일반 차종(`DRY`)을 선택하면 별도 상태 `CARGO_VEHICLE_MISMATCH`를 반환합니다.
+  등록·등록 전 후보 비교·운임별 비교에서는 실제 필수 조건 위반으로 HTTP 400(`INVALID_INPUT`, `required_type`)을 반환합니다.
+  참고 운임 모델의 미지원 품목과 실제 운송 조건 위반은 구분합니다.
   `distance_source=DEMO`는 시연 구간 거리이며 실제 길찾기까지 확인한 값은 아닙니다.
 
 ### 같은 시각의 운임별 추천 비교
@@ -289,7 +293,7 @@
 
 | 응답 | `code` | 뜻 |
 | --- | --- | --- |
-| 400 | `TOO_MANY_SLOTS` | 비교할 시각이 96개를 넘음 |
+| 400 | `TOO_MANY_SLOTS` | 비교할 시각이 96개를 넘음. 자동 추천 등록·등록 전 후보 수·운임 비교도 같은 한도를 적용 |
 | 409 | `NOT_AUTO` | 직접 배차 요청 |
 | 409 | `STALE_REQUEST` | 이미 배차되었거나 끝난 요청 |
 | 503 | `LOOKUP_UNAVAILABLE` | 후보를 확인하지 못함. 다시 시도 |
@@ -305,8 +309,8 @@
 | POST | `/api/driver/vehicles/` | 차량 등록 |
 | PATCH | `/api/driver/vehicles/{차량 번호}/` | 차량 수정. 바꿀 값만 보냄 |
 | GET | `/api/regions/` | 고를 수 있는 지역 목록(`code`, `name`, `full_name`). 화주도 볼 수 있음 |
-| GET | `/api/driver/preferred-regions/` | 내 선호 지역. 고르지 않았으면 빈 목록 |
-| PUT | `/api/driver/preferred-regions/` | 선호 지역 저장. `region_codes`로 보낸 목록 전체로 바꾸고, 빈 목록이면 모두 지움. 목록에 없는 지역은 400 `INVALID_INPUT` |
+| GET | `/api/driver/preferred-regions/` | 내 선호 지역. 고르지 않았으면 빈 목록. 신규 자동 추천 점수 입력 |
+| PUT | `/api/driver/preferred-regions/` | 선호 지역 저장. `region_codes`로 보낸 목록 전체로 바꾸고, 빈 목록이면 모두 지움. 목록에 없는 지역은 400 `INVALID_INPUT`. 저장 이후 신규 자동 추천에 반영하고 이미 발송된 제안의 점수·공개 등급은 보존 |
 | GET | `/api/driver/availability/` | 내 운행 정보 |
 | POST | `/api/driver/availability/` | 구간, 차량, 근무 시간 등록 |
 | PATCH | `/api/driver/availability/{일정 번호}/` | 운행 정보 수정. 바꿀 값만 보냄 |
@@ -391,7 +395,7 @@
 | 409 | `NOT_DIRECT` | 자동 추천 요청이라 콜 목록에서 받을 수 없음 |
 | 422 | `NOT_ELIGIBLE` | 조건이 맞지 않음. `reasons` 확인 |
 
-`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `CARGO_DIMENSIONS`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
+`reasons`의 코드는 기획서 7장과 같습니다: `ROUTE`, `TYPE`, `CAPACITY`, `CARGO_DIMENSIONS`, `CARGO_PLACEMENT_REVIEW`, `TOO_EARLY`, `TOO_LATE`, `OVERLAP`, `MISSING_DATA`, `OFF_DUTY`, `DISTANCE_LIMIT`. 콜 목록에서는 `NOT_APPROVED`도 나올 수 있습니다.
 
 운행 일정이 여러 개면 운송 시간과 겹치는 일정의 사유를 먼저 보냅니다. 이미 끝난 일정은 비교하지 않으며, 남은 일정이 없으면 `MISSING_DATA`입니다.
 

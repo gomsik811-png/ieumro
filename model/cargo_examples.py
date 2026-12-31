@@ -35,4 +35,10 @@ def pair_batch(existing_code, new_code, rules):
     data["requests"] = data["requests"][:1]
     data["trip"]["orders"][0]["items"][0]["category_code"] = existing_code
     data["requests"][0]["items"][0]["category_code"] = new_code
+    # 쌍별 혼적 규칙 자체를 시험하기 위해 모든 품목이 요구하는 차종을 명시한다.
+    # 냉장 식품/일반 차량은 별도 적합성 반례에서 검증한다.
+    if "CHILLED_FOOD" in (existing_code, new_code):
+        data["trip"]["vehicle_type"] = "COLD"
+        for order in data["trip"]["orders"] + data["requests"]:
+            order["required_type"] = "COLD"
     return data

@@ -97,6 +97,8 @@ function costLocked(db: Db, item: StoredAssignment) {
 function callFor(me: Me, busy: boolean, item: Order, shifts = 1): Call {
   const reasons: Reason[] = [
     ...(me.accepting_calls ? [] : [{ code: 'OFF_DUTY', message: '콜 받기가 꺼져 있습니다.' }]),
+    ...(item.category_code === 'CHILLED_FOOD' && item.required_type !== 'COLD'
+      ? [{ code: 'TYPE', message: '차종이 맞지 않습니다.' }] : []),
     ...(shifts > 0 ? [] : [{ code: 'MISSING_DATA', message: '운행 정보가 부족합니다.' }]),
     ...(me.username === 'd1' ? [{ code: 'CAPACITY', message: '적재 한도를 넘습니다.' }] : []),
     ...(busy ? [{ code: 'OVERLAP', message: '다른 운행과 시간이 겹칩니다.' }] : []),
@@ -351,6 +353,8 @@ export const handlers = [
     const id = String(2001 + db.requests.length - 3)
     if (input.category_code && !CATEGORIES.some((category) => category.code === input.category_code))
       return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { category_code: ['목록에 없는 화물 종류입니다.'] } })
+    if (input.category_code === 'CHILLED_FOOD' && input.required_type !== 'COLD')
+      return reject(400, 'INVALID_INPUT', '입력값을 확인해 주세요.', { fields: { required_type: ['냉장 식품은 냉장 차량을 선택해 주세요.'] } })
     const { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, load_min, unload_min, allow_consolidation, latest_at } = input
     const category_code = input.category_code ?? null
     const created = order(id, lane, input.preferred_at, { required_type, weight_kg, fare_krw, dispatch_mode, cargo_category, category_code, load_min, unload_min, allow_consolidation, latest_at, receiver_name: input.receiver_name ?? null, receiver_phone: input.receiver_phone ?? null })

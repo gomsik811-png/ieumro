@@ -86,7 +86,9 @@ def test_all_cargo_pairs_through_add_on_api(demo, login, scalar, monkeypatch):
     for existing in codes:
         with transaction.atomic():
             monkeypatch.setattr(seed_demo, "ADD_ON_ORDERS", [(*first[:-1], existing)])
-            command.seed_add_ons()
+            # 차량 적합성 검사를 끄지 않고 모든 조합을 냉장 차량으로 명시한다.
+            # 화물 쌍 규칙 자체의 차이만 측정한다. 냉장·일반 불일치는 별도 회귀 시험에서 검증한다.
+            command.seed_add_ons(vehicle_type="COLD")
             client = login("g")
             trip = Trip.objects.get(driver_id="G")
             offers, decisions = _check_search(client, trip, existing, requests, rules)
@@ -154,7 +156,8 @@ def test_final_db_check_rejects_all_142_unsafe_pairs(demo, login, monkeypatch):
             monkeypatch.setattr(seed_demo, "ADD_ON_REQUESTS", [
                 (rid, *extra[1:-1], code) for rid, code in requests.items()
             ])
-            command.seed_add_ons()
+            # 실제 차량·요청 차종은 모두 냉장으로 일치시켜 DB 품목 쌍 거부만 시험한다.
+            command.seed_add_ons(vehicle_type="COLD")
             client = login("g")
             trip = Trip.objects.get(driver_id="G")
             assert search(client, trip).data["offer_count"] == len(requests)

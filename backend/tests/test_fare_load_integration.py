@@ -35,9 +35,12 @@ def snapshot(scalar):
     [
         ({"volume_m3": "4.8000"}, "4.8000", None),
         ({"volume_m3": "4.8001"}, "4.8001", "CAPACITY"),
-        (box(250, 100, 50, 2), "2.5000", None),
+        (box(250, 100, 50, 2), "2.5000", "CARGO_PLACEMENT_REVIEW"),
+        (box(250, 75, 50, 2), "1.8750", None),
+        (box(160, 90, 100, 2), "2.8800", "CARGO_DIMENSIONS"),
         (box(250.1, 100, 50, 2), "2.5010", "CARGO_DIMENSIONS"),
-        (box(100, 250, 50, 2), "2.5000", None),
+        (box(100, 250, 50, 2), "2.5000", "CARGO_PLACEMENT_REVIEW"),
+        (box(75, 250, 50, 2), "1.8750", None),
         (box(100, 150, 160, 2), "4.8000", None),
         (box(100, 150, 160, 3), "7.2000", "CAPACITY"),
     ],
@@ -79,7 +82,7 @@ def test_three_fares_keep_the_same_load_through_registration(login, demo, scalar
 
 
 def test_same_count_but_different_eligible_driver_when_vehicle_changes(login, demo, scalar):
-    shipper, data = login("shipper"), draft(demo, **box(250, 100, 50, 2))
+    shipper, data = login("shipper"), draft(demo, **box(250, 75, 50, 2))
     Vehicle.objects.filter(pk="V-B").update(cargo_bay_length_m="2.499")
     response = shipper.post(URL, data)
     assert response.status_code == 200, response.data

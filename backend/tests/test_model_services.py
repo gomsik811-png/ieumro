@@ -65,7 +65,7 @@ def test_unsupported_conditions_and_boundary(login, monkeypatch, tmp_path):
     assert client.post(FARE, COLD | {"weight_kg": 1000}).data["status"] == "OK"
     for change, status in [
         ({"weight_kg": 1001}, "WEIGHT_OUT_OF_RANGE"), ({"destination_hub_id": "HS"}, "ROUTE_PENDING"),
-        ({"body_type": "WING"}, "UNSUPPORTED_VEHICLE"), ({"required_type": "DRY"}, "UNSUPPORTED_CARGO"),
+        ({"body_type": "WING"}, "UNSUPPORTED_VEHICLE"), ({"required_type": "DRY"}, "CARGO_VEHICLE_MISMATCH"),
         *[({"category_code": c}, "UNSUPPORTED_CARGO") for c in ("HAZARDOUS", "CHEMICAL", "FROZEN_FOOD")],
     ]:
         response = client.post(FARE, COLD | change)
@@ -116,8 +116,9 @@ def test_same_choice_at_preview_and_publish_no_private_data(login, demo, scalar)
 def test_reorder_only_inside_grade_in_actual_db(login, demo, scalar):
     # 첫 순위가 뒤바뀌어도 둘 다 같은 시각에 열리고 점수 내역은 그대로 저장돼야 한다.
     # 기사 A에게 하차 후 60분 여유와 부산 선호를 준다. 두 기사 모두 A등급이다.
-    sql("UPDATE driver_preferred_regions SET region_code='26000' WHERE driver_id='A'")
-    sql("UPDATE driver_availability SET available_to=available_to + interval '50 minutes' WHERE driver_id='A'")
+    assert login("a").put("/api/driver/preferred-regions/", {"region_codes": ["26000"]}).status_code == 200
+    sql("""UPDATE driver_availability SET
+           available_to=available_to + interval '50 minutes' WHERE driver_id='A'""")
     client = login("shipper")
     assert client.get(SLOTS).data["slots"][2]["ranking"]["score"] == 58.4917
     assert find(client, pickup_at=at(demo, 11).isoformat()).status_code == 200
@@ -141,7 +142,7 @@ def test_public_offers_reorder_by_fare_without_exposing_index(login, demo):
 
 
 def test_bundle_fallback_when_a_feature_is_missing(login, demo, scalar):
-    sql("DELETE FROM driver_preferred_regions WHERE driver_id='B'")
+    assert login("b").put("/api/driver/preferred-regions/", {"region_codes": []}).status_code == 200
     client = login("shipper")
     slots = client.get(SLOTS).data["slots"]
     assert slots[1]["ranking"]["source"] == "MODEL"

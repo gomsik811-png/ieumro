@@ -80,8 +80,9 @@ def test_wrong_size_is_refused(login, demo, scalar, extra, fields):
 
 
 def test_preview_and_rematch_use_the_size(login, demo, scalar):
-    Vehicle.objects.filter(pk="V-A").update(capacity_volume_m3=9)
-    Vehicle.objects.filter(pk="V-B").update(capacity_volume_m3=7)
+    # 두 차량의 바닥 치수는 4개를 나란히 놓을 수 있도록 맞춰 부피 차이만 비교한다.
+    Vehicle.objects.filter(pk="V-A").update(capacity_volume_m3=9, cargo_bay_length_m=4.8)
+    Vehicle.objects.filter(pk="V-B").update(capacity_volume_m3=7, cargo_bay_length_m=4.8)
     shipper = login("shipper")
     cold = {
         "origin_hub_id": "DJ", "destination_hub_id": "BS", "required_type": "COLD", "weight_kg": 800,

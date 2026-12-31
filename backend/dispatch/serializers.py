@@ -10,7 +10,11 @@ from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from model.cargo_vehicle import vehicle_type_matches
+from model.slots import MAX_SLOTS, slot_count
+
 from . import places, receipts
+from .errors import Conflict
 from .mock_pg import CARDS
 from .models import Availability, BodyType, CargoCategory, Hub, TonnageClass, Vehicle
 
@@ -206,12 +210,17 @@ class RequestCreateSerializer(PlacesSerializer):
 
     def validate(self, data):
         super().validate(data)
+        if not vehicle_type_matches(data["required_type"], [data.get("category_code")]):
+            raise serializers.ValidationError({"required_type": "냉장 식품은 냉장 차량을 선택해 주세요."})
         if places.has_address(data) and data["allow_consolidation"]:
             raise serializers.ValidationError({"allow_consolidation": "주소를 입력한 화물은 아직 혼적할 수 없습니다."})
         if data["preferred_at"] <= timezone.now():
             raise serializers.ValidationError({"preferred_at": "지금보다 뒤의 시각을 입력해 주세요."})
         if data["latest_at"] < data["preferred_at"]:
             raise serializers.ValidationError({"latest_at": "희망 시각보다 빠를 수 없습니다."})
+        if data["dispatch_mode"] == "AUTO" and slot_count(data["preferred_at"], data["latest_at"]) > MAX_SLOTS:
+            message = "30분 간격으로 최대 96개 시각을 비교할 수 있습니다. 허용 시간을 줄여 주세요."
+            raise Conflict("TOO_MANY_SLOTS", message, status=400, fields={"latest_at": [message]})
         if data.get("delivery_deadline_at") and data["delivery_deadline_at"] < data["latest_at"]:
             raise serializers.ValidationError({"delivery_deadline_at": "상차 시각보다 빠를 수 없습니다."})
         if data.get("payment_due_on") and data["payment_due_on"] < timezone.localdate():

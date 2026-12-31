@@ -26,7 +26,8 @@ def test_persisted_category_codes_for_all_pairs(login, demo):
     assert codes == CARGO_V1_CODES
     saved = {}
     for code in sorted(codes):
-        res = new_request(shipper, demo, category_code=code, cargo_category="같은 품명")
+        res = new_request(shipper, demo, category_code=code, cargo_category="같은 품명",
+                          required_type="COLD" if code == "CHILLED_FOOD" else "DRY")
         assert res.status_code == 201, res.data
         item = CargoItem.objects.get(request_id=res.data["request_id"], revision=1)
         assert item.cargo_category == "같은 품명" and item.category_id == code
