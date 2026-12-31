@@ -136,6 +136,19 @@ def test_changed_contact_voids_code_and_is_locked_after_confirmation(arrived):
     refuse("ALREADY_CONFIRMED", ask, "p1")
 
 
+def test_clock_set_back_after_sending_does_not_block_new_code_or_receiver(arrived):
+    # 번호를 보낸 뒤 서버 시계가 5초 뒤로 보정된 상황. 무효 시각은 보낸 시각보다 빠르지 않다.
+    later = db_now() + timedelta(seconds=5)
+    for number, void in enumerate((lambda: issue("next"), lambda: set_receiver(phone="010-3333-4444"))):
+        code = DeliveryCode.objects.create(
+            code_id=f"c{number}", assignment=Assignment.objects.get(), code_hash=HASH,
+            issued_at=later, expires_at=later + timedelta(minutes=10),
+        )  # fmt: skip
+        void()
+        code.refresh_from_db()
+        assert code.voided_at == later
+
+
 def test_locked_and_expired_codes_are_refused(arrived):
     issue("c1")
     codes = DeliveryCode.objects.filter(pk="c1")
