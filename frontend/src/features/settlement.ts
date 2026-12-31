@@ -47,7 +47,7 @@ export function useDecideFareItem(fareItemId: string) {
     retry: (count, error) => isNoReply(error) && count < 2,
     onSuccess: (item) => toast.success(item.status === 'APPROVED' ? '추가 비용을 승인했습니다.' : '추가 비용을 반려했습니다.'),
     onError: (error) => toast.error(error.message),
-    onSettled: () => refetch(client, 'assignments'),
+    onSettled: () => refetch(client, 'assignments', 'requests'),
   })
 }
 
@@ -65,7 +65,7 @@ export function usePay(assignmentId: string, payments: Payment[]) {
     retry: (count, error) => isNoReply(error) && count < 2,
     onError: (error) =>
       toast.error(isNoReply(error) ? '결제됐는지 확인하지 못했습니다. 다시 누르면 같은 결제의 결과를 확인합니다.' : error.message),
-    onSettled: () => refetch(client, 'assignments'),
+    onSettled: () => refetch(client, 'assignments', 'requests'),
   })
   const waiting = payments.find((payment) => payment.status === 'REQUESTED')
   // 응답을 못 받았고 서버 기록에도 없으면 서버가 받지 못했거나 아직 처리 중이다. 두 번 결제되지 않게 번호를 이어 쓴다.

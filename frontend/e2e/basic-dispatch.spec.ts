@@ -150,6 +150,8 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await noSideScroll(d3)
 
     await shipper.getByRole('button', { name: '대기료 승인하기' }).click()
+    const list = shipper.getByRole('navigation', { name: '요청 목록' })
+    await expect(list.getByRole('link', { name: '요청 1041' })).toContainText('결제 필요')
     // 운임 110,000원 + 대기료 20,000원 + 수수료 5%
     const pay = shipper.getByRole('button', { name: '136,500원 결제하기' })
     await shipper.getByRole('radio', { name: '거절되는 카드' }).check()
@@ -161,6 +163,7 @@ test('화물 등록부터 정산까지 두 화면이 같은 요청을 따라간�
     await shipper.reload()
     await shipper.getByRole('button', { name: '결제 결과 확인하기' }).click()
     await expect(shipper.getByRole('heading', { name: '정산을 마쳤습니다' })).toBeVisible()
+    await expect(list.getByRole('link', { name: '요청 1041' })).toContainText('정산 완료')
 
     await expect(d3.getByText(/^정산 완료/)).toBeVisible()
     await expect(d3.getByRole('main')).toContainText('130,000원')

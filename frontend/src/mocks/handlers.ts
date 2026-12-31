@@ -18,6 +18,16 @@ function withAssignment(db: Db, item: Omit<ShipperRequest, 'assignment'>): Shipp
     assignment: found
       ? { assignment_id: found.assignment_id, contract_status: found.contract_status, signed_roles: found.signed_roles }
       : null,
+    settlement: found && item.status === 'COMPLETED' ? leftToSettle(db, found) : null,
+  }
+}
+
+function leftToSettle(db: Db, item: StoredAssignment): ShipperRequest['settlement'] {
+  const { items, payments } = billOf(db, item)
+  return {
+    status: payments.some(({ status }) => status === 'APPROVED') ? 'COMPLETED' : 'PENDING',
+    pending_fare_item_count: items.filter(({ status }) => status === 'PENDING').length,
+    last_payment_status: payments.at(-1)?.status ?? null,
   }
 }
 

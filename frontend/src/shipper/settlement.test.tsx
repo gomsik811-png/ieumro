@@ -108,3 +108,18 @@ it('보던 사이 금액이 바뀌었으면 결제하지 않고 새 금액을 �
   expect(await screen.findByText('금액이 바뀌었습니다. 다시 확인해 주세요.')).toBeTruthy()
   expect(await within(panel).findByRole('button', { name: '136,500원 결제하기' })).toBeTruthy()
 })
+
+it('요청 목록은 결제가 끝날 때까지 할 일로 보이고, 정산을 마치면 끝남으로 옮긴다', async () => {
+  const panel = await open('COMPLETED', [cost()])
+  const list = screen.getByRole('navigation', { name: '요청 목록' })
+  const filter = (name: string) => userEvent.click(within(list).getByRole('button', { name }))
+  expect(await within(list).findByText('승인 필요')).toBeTruthy()
+  await userEvent.click(within(panel).getByRole('button', { name: '대기료 승인하기' }))
+  expect(await within(list).findByText('결제 필요')).toBeTruthy()
+  await filter('할 일 있음')
+  expect(within(list).getByText('결제 필요')).toBeTruthy()
+  await filter('끝남')
+  expect(within(list).queryByText('요청 1041')).toBeNull()
+  await userEvent.click(await within(panel).findByRole('button', { name: '136,500원 결제하기' }))
+  expect(await within(list).findByText('정산 완료')).toBeTruthy()
+})

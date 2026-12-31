@@ -11,7 +11,7 @@ import { OfflineBanner } from '@/shared/ui/OfflineBanner'
 import { RouteSign } from '@/shared/ui/RouteSign'
 import { Loading, LoadFailed } from '@/shared/ui/StatePanel'
 
-const finished = (view: ShipperView) => view.screen === 'closed' || view.step === 4
+const finished = (view: ShipperView) => view.screen === 'closed' || view.step === 5
 const FILTERS: Record<string, (view: ShipperView) => boolean> = {
   전체: () => true,
   '진행 중': (view) => !finished(view),
